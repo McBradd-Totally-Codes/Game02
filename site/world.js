@@ -1,5 +1,6 @@
 // Toy astronauts and the orbital party stage. One world per canvas.
 import * as T from './vendor/three.js'
+import { packs } from './catalog.js'
 
 const worlds = new WeakMap()
 const viewport = new T.Vector3()
@@ -149,12 +150,12 @@ function starGeometry() {
   return new T.ExtrudeGeometry(shape,{depth:.084,bevelThickness:.045,bevelSize:.04,bevelSegments:2})
 }
 
-function marker(scene) {
+function marker(scene,text='YOU',background='#142043') {
   const canvas=document.createElement('canvas')
   canvas.width=256
   canvas.height=145
   const c=canvas.getContext('2d')
-  c.fillStyle='#142043'
+  c.fillStyle=background
   c.beginPath()
   c.roundRect(5,4,246,108,47)
   c.moveTo(96,106)
@@ -164,7 +165,7 @@ function marker(scene) {
   c.fillStyle='white'
   c.font='1000 82px system-ui'
   c.textAlign='center'
-  c.fillText('YOU',128,87)
+  c.fillText(text,128,87)
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
   const m=new T.Sprite(new T.SpriteMaterial({map,depthTest:false,depthWrite:false}))
@@ -175,6 +176,7 @@ function marker(scene) {
 
 function initialize(canvas) {
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false})
+  renderer.setSize(canvas.width,canvas.height,false)
   const scene=new T.Scene(), camera=new T.OrthographicCamera(-10,10,8,-8,.1,160)
   scene.background=new T.Color(0x192452)
   camera.position.set(0,22,20)
@@ -237,21 +239,30 @@ export function drawWorld(canvas,state,localIndex=0) {
     renderer.render(scene,camera)
     return
   }
+  const id=state.id||packs[state.pack||0].games[state.round].id
+  if(!world.events)world.events=new Map()
+  if(!world.events.has(id)){
+    const container=group(field)
+    world.events.set(id,{container,animate:missionProps(container,id)})
+  }
+  for(const [key,event] of world.events)event.container.visible=key===id
+  world.events.get(id).animate(state,t,localIndex)
   stage.scale.set(state.radius/6,1,state.radius/6)
-  stage.children[0].material.color.setHex([0xffffff,0xffc3ff,0xff9bb4][state.round])
+  const tint={fishing:0x7fffe7,tag:0xffacfc,signals:state.green?0x9affbc:0xff7391,runner:0xffb498,dance:0x9036c4,draw:0x574d96}
+  stage.children[0].material.color.setHex(tint[id]||[0xffffff,0xffc3ff,0xff9bb4][state.round])
   stars.forEach((m,i)=>{
     const star=state.stars?.[i]
-    m.visible=!!star && state.round===0
+    m.visible=!!star && id==='stars'
     if(!m.visible) return
     m.position.set(star.x,.5+.095*Math.sin(t*4+i),star.z)
     m.rotation.set(-.73,Math.sin(t*3+i)*.5,Math.sin(t*2+i)*.1)
   })
-  beam.visible=state.round===1
+  beam.visible=id==='laser'
   beam.rotation.y=-state.beam
   players.forEach(({root,body,head,limbs,badge,shadow,fx},i)=>{
     const p=state.players[i]
     badge.visible=!!p.badge
-    fx(p,t,state.round)
+    fx(p,t,id==='bumper'||id==='tag'?2:0)
     const run=Math.min(1,Math.hypot(p.vx,p.vz)/3)
     const wave=Math.sin(t*16+i)*run
     root.position.set(p.x,p.y,p.z)
@@ -265,6 +276,26 @@ export function drawWorld(canvas,state,localIndex=0) {
       arm.rotation.z=s*(p.y>.1||p.out?2.45:p.stun?1.55:.2)
       leg.rotation.x=-s*(p.y>.2?.805:wave*.95)
     }
+    if(id==='motor'||id==='draw'){
+      body.position.y=id==='motor'?.287:.074
+      body.rotation.x=-.188
+    }
+    if(id==='balloon'||id==='dance'){
+      const swing=p.next?1:-1
+      body.rotation.z=swing*(id==='dance'?.258:.121)
+      body.position.y=.09+(id==='dance'?.181*(1+Math.cos(state.beat*tau)):p.cooldown)
+      for(const {arm,leg,s} of limbs){
+        arm.rotation.z=s*(s===swing?2.48:.7)
+        leg.rotation.x=s*swing*.44
+      }
+    }
+    if(id==='signals'||id==='runner'){
+      const stride=Math.sin(t*17)*(id==='runner'||p.cooldown?.826:0)
+      for(const {leg,arm,s} of limbs){
+        if(!p.y)leg.rotation.x=s*stride
+        arm.rotation.x=-s*stride
+      }
+    }
     shadow.visible=!p.out
     shadow.position.set(p.x,.024,p.z)
     shadow.scale.setScalar(Math.max(.47,1-p.y*.22))
@@ -275,6 +306,12 @@ export function drawWorld(canvas,state,localIndex=0) {
       const size=Math.min(1.19,Math.max(.91,view*.069))
       marker.scale.set(1.36*size,.77*size,1)
       marker.position.set(p.x,p.y+2.16,p.z-.56*size)
+      if(id==='balloon'){
+        marker.position.z=p.z-1.19
+        marker.position.y=3.42+1.97*(1-Math.exp(-p.score*.056))+.866
+      }
+      if(id==='motor')marker.position.y+=.262
+      if(id==='tag'&&state.it===i)marker.position.x-=.747
       const north=.673*marker.position.y-.74*marker.position.z
       if(north>view*.307) {
         marker.position.z+=(north-view*.307)/.74
@@ -473,8 +510,8 @@ function island(root,i){
     }
   })
   const light=build(land,({ball})=>ball(white,.91,1.313,-1.08,.287),glow.clone())
-  const game=group(land,0,.881,0)
-  build(game,({add,ball,box,disk})=>{
+  const classic=group(land,0,.881,0)
+  build(classic,({add,ball,box,disk})=>{
     if(i===0) {
       add(starGeometry(),0xffc518,0,0,0,2.08,2.08,2.08,-.77)
       for(const s of [-1,1]) ball(dark,.161*s,.226,.182,.056,.115,.074)
@@ -500,14 +537,22 @@ function island(root,i){
       .87,.62+.315*Math.sin(j*2),.85)
   },mist)
   islandLabel(land,i)
+  const models=new Map()
   return (s,t)=>{
     const chosen=s.board.target===i
+    const id=packs[s.pack||0].games[i].id
+    const original=['stars','laser','bumper'].includes(id)
+    if(!original&&!models.has(id))models.set(id,toy(land,id))
+    for(const model of models.values())model.visible=false
+    classic.visible=false
+    const game=original?classic:models.get(id)
+    if(!original)game.rotation.x=-.567
     fog.visible=!chosen&&!s.done[i]
     fog.position.x=.158*Math.sin(t+i)
     fog.position.y=.236+.072*Math.sin(2*t+i)
     game.visible=!s.done[i] && !(chosen&&s.board.steps>2.62)
     game.position.y=.867+.145*Math.sin(t*3+i)
-    game.rotation.y=i===1?t*2.58:.23*Math.sin(t*2)
+    game.rotation.y=id==='laser'?t*2.58:.23*Math.sin(t*2)
     light.material.color.setHex(s.lit[i]?0x92ff63:s.done[i]?0x421b47:chosen?white:tint)
     light.scale.setScalar(1+.056*Math.sin(t*6+i))
   }
@@ -555,4 +600,218 @@ function boardScene(scene){
     ship.rotation.z=.119*Math.sin(t*3)
     ship.rotation.y=.366*t
   }}
+}
+
+// A matching miniature travels on each board. The same sculpted props are
+// reused at play scale in the mission, with motion driven by the host state.
+function toy(root,id,color=0xff6251) {
+  return build(root,({box,ball,disk,ring,add})=>{
+    if(id==='fishing'){
+      ball(0xff9b26,0,0,0,.53,.315,.293)
+      ball(white,-.088,0,0,.111,.326,.302)
+      for(const s of [-1,1]) ball(0xff5529,-.554,s*.098,0,.165,.245,.112,-s*.54)
+      ball(white,.254,.128,.183,.132)
+      ball(dark,.276,.153,.264,.079)
+    }else if(id==='signals'){
+      box(dark,0,0,0,.74,1.38,.354)
+      ball(0xff274b,0,.312,.167,.257)
+      ball(0x43ef7a,0,-.312,.167,.257)
+    }else if(id==='balloon'){
+      ball(color,0,0,0,.664,.773,.664)
+      ball(white,-.246,.384,.485,.108,.151,.083,-.26)
+      ball(color,0,-.8,0,.122,.107,.122)
+      for(const s of [-1,1]) ball(dark,s*.2,.04,.63,.049,.116,.032)
+      ball(dark,0,-.153,.656,.087,.052,.025)
+    }else if(id==='tag'){
+      ball(0xff6339,0,0,0,.549)
+      for(const s of [-1,1]) ball(dark,s*.155,.03,.518,.069,.117,.06)
+      for(let j=0;j<3;j++)ball(0xffaa24,(j-1)*.234,.487,0,.166,.55-Math.abs(j-1)*.23,.135,-.25)
+    }else if(id==='runner'){
+      box(0xff5c2d,0,0,0,1.86,.378,.244)
+      for(let i=-2;i<=2;i++)box(white,i*.341,0,0,.163,.399,.256,0,0,-.401)
+      for(const s of [-1,1])box(dark,.773*s,-.371,0,.145,.651,.179)
+    }else if(id==='dance'){
+      ball(0xff4fa4,0,0,0,.626)
+      ring(white,0,0,0,.629,.042)
+      for(let i=0;i<14;i++){
+        const a=i*tau/14
+        ball(i%2?0x53eeff:white,.558*Math.cos(a),i%2?.24:-.24,.558*Math.sin(a),.085)
+      }
+    }else if(id==='motor'){
+      box(color,0,0,0,.926,.324,1.351)
+      box(dark,0,.143,-.1,.695,.378,.776)
+      box(white,0,.132,.595,.573,.117,.13)
+      for(const s of [-1,1])for(const z of [-.413,.423])ball(dark,.456*s,-.031,z,.138,.249,.244)
+    }else{
+      add(starGeometry(),0xffd230,0,0,0,1.95,1.95,1.95)
+      box(color,.127,.023,.38,.25,1.379,.25,0,0,-.654)
+      ball(dark,-.3,-.54,.38,.126)
+    }
+  })
+}
+
+function missionProps(root,id){
+  if(id==='fishing'){
+    const fish=Array.from({length:8},()=>{
+      const body=toy(root,id)
+      body.scale.setScalar(.72)
+      const ripple=build(root,({ring})=>ring(white,0,0,0,.53,.028),glow.clone())
+      return {body,ripple}
+    })
+    const reach=build(root,({ring})=>ring(0x93ffde,0,.06,0,1.55,.037),glow)
+    return (s,t,seat)=>{
+      const p=s.players[seat]
+      reach.position.set(p.x,0,p.z)
+      fish.forEach(({body,ripple},j)=>{
+        const f=s.fish[j]
+        ripple.visible=body.visible=!!f
+        if(!f) return
+        const close=Math.hypot(f.x-p.x,f.z-p.z)<=1.55
+        body.position.set(f.x,.23+.093*Math.sin(t*6+j),f.z)
+        body.rotation.set(-.65,Math.sin(j*4)*.83,.18*Math.sin(t*5+j))
+        ripple.position.set(f.x,.036,f.z)
+        ripple.material.color.setHex(close?0xffe817:0xc1faff)
+        ripple.scale.setScalar(1+.115*Math.sin(t*4+j))
+      })
+    }
+  }
+  if(id==='signals'||id==='runner'){
+    build(root,({box})=>{
+      for(let j=-4;j<=4;j+=2)for(let k=-4;k<=4;k++)box(white,j,.026,k*.796,.065,.038,.521)
+      for(let j=0;j<20;j++)box(j%2?dark:white,-3.8+j*.4,.035,-3.61,.391,.037,.306)
+    })
+    if(id==='runner'){
+      const hurdle=build(root,({box})=>{
+        box(0xff472c,0,.316,0,8.24,.414,.314)
+        for(let j=-8;j<=8;j++)box(white,j*.46,.316,0,.188,.452,.342,0,0,-.4)
+        for(const s of [-1,1])box(dark,s*4.08,.32,0,.216,.655,.418)
+      })
+      return s=>{hurdle.position.z=s.hurdle}
+    }
+    const lamps=build(root,({disk,box})=>{
+      for (const side of [-1,1]){
+        disk(dark,side*4.68,.591,-.16,.174,1.187)
+        box(dark,side*4.68,1.137,-.16,1.318,.524,1.318)
+      }
+    })
+    const light=build(lamps,({ball})=>{
+      for(const side of [-1,1]) ball(white,side*4.68,1.457,.01,.52)
+    },glow.clone())
+    return s=>light.material.color.setHex(s.green?0x31ff62:0xff173e)
+  }
+  if(id==='dance'||id==='balloon'){
+    const dance=id==='dance'
+    const props=hue.map((color,j)=>{
+      const pad=build(root,({disk,ring,box})=>{
+        disk(dark,0,.047,0,.933,.091)
+        ring(color,0,.105,0,.825,.078)
+        if(!dance)box(white,0,1,-1.19,.033,2.54,.033)
+      })
+      const balloon=dance?null:toy(root,id,color)
+      return {pad,balloon}
+    })
+    const disco=dance?toy(root,'dance'):null
+    const beat=dance?build(root,({ring})=>ring(white,0,.053,0,1.575,.088),glow.clone()):null
+    if(dance){
+      build(root,({box})=>{
+        for(let j=-4;j<=4;j++)for(let k=-4;k<=4;k++){
+          if(j*j+k*k<24)box(hue[(j+k*3+20)%4],j,.014,k,.91,.024,.91)
+        }
+      },new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.29}))
+      disco.position.set(0,1.53,-2.83)
+      beat.position.z=-2.83
+    }
+    return (s,t)=>{
+      if(dance){
+        disco.rotation.y=t*2
+        disco.scale.setScalar(1.38+.336*Math.cos(tau*s.beat))
+        beat.scale.setScalar(.76+s.beat)
+        beat.material.color.setHex(s.beat<.24||s.beat>.76?0x87ff99:0xe975f9)
+      }
+      props.forEach(({pad,balloon},j)=>{
+        const p=s.players[j]
+        pad.position.set(p.x,0,p.z)
+        if(balloon){
+          const size=.44+1.02*(1-Math.exp(-p.score*.056))
+          balloon.scale.setScalar(size)
+          balloon.rotation.set(-.62,0,Math.sin(j+t)*.12)
+          balloon.position.set(p.x+.09*Math.sin(t*3+j),2.43+size*.86,p.z-1.19)
+        }
+      })
+    }
+  }
+  if(id==='tag'){
+    const it=marker(root,'IT','#bf290f')
+    it.scale.set(1.147,.671,1)
+    const halo=build(root,({ring})=>ring(0xff5233,0,.079,0,1.6,.063),glow)
+    return (s,t,seat)=>{
+      const p=s.players[s.it]
+      halo.position.set(p.x,0,p.z)
+      it.position.set(Math.min(6,p.x+(seat===s.it?.704:0)),2.187,p.z-.59)
+    }
+  }
+  if(id==='motor'||id==='draw')return course(root,id)
+  return ()=>{}
+}
+
+function course(root,id){
+  const motor=id==='motor'
+  const count=motor?6:10
+  build(root,({ring})=>{
+    if(motor)ring(dark,0,-.704,0,4,.772)
+    else ring(0x7190ea,0,-.043,0,4.5,.059)
+  })
+  const marks=Array.from({length:count},()=>{
+    const post=build(root,({ring,disk,box})=>{
+      ring(white,0,.067,0,motor?.91:.249,.069)
+      if(motor){
+        for(const side of [-1,1]){
+          box(white,.891*side,.374,0,.128,.737,.161)
+          box(white,side*1.03,.716,0,.405,.258,.131)
+        }
+      }else disk(white,0,.05,0,.227,.064)
+    },glow.clone())
+    const line=motor?null:build(root,({box})=>box(white,0,.029,0,.11,.044,1),glow.clone())
+    return {post,line}
+  })
+  const heading=build(root,({add})=>{
+    add(new T.ConeGeometry(1,1,4),white,0,.368,1.319,.204,.446,.068,Math.PI/2)
+  },glow)
+  const rides=hue.map(c=>{
+    const cart=motor?toy(root,'motor',c):build(root,({box,ball})=>{
+      box(c,0,.192,.22,.278,.203,1.557)
+      ball(dark,0,.186,1.049,.11)
+    })
+    const dot=build(root,({ball})=>ball(c,0,0,0,.138),glow)
+    return {cart,dot}
+  })
+  return (s,t,seat)=>{
+    const points=motor?s.gates:s.outline
+    const player=s.players[seat]
+    heading.position.set(player.x,0,player.z)
+    heading.rotation.y=player.angle
+    marks.forEach(({post,line},j)=>{
+      const point=points[j],prev=points[(j+count-1)%count]
+      const dx=point.x-prev.x,dz=point.z-prev.z
+      const active=player.next===j
+      post.position.set(point.x,0,point.z)
+      post.rotation.y=Math.atan2(point.x,point.z)-Math.PI/2
+      post.material.color.setHex(active?0xffda15:0xbcd3ef)
+      post.scale.setScalar(active?1+.118*Math.cos(t*9):.79)
+      if(line){
+        line.position.set(point.x-dx/2,0,point.z-dz/2)
+        line.scale.z=Math.hypot(dx,dz)
+        line.rotation.y=Math.atan2(dx,dz)
+        const behind=(player.next-j+count)%count
+        const on=player.score>=count||behind>0&&behind<=player.score
+        line.material.color.setHex(on?hue[seat]:active?0xffdf51:0x8798d9)
+      }
+    })
+    rides.forEach(({cart,dot},j)=>{
+      const p=s.players[j],goal=points[p.next]
+      cart.position.set(p.x,motor?.263:0,p.z)
+      cart.rotation.y=p.angle
+      dot.position.set(goal.x+(j-1.5)*.307,.367+.113*Math.sin(t*5),goal.z)
+    })
+  }
 }

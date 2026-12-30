@@ -1,25 +1,31 @@
 import { createParty, stepParty } from './game.js'
 import { drawWorld } from './world.js'
 import { openRoom } from './net.js'
+import { packs } from './catalog.js'
 
 const $ = id => document.getElementById(id)
 const canvas = $('stage')
-const neutral = () => ({ x: 0, z: 0, action: false, choice: -1 })
+const neutral = () => ({ x: 0, z: 0, action: false, alt: false, choice: -1 })
 const axis = n => Number.isFinite(n) ? Math.max(-1, Math.min(1, n)) : 0
 const held = new Set()
-const games = [
-  ['Star Scramble', 'Dash to grab the most stars!', 'Dash'],
-  ['Laser Leap', 'Jump over the spinning laser!', 'Jump'],
-  ['Bumper Bash', 'Dash into rivals to knock them off!', 'Dash']
-]
+let pack = 0
+let games = packs[0].games
 const pilots = ['Cat', 'Rabbit', 'Fox', 'Bear']
 const routes = [...document.querySelectorAll('[data-choice]')]
-const objectives = ['stars', 'jumps', 'knockout']
 let room, party, seat, local, remote, stick
 let ready, peerReady, last, elapsed, sinceSync, phase
 const tick = 1 / 60
 const active = () => party && party.phase !== 'final'
 export const getParty = () => structuredClone(party)
+
+function pickMission(index) {
+  pack = (index + packs.length) % packs.length
+  $('packName').textContent = packs[pack].name + ' mission'
+  $('pack').title = packs[pack].games.map(game => game.title).join(' · ')
+}
+$('previousPack').onclick = () => pickMission(pack - 1)
+$('pack').onclick = () => pickMission(pack + 1)
+pickMission(0)
 
 let audio, muted = false, previous
 function enableSound() {
@@ -54,8 +60,8 @@ function sound(player) {
   if (previous && party.phase === 'play') {
     if (player.score > previous.score) sweep(740, 1800, .22)
     if (player.cooldown > previous.cooldown) {
-      if (party.round === 1) sweep(230, 940, .33)
-      else sweep(440, 58, .19, 'triangle')
+      if (party.id === 'laser' || party.id === 'runner') sweep(230, 940, .33)
+      else if (party.id === 'bumper' || party.id === 'stars') sweep(440, 58, .19, 'triangle')
     }
     if (player.out > previous.out) sweep(267, 33, .46, 'triangle')
   }
@@ -118,6 +124,7 @@ function connect(code = '') {
         remote.x = axis(message.x)
         remote.z = axis(message.z)
         remote.action ||= message.action === true
+        remote.alt ||= message.alt === true
         if ([0, 1, 2].includes(message.choice)) remote.choice = message.choice
       } else if (party && !active() && message.type === 'again') {
         peerReady = true
@@ -149,7 +156,9 @@ function start(state) {
   local = neutral()
   remote = neutral()
   ready = peerReady = false
-  party = state ?? createParty(!room, party?.winners)
+  party = state ?? createParty(!room, party?.winners, pack)
+  games = packs[party.pack].games
+  routes.forEach((button, i) => { button.lastElementChild.textContent = games[i].title })
   elapsed = sinceSync = 0
   show('menu', false)
   show('party', true)
@@ -219,15 +228,24 @@ function changePhase() {
   const final = phase === 'final'
   const scores = phase === 'break' || final
   show('intro', phase === 'ready')
+  show('path', true)
   show('board', phase === 'board')
   show('controls', phase === 'ready' || phase === 'play')
   show('podium', scores)
   show('exit', !final)
   if (scores) podium(final)
-  const [title, goal, action] = games[party.round]
+  const {title, goal, action, control} = games[party.round]
+  const alternating = control === 'alternate'
+  const steering = control === 'move' || control === 'steer'
+  show('moveHint', steering)
+  show('steer', steering)
+  show('alt', alternating)
+  show('action', control !== 'steer')
+  $('controls').dataset.control = control
+  $('cue').textContent = ''
   $('title').textContent = title
   $('goal').textContent = goal
-  $('action').firstElementChild.textContent = action
+  $('action').firstElementChild.textContent = alternating ? 'Right' : action
   const steps = $('path').children
   const current = phase === 'board' ? -1 : final ? 3 : party.round
   for (let i = 0; i < steps.length; i++) {
@@ -251,9 +269,9 @@ function boardHUD() {
   const captainName = captain === seat ? 'You break' : pilots[captain] + ' breaks'
   const progress = lit.filter(Boolean).length + '/3 beacons'
   const rolls = 'Cat ' + initiative[0] + ' · Rabbit ' + initiative[1] + ' · ' + captainName + ' ties'
-  writeText('task', choose ? (leg ? 'Choose a route' : 'Pick a drop zone') : games[target][0])
-  writeText('brief', choose ? progress + ' · Most points wins VIP!' :
-    'Team goal · ' + party.targets[target] + ' ' + objectives[target])
+  writeText('task', choose ? (leg ? 'Choose a route' : 'Pick a drop zone') : games[target].title)
+  writeText('brief', choose ? packs[party.pack].name + ' mission · ' + progress :
+    'Team goal · ' + party.targets[target] + ' ' + games[target].unit)
   writeText('initiative', choose ? (solo ? 'Choose a game to light a beacon' : waiting ? 'Waiting for the other pilot…' : rolls) :
     roll ? Math.round(3 - steps) + (steps === 2 ? ' step' : ' steps') + ' to the island' : 'Rolled ' + die + '!')
   for (const [i, button] of routes.entries()) {
@@ -273,6 +291,30 @@ function resizeCanvas() {
   }
 }
 
+function guide(player) {
+  const { id, beat, green, it, remaining } = party
+  const { control } = games[party.round]
+  const playing = phase === 'play'
+  const alternating = control === 'alternate'
+  const onBeat = id !== 'dance' || ((beat < .24 || beat > .76) && player.lastBeat !== Math.round((14 - remaining) * 1.5))
+  const canAct = !player.cooldown && !player.stun && !player.out
+  const activeSide = playing && alternating && onBeat && canAct
+  $('action').disabled = !canAct && !alternating
+  $('action').classList.toggle('next', activeSide && player.next === 0)
+  $('alt').classList.toggle('next', activeSide && player.next === 1)
+  let cue = ''
+  if (playing) {
+    if (id === 'tag') cue = it === seat ? 'You’re it!' : pilots[it] + ' is it!'
+    if (id === 'signals') cue = green ? 'Tap to run!' : 'Stop!'
+    if (alternating) cue = (onBeat ? 'Tap ' : 'Next · ') + (player.next ? 'left' : 'right')
+    if (id === 'runner' && party.hurdle >= -.8 && party.hurdle < 1.4) cue = 'Jump!'
+  }
+  writeText('cue', cue)
+  $('cue').classList.toggle('stop', id === 'signals' && !green)
+  $('cue').classList.toggle('wait', !onBeat)
+  show('path', !cue)
+}
+
 function paint() {
   resizeCanvas()
   drawWorld(canvas, party, seat)
@@ -285,11 +327,11 @@ function paint() {
   if (phase === 'ready' || phase === 'play') {
     const total = party.players.reduce((sum, p) => sum + p.score, 0)
     const lit = party.lit[party.round]
-    writeText('team', lit ? '★ Beacon lit!' : 'Team · ' + total + '/' + party.targets[party.round] + ' ' + objectives[party.round])
+    writeText('team', lit ? '★ Beacon lit!' : 'Team · ' + total + '/' + party.targets[party.round] + ' ' + games[party.round].unit)
   }
   const player = party.players[seat]
   sound(player)
-  $('action').disabled = !!(player.cooldown || player.stun || player.out)
+  if (phase === 'ready' || phase === 'play') guide(player)
   for (let i = 0; i < 4; i++) {
     const score = $('scores').children[i].firstElementChild
     const value = String(party.players[i].score)
@@ -308,6 +350,7 @@ function update() {
     sinceSync += tick
     stepParty(party, [local, remote], tick)
     local.action = remote.action = false
+    local.alt = remote.alt = false
     local.choice = remote.choice = -1
   }
   if (room && (sinceSync >= .04 || !active())) {
@@ -328,7 +371,7 @@ requestAnimationFrame(frame)
 setInterval(() => { if (document.hidden && room) update() }, 100)
 window.addEventListener('resize', () => { if (party) paint() })
 
-function input(action = false, choice = -1) {
+function input(action = false, choice = -1, alt = false) {
   if (!active()) return
   const down = (a,b) => Number(held.has(a) || held.has(b))
   const x = stick ? stick.x : down('ArrowRight','KeyD') - down('ArrowLeft','KeyA')
@@ -337,10 +380,12 @@ function input(action = false, choice = -1) {
   local.x = x / scale
   local.z = z / scale
   local.action ||= action
+  local.alt ||= alt
   if (choice !== -1) local.choice = choice
   if (seat) {
     room.send({ type: 'input', ...local })
     local.action = false
+    local.alt = false
     local.choice = -1
   }
 }
@@ -373,11 +418,15 @@ function resetStick() {
   input()
 }
 $('steer').onlostpointercapture = resetStick
-$('action').onpointerdown = event => {
-  event.preventDefault()
-  if (!$('action').disabled) input(true)
+for (const button of [$('action'), $('alt')]) {
+  const primary = button.id === 'action'
+  const press = () => input(primary, -1, !primary)
+  button.onpointerdown = event => {
+    event.preventDefault()
+    if (!button.disabled) press()
+  }
+  button.onclick = event => { if (!event.detail) press() }
 }
-$('action').onclick = event => { if (!event.detail) input(true) }
 
 for (const [i, button] of routes.entries()) button.onclick = () => input(false, i)
 $('roll').onclick = () => input(true)
@@ -385,6 +434,11 @@ $('roll').onclick = () => input(true)
 window.addEventListener('keydown', event => {
   if (event.ctrlKey || event.altKey || event.metaKey) return
   if (event.code === 'Escape') return menu()
+  if (party?.phase === 'play' && games[party.round].control === 'alternate' && event.code === 'Enter') {
+    event.preventDefault()
+    if (!event.repeat) input(false, -1, true)
+    return
+  }
   if (party?.phase === 'board' && party.board.stage === 'choose' && /^[123]$/.test(event.key)) {
     if (!event.repeat) input(false, Number(event.key) - 1)
     return

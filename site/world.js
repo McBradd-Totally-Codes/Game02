@@ -1,16 +1,17 @@
 // Toy astronauts and the orbital party stage. One world per canvas.
 import * as T from './vendor/three.js'
 import { packs } from './catalog.js'
+import { laneWidth } from './events.js'
 
 const worlds = new WeakMap()
 const viewport = new T.Vector3()
 const tau = Math.PI * 2
-const hue = [0x37e1f5, 0xff635b, 0xffbd21, 0xb78aff]
+const hue = [0x37e1f5, 0xff635b, 0xffbd21, 0xb78aff, 0x65e058, 0xff83bf, 0x6186ff, 0xff9944]
 const dark = 0x162448, white = 0xfffdfa
 const satin = new T.MeshStandardMaterial({vertexColors:true,roughness:.48})
 const glow = new T.MeshBasicMaterial({vertexColors:true})
-const sphere = new T.SphereGeometry(1,18,12)
-const pill = new T.RoundedBoxGeometry(1,1,1,2,.21)
+const sphere = new T.SphereGeometry(1,14,10)
+const pill = new T.RoundedBoxGeometry(1,1,1,1,.21)
 const disc = new T.CylinderGeometry(1,1,1,72)
 const group = (root,x=0,y=0,z=0) => {
   const g=new T.Group()
@@ -48,10 +49,10 @@ function build(root,fn,material=satin) {
 function astronaut(scene,i) {
   const root=group(scene), body=group(root), head=group(body,0,1.08,0)
   const color=hue[i]
-  const fur=[0xf7b168,0xffe4d7,0xe67424,0x994f37][i]
-  const suit=[0xff8527,0xfb574f,0xffc728,0xb78aff][i]
-  const shell=[0x14283f,0xd94447,0xe4831f,0x664ba6][i]
-  const muzzle=[0xffebcd,0xffffff,0xffefe1,0xeab585][i]
+  const fur=[0xf7b168,0xffe4d7,0xe67424,0x994f37,0x92eb5f,0xfbf7e7,0x91b7ef,0xadc1d0][i]
+  const suit=[0xff8527,0xfb574f,0xffc728,0xb78aff,0x65e058,0xff83bf,0x6186ff,0xff9944][i]
+  const shell=[0x14283f,0xd94447,0xe4831f,0x664ba6,0x16663d,0xb5366c,0x1d4096,0xa9471f][i]
+  const muzzle=[0xffebcd,0xffffff,0xffefe1,0xeab585,0xd7ff87,0xfffefe,0xe6f4ff,0xf2f6fb][i]
   build(head,({ball,box,add})=>{
     ball(shell,0,0,0,.61,.57,.55)
     ball(color,0,0,.13,.6,.54,.49)
@@ -67,6 +68,20 @@ function astronaut(scene,i) {
       }else if(i===1){
         ball(fur,.297*s,.659,.026,.147,.384,.147,-.22*s)
         ball(0xfa8287,.304*s,.696,.117,.093,.291,.085,-.22*s)
+      }else if(i===4){
+        ball(fur,.319*s,.496,.122,.211)
+        ball(white,.319*s,.524,.189,.171)
+        ball(dark,.319*s,.548,.294,.094)
+      }else if(i===5){
+        ball(dark,.409*s,.433,.048,.217)
+        ball(dark,.194*s,-.037,.636,.176,.163,.083,-.37*s)
+      }else if(i===6){
+        add(new T.ConeGeometry(1,1,7),dark,.37*s,.55,.032,.212,.621,.206,0,0,-s*.22)
+        add(new T.ConeGeometry(1,1,7),fur,.37*s,.535,.149,.147,.43,.122,0,0,-s*.22)
+        ball(white,.249*s,.115,.663,.111,.042,.037,s*.341)
+      }else if(i===7){
+        ball(fur,.506*s,.347,.027,.268)
+        ball(0xffb2b1,.513*s,.368,.135,.165)
       }else{
         ball(fur,.396*s,.448,.028,.204)
         ball(0xeab585,.403*s,.471,.128,.127)
@@ -84,7 +99,8 @@ function astronaut(scene,i) {
       }
       if(i===0) ball(0xb05624,.141*s,.234,.601,.04,.091,.035,s*.15)
     }
-    ball(0x361d2f,0,-.133,.781,.065,.047,.038)
+    if(i===7)ball(dark,0,-.119,.76,.094,.141,.094)
+    else if(i!==4)ball(0x361d2f,0,-.133,.781,.065,.047,.038)
     ball(0x602235,0,-.265,.732,.061,.047,.025)
   })
   head.rotation.x=-.49
@@ -191,7 +207,7 @@ function initialize(canvas) {
   const field=group(scene)
   const stage=arena(field)
   stage.children[0].material=satin.clone()
-  const players=hue.map((_,i)=>astronaut(field,i))
+  const players=[]
   const geo=starGeometry()
   const star=build(field,({add,ball})=>{
     add(geo,0xffb400,0,0,0,1,1,1)
@@ -243,13 +259,20 @@ export function drawWorld(canvas,state,localIndex=0) {
     return
   }
   const id=state.id||packs[state.pack||0].games[state.round].id
-  if(!world.events)world.events=new Map()
-  if(!world.events.has(id)){
-    const container=group(field)
-    world.events.set(id,{container,animate:missionProps(container,id)})
+  const count=state.players.length
+  // Keep a whole pilot, including their FX and shadow, in one visibility group.
+  while(players.length<count){
+    const rig=group(field)
+    players.push({rig,...astronaut(rig,players.length)})
   }
-  for(const [key,event] of world.events)event.container.visible=key===id
-  world.events.get(id).animate(state,t,localIndex)
+  if(!world.events)world.events=new Map()
+  const key=id+':'+count
+  if(!world.events.has(key)){
+    const container=group(field)
+    world.events.set(key,{container,animate:missionProps(container,id,count)})
+  }
+  for(const [name,event] of world.events)event.container.visible=name===key
+  world.events.get(key).animate(state,t,localIndex)
   stage.scale.set(state.radius/6,1,state.radius/6)
   const tint={fishing:0x7fffe7,tag:0xffacfc,signals:state.green?0x9affbc:0xff7391,runner:0xffb498,dance:0x9036c4,draw:0x574d96}
   stage.children[0].material.color.setHex(tint[id]||[0xffffff,0xffc3ff,0xff9bb4][state.round])
@@ -263,7 +286,12 @@ export function drawWorld(canvas,state,localIndex=0) {
   beam.visible=id==='laser'
   beam.rotation.y=-state.beam
   for(const {marker,beacon} of pointers) marker.visible=beacon.visible=false
-  players.forEach(({root,body,head,limbs,badge,shadow,fx},i)=>{
+  const inLane=['signals','runner','balloon','dance'].includes(id)
+  const scale=inLane?Math.min(1,laneWidth(count)*.69):count>6?.89:1
+  players.forEach(({rig,root,body,head,limbs,badge,shadow,fx},i)=>{
+    rig.visible=i<count
+    if(!rig.visible)return
+    root.scale.setScalar(scale)
     const p=state.players[i]
     badge.visible=!!p.badge
     fx(p,t,id==='bumper'||id==='tag'?2:0)
@@ -310,7 +338,7 @@ export function drawWorld(canvas,state,localIndex=0) {
       marker.visible=!p.out
       const size=Math.min(1.19,Math.max(.91,view*.069))
       marker.scale.set(1.36*size,.77*size,1)
-      marker.position.set(p.x,p.y+2.16,p.z-.56*size)
+      marker.position.set(p.x,p.y+2.16*scale,p.z-.56*size)
       if(id==='balloon'){
         marker.position.z=p.z-1.19
         marker.position.y=3.42+1.97*(1-Math.exp(-p.score*.056))+.866
@@ -655,7 +683,7 @@ function toy(root,id,color=0xff6251) {
   })
 }
 
-function missionProps(root,id){
+function missionProps(root,id,seats){
   if(id==='fishing'){
     const fish=Array.from({length:8},()=>{
       const body=toy(root,id)
@@ -686,7 +714,10 @@ function missionProps(root,id){
   }
   if(id==='signals'||id==='runner'){
     build(root,({box})=>{
-      for(let j=-4;j<=4;j+=2)for(let k=-4;k<=4;k++)box(white,j,.026,k*.796,.065,.038,.521)
+      for(let j=0;j<=seats;j++){
+        const x=(j-seats/2)*laneWidth(seats)
+        for(let k=-4;k<=4;k++)box(white,x,.026,k*.796,.065,.038,.521)
+      }
       for(let j=0;j<20;j++)box(j%2?dark:white,-3.8+j*.4,.035,-3.61,.391,.037,.306)
     })
     if(id==='runner'){
@@ -695,27 +726,30 @@ function missionProps(root,id){
         for(let j=-8;j<=8;j++)box(white,j*.46,.316,0,.188,.452,.342,0,0,-.4)
         for(const s of [-1,1])box(dark,s*4.08,.32,0,.216,.655,.418)
       })
+      hurdle.scale.x=laneWidth(seats)*seats/8
       return s=>{hurdle.position.z=s.hurdle}
     }
     const lamps=build(root,({disk,box})=>{
       for (const side of [-1,1]){
-        disk(dark,side*4.68,.591,-.16,.174,1.187)
-        box(dark,side*4.68,1.137,-.16,1.318,.524,1.318)
+        disk(dark,side*(seats===4?4.68:5.16),.591,-.16,.174,1.187)
+        box(dark,side*(seats===4?4.68:5.16),1.137,-.16,1.318,.524,1.318)
       }
     })
     const light=build(lamps,({ball})=>{
-      for(const side of [-1,1]) ball(white,side*4.68,1.457,.01,.52)
+      for(const side of [-1,1]) ball(white,side*(seats===4?4.68:5.16),1.457,.01,.52)
     },glow.clone())
     return s=>light.material.color.setHex(s.green?0x31ff62:0xff173e)
   }
   if(id==='dance'||id==='balloon'){
     const dance=id==='dance'
-    const props=hue.map((color,j)=>{
+    const slot=laneWidth(seats)/2
+    const props=hue.slice(0,seats).map(color=>{
       const pad=build(root,({disk,ring,box})=>{
         disk(dark,0,.047,0,.933,.091)
         ring(color,0,.105,0,.825,.078)
         if(!dance)box(white,0,1,-1.19,.033,2.54,.033)
       })
+      pad.scale.set(slot,1,slot)
       const balloon=dance?null:toy(root,id,color)
       return {pad,balloon}
     })
@@ -742,9 +776,9 @@ function missionProps(root,id){
         pad.position.set(p.x,0,p.z)
         if(balloon){
           const size=.44+1.02*(1-Math.exp(-p.score*.056))
-          balloon.scale.setScalar(size)
+          balloon.scale.setScalar(Math.min(size,.33+slot*(size-.33)))
           balloon.rotation.set(-.62,0,Math.sin(j+t)*.12)
-          balloon.position.set(p.x+.09*Math.sin(t*3+j),2.43+size*.86,p.z-1.19)
+          balloon.position.set(p.x+.073*Math.sin(t*3+j),2.43+size*.86,p.z-1.19*slot)
         }
       })
     }
@@ -760,13 +794,13 @@ function missionProps(root,id){
       it.position.set(Math.min(6,p.x+(taggedLocal?.704:0)),2.187,p.z-.59)
     }
   }
-  if(id==='motor'||id==='draw')return course(root,id)
+  if(id==='motor'||id==='draw')return course(root,id,seats)
   return ()=>{}
 }
 
-function course(root,id){
+function course(root,id,seats){
   const motor=id==='motor'
-  const count=motor?6:10
+  const count=motor?Math.max(6,seats):10
   build(root,({ring})=>{
     if(motor)ring(dark,0,-.704,0,4,.772)
     else ring(0x7190ea,0,-.043,0,4.5,.059)
@@ -789,7 +823,7 @@ function course(root,id){
   },glow)
   const partnerHeading=heading.clone()
   root.add(partnerHeading)
-  const rides=hue.map(c=>{
+  const rides=hue.slice(0,seats).map(c=>{
     const cart=motor?toy(root,'motor',c):build(root,({box,ball})=>{
       box(c,0,.192,.22,.278,.203,1.557)
       ball(dark,0,.186,1.049,.11)
@@ -831,7 +865,7 @@ function course(root,id){
       const p=s.players[j],goal=points[p.next]
       cart.position.set(p.x,motor?.263:0,p.z)
       cart.rotation.y=p.angle
-      dot.position.set(goal.x+(j-1.5)*.307,.367+.113*Math.sin(t*5),goal.z)
+      dot.position.set(goal.x+(j-(seats-1)/2)*Math.min(.307,1.83/seats),.367+.113*Math.sin(t*5),goal.z)
     })
   }
 }

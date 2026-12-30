@@ -89,7 +89,7 @@ export function openRoom({ code = "", onCode, onRoster, onMessage, onClose }) {
   }
 
   function attach(wire) {
-    if (closed || locked || links.size >= 3) {
+    if (closed || locked || links.size >= 7) {
       wire.on("error", () => wire.close());
       wire.on("open", () => {
         wire.send(locked ? "started" : "full");
@@ -129,7 +129,7 @@ export function openRoom({ code = "", onCode, onRoster, onMessage, onClose }) {
         updateRoster();
       } else if (!host && data === "welcome") {
         wire.send("accepted");
-      } else if (!host && typeof data === "string" && /^roster:[2-4]:[1-3]$/.test(data)) {
+      } else if (!host && typeof data === "string" && /^roster:[2-8]:[1-7]$/.test(data)) {
         const [, count, seat] = data.split(":").map(Number);
         clearTimeout(setupTimer);
         clearTimeout(link.setup);
@@ -145,7 +145,7 @@ export function openRoom({ code = "", onCode, onRoster, onMessage, onClose }) {
   function connect(Peer) {
     if (closed) return;
     if (host) code = randomCode();
-    const address = "game02-party-v3-" + code;
+    const address = "game02-party-v4-" + code;
     const current = host ? new Peer(address) : new Peer();
     peer = current;
     current.on("error", error => {

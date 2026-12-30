@@ -1,12 +1,14 @@
 # Chibinauts! Party Patrol
 
-[Play](https://mcbradd-totally-codes.github.io/Game02/) · [Sprint 03](https://github.com/McBradd-Totally-Codes/Game02/milestone/3) · [Backlog](https://github.com/McBradd-Totally-Codes/Game02/issues)
+[Play](https://mcbradd-totally-codes.github.io/Game02/) · [Sprint 04](https://github.com/McBradd-Totally-Codes/Game02/milestone/4) · [Backlog](https://github.com/McBradd-Totally-Codes/Game02/issues)
 
-Cat, Rabbit, Fox and Bear travel between three islands to relight the beacons. Work together to complete the mission while competing for Mission VIP. Choose one of four missions on the title screen.
+Play with up to eight people. Travel between three islands and relight their beacons while competing for Mission VIP. Choose one of four missions on the title screen.
 
 - **Play solo** with three bots.
 - **Same device** lets two people share one keyboard. Bots play the other two characters.
-- **Host** an online room and share its four-letter code with up to three friends. They choose **Join** and enter the code. The host picks the mission and presses **Start** once everyone has joined. Bots fill any vacant seats. If someone leaves during a mission, create a new room to play again.
+- **Host** an online room and share its four-letter code with up to seven friends. Each friend chooses **Join** on their own device and enters the code. The host can press **Start** once the first guest joins. Wait for everyone you invited before starting because the room locks when the mission begins.
+
+Bots bring smaller groups up to four characters. Cat, Rabbit, Fox and Bear make up the first four seats. Frog, Panda, Wolf and Koala join as players five through eight arrive. After all three games, everyone can choose **Rematch** to play again in the same room. If someone leaves during a mission, host a new room.
 
 ## How to play
 
@@ -40,7 +42,7 @@ Follow the prompts to alternate actions in Balloon Blast and Moon Groove. Orbit 
 ### Disco
 
 - **Comet Tag** lets the chasing player tag a nearby rival with a tap. The tagged player becomes the chaser.
-- **Hurdle Hop** sends hurdles down four lanes. Tap to jump over each one.
+- **Hurdle Hop** gives each pilot a lane. Tap to jump over the approaching hurdles.
 - **Moon Groove** asks you to alternate taps as the beat lands.
 
 ### Turbo
@@ -49,19 +51,23 @@ Follow the prompts to alternate actions in Balloon Blast and Moon Groove. Orbit 
 - **Star Sketch** lets you steer a moving pencil through each point of a star.
 - **Bumper Bash** returns for a showdown on the shrinking platform.
 
-Each game lasts 14 seconds. Meeting the team target lights its beacon. Finish first for three VIP points, second for two, third for one or fourth for zero. Tied players get the same points. The highest total earns Mission VIP. Tied leaders share the award and wear a badge on the next mission.
+Each game lasts 14 seconds. Meeting the team target lights its beacon. You earn one VIP point for every rival you outscore in that game. An outright win earns three points in a group of four or seven in a group of eight. Tied players get the same points. The highest total earns Mission VIP. Tied leaders share the award and wear a badge on the next mission.
 
 For a 30-second test, start solo, pick Star Scramble and roll until you land. Steer toward a star and dash past a rival. Watch the score rise and try to light the beacon. Check the standings and pick your next island. Finish the mission and retry on both desktop and phone.
 
 To test shared play, choose **Splash** and **Same device**, press 3 and roll to Balloon Blast. Alternate Space and F for Cat while Rabbit alternates Enter and Shift. Each balloon should grow independently.
 
+To test a full room, host **Splash** and invite seven guests. Check that the lobby shows **8/8 players** before starting. Vote for Balloon Blast, roll to the island and have everyone alternate taps. Check all eight scores, finish all three games and compare the VIP standings across devices. Choose **Rematch** on all eight devices and confirm everyone returns to the same board.
+
 ## Development
 
 Run `python -m http.server 8000 --directory site` and open http://localhost:8000/. Use relative URLs so assets work under /Game02/.
 
-Run `node tests/games.mjs` to simulate all four crew sizes, voting, timeouts, bot fill and mission progress.
+Run `node tests/games.mjs` to simulate crew sizes, voting, timeouts, bot fill and mission progress.
 
-With Playwright and Chromium installed, run `node tests/play.mjs http://localhost:8000/` to test multiplayer in desktop and mobile browser contexts. Pass a deployed URL to check that build. Add a mission number after the URL to test Splash (1), Disco (2) or Turbo (3). The default is Classic (0). Run `node tests/crew.mjs http://localhost:8000/` to exercise an online mission with four humans across desktop and touch contexts. PeerJS signaling requires internet access.
+With Playwright and Chromium installed, run `node tests/play.mjs http://localhost:8000/` to test multiplayer in desktop and mobile browser contexts. Pass a deployed URL to check that build. Add a mission number after the URL to test Splash (1), Disco (2) or Turbo (3). The default is Classic (0).
+
+Run `node tests/crew.mjs http://localhost:8000/ 8` to test a full online mission and rematch with eight browser players. Omit the final number for four players. PeerJS signaling requires internet access.
 
 ## Sprint routine
 

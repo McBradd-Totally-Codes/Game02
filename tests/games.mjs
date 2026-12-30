@@ -220,3 +220,55 @@ for (const humans of [1, 2, 3, 4, 5, 6, 7, 8]) {
   assert.ok(s.done.every(Boolean))
 }
 console.log('Missions, inputs, points, bot fill, votes and timeouts passed for crews of 1 to 8')
+
+function fullCrew(pack, choice, size) {
+  const s = createParty(false, [], pack, size)
+  const inputs = Array(size).fill({ choice, action: true })
+  until(s, () => s.phase === 'play', inputs)
+  return s
+}
+
+for (let size = 5; size <= 8; size++) {
+  const bash = fullCrew(0, 2, size)
+  for (const p of bash.players) p.x += 12
+  play(bash, [])
+  assert.ok(bash.players.every(p => p.out > 0))
+  until(bash, () => bash.players.every(p => !p.out), [])
+  for (const p of bash.players) {
+    assert.ok(Math.hypot(p.x, p.z) < bash.radius)
+    assert.ok(bash.players.every(rival => rival === p || Math.hypot(p.x - rival.x, p.z - rival.z) >= .96))
+  }
+
+  const tag = fullCrew(2, 0, size)
+  const it = new Set()
+  while (tag.phase === 'play') {
+    it.add(tag.it)
+    play(tag, [])
+  }
+  assert.equal(it.size, size)
+
+  for (const choice of [0, 1]) {
+    const turbo = fullCrew(3, choice, size)
+    const points = choice === 0 ? turbo.gates : turbo.outline
+    for (let frame = 0; frame < 240; frame++) {
+      play(turbo, turbo.players.map(p => {
+        const goal = points[p.next]
+        return { x: goal.x - p.x, z: goal.z - p.z }
+      }))
+    }
+    assert.ok(turbo.players.every(p => p.score > 3))
+  }
+}
+
+{
+  const s = createParty(false, [], 1, 8)
+  play(s, s.players.map((_, seat) => ({ choice: seat < 3 ? 0 : seat < 4 ? 1 : 2 })))
+  assert.equal(s.board.target, 2)
+  const eight = fullCrew(1, 2, 8)
+  eight.players.forEach((p, i) => { p.score = i })
+  eight.remaining = tick
+  play(eight, [])
+  assert.deepEqual(eight.winners, [7])
+  assert.deepEqual(eight.players.map(p => p.points), [0, 1, 2, 3, 4, 5, 6, 7])
+}
+console.log('Large crews passed respawns, tag rotation, steering, voting and VIP checks')

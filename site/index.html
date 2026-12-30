@@ -1,25 +1,103 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Game02 · In development</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#17181d;color:#faf6e7;font:600 14px monospace}
-main{min-height:100svh;display:flex;flex-direction:column;justify-content:space-between;padding:5vw 7vw;gap:3rem}
-header,footer{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;letter-spacing:.06em}
-header{border-bottom:1px solid #55565b;padding-bottom:20px}
-strong,span,a{color:#ceff49}
-h1{font:1000 22vw/.95 Arial,sans-serif;letter-spacing:-.095em;margin:0 0 2rem -.05em}
-p{font:normal clamp(20px,3vw,38px)/1.25 Arial,sans-serif;max-width:27ch;margin:0}
-a{text-underline-offset:5px}
-a:hover{color:white}
-footer{border-top:1px solid #55565b;padding-top:20px}
-</style>
-<main>
-<header>MCBRADD <strong>● IN DEVELOPMENT</strong></header>
-<section><h1>Game<span>02</span></h1>
-<p>The first playable build will go live here. Follow the sprint to see what’s next.</p></section>
-<footer><a href="https://github.com/mcbradd/Game02/milestone/1">Sprint 01 ↗</a><a href="https://github.com/mcbradd/Game02">GitHub ↗</a></footer>
-</main>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+  <meta name="theme-color" content="#192451">
+  <title>Chibinauts! Party Patrol</title>
+  <link rel="preload" href="./art/lilita.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./main.js"></script>
+</head>
+<body>
+  <main id="menu">
+    <div id="lobby">
+      <h1><img alt="Chibinauts!" src="./art/title.svg"><span>Party Patrol</span></h1>
+      <div id="choices">
+        <p>Light three beacons. Win VIP!</p>
+        <button id="solo" class="gold">
+          <svg viewBox="0 0 24 24"><path d="M5 3Q5 1 7 2L22 11Q24 12 22 13L7 22Q5 23 5 21Z"/></svg>
+          Play solo <small>vs 3 bots</small>
+        </button>
+        <div class="pair">
+          <button id="host">
+            <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" d="M12 4v16M4 12h16"/></svg>Host
+          </button>
+          <button id="join">
+            <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" d="M13 3h8v18h-8M2 12h13M9 6l6 6-6 6"/></svg>Join
+          </button>
+        </div>
+      </div>
+      <div id="online" hidden>
+        <form id="joinForm">
+          <label for="roomCode">Enter room code</label>
+          <div class="pair">
+            <input id="roomCode" required autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="4" placeholder="ABCD" pattern="[a-zA-Z]{4}" title="Four letters">
+            <button class="gold" id="connect" disabled>Join</button>
+          </div>
+        </form>
+        <div id="waiting" role="status" hidden>
+          <p id="status"></p><output id="code"></output>
+          <p id="tip" hidden>Waiting for player 2…</p>
+        </div>
+        <button id="back" class="paper">Back</button>
+      </div>
+      <p id="error" role="alert" hidden></p>
+    </div>
+  </main>
+  <main id="party" hidden>
+    <canvas id="stage" aria-label="Chibinauts! Party Patrol"></canvas>
+    <header>
+      <div class="options">
+        <button id="exit" class="paper">Exit</button>
+        <button id="mute" class="paper" aria-label="Mute sound" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M1 9h5l7-6v18l-7-6H1Z"/><path id="wave" d="M16 8q4 4 0 8M19 5q7 7 0 14" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>
+        </button>
+      </div>
+      <div id="path" aria-label="Mission progress">
+        <span>1</span><span>2</span><span>3</span>
+        <svg viewBox="0 0 64 64" aria-label="Mission VIP" stroke="#131739" stroke-width="4" stroke-linejoin="round">
+          <path d="M18 14H4q0 19 19 19h18q19 0 19-19H46" stroke="#fdad21" stroke-width="7" fill="none"/>
+          <path d="M12 7h40Q51 37 37 40v8l12 4v6H15v-6l12-4v-8Q13 37 12 7Z" fill="#ffcd39"/>
+          <path d="M32 11l4 8 9 1-7 6 2 8-8-4-8 4 2-8-7-6 9-1Z" fill="white" stroke="none"/>
+        </svg>
+      </div>
+      <output id="clock"></output>
+    </header>
+    <section id="board">
+      <div id="mission"><h2 id="task"></h2><p id="brief"></p></div>
+      <div id="routes">
+        <p id="initiative"></p>
+        <div id="vote">
+          <button data-choice="0"><b>1</b>Star Scramble</button>
+          <button data-choice="1"><b>2</b>Laser Leap</button>
+          <button data-choice="2"><b>3</b>Bumper Bash</button>
+        </div>
+        <button id="roll" class="gold">Roll <small class="keys">Space</small></button>
+      </div>
+    </section>
+    <div id="controls">
+      <output id="team"></output>
+      <div id="steer" aria-label="Drag to move"></div>
+      <div id="stick"><i></i></div>
+      <div id="moveHint"><span class="keys">WASD / arrows</span><span class="touch">Drag to move</span></div>
+      <div id="scores" aria-label="Round scores"></div>
+      <button class="gold" id="action"><span></span><small class="keys">Space</small></button>
+    </div>
+    <section id="intro">
+      <h2 id="title"></h2>
+      <p id="goal"></p>
+      <output id="count"></output>
+    </section>
+    <section id="podium" hidden>
+      <h2 id="result" role="status"></h2>
+      <p id="beacons"></p><div id="totals"></div>
+      <p id="next"></p>
+      <div id="finish" hidden>
+        <button id="again" class="gold">Play again</button>
+        <button id="home" class="paper">Main menu</button>
+      </div>
+    </section>
+  </main>
+</body>
 </html>

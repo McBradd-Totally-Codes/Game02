@@ -1,22 +1,28 @@
-# Game02
+# Chibinauts! Party Patrol
 
-[Game site](https://mcbradd.github.io/Game02/) · [Sprint 01](https://github.com/mcbradd/Game02/milestone/1) · [Backlog](https://github.com/mcbradd/Game02/issues)
+[Play](https://mcbradd.github.io/Game02/) · [Sprint 01](https://github.com/mcbradd/Game02/milestone/1) · [Backlog](https://github.com/mcbradd/Game02/issues)
 
-Race to deliver a newspaper to the red mailbox in 30 seconds. P1 wears cyan and P2 wears coral. Play solo against a bot or choose Host and share the four-letter code with a friend. They choose Join and enter the code.
+Cat, Rabbit, Fox and Bear travel between three islands to relight the beacons. Work together to complete the mission while competing for Mission VIP. Play solo with three bots or host a game and share the four-letter code with a friend. They choose Join and enter the code. Two bots fill the remaining seats.
 
 ## First playable (#3)
 
-- Hold right to run and jump over pits using the keyboard or touch controls.
-- Type SPRING to launch a rider, BRIDGE to fill the next pit or ROCKET to dash. Watch the course change and use either player's tools.
-- Reach the mailbox first to win. Check the result when your rival wins or time runs out, then retry on desktop and phone.
+Choose a drop zone on the board. If both players pick different islands, the captain's initiative roll decides. Roll to move the ship three spaces. In each game, move with WASD or the arrow keys and press Space to dash or jump. On phones, drag on the left to steer and tap the action button on the right.
 
-For a 30-second test, start solo, run right, jump the first pit and type BRIDGE before the next one. Race the bot to the mailbox, then retry and let the clock run down.
+- **Star Scramble** awards one point per gold star. Dash into rivals to bump them away. Collect 68 stars in solo or 46 with a friend.
+- **Laser Leap** awards one point per successful jump over the sweeping beam. A hit briefly stuns you. Clear 16 passes in solo or 11 with a friend.
+- **Bumper Bash** awards one point per rival you knock off the shrinking platform. Falling on your own costs one point, down to zero. You respawn after a short delay. Score one knockout as a team.
 
-This sprint covers one course and one delivery. Additional levels, custom characters and persistent rankings are out of scope.
+Each game lasts 14 seconds. Meeting the team target lights its beacon. Finish first for three VIP points, second for two, third for one or fourth for zero. Tied players get the same points. The highest total earns Mission VIP. Tied leaders share the award and wear a badge on the next mission.
+
+For a 30-second test, start solo, pick Star Scramble and roll until you land. Steer toward a star and dash past a rival. Watch the score rise and try to light the beacon. Check the standings and pick your next island. Finish the mission and retry on both desktop and phone.
+
+This sprint covers one board, three games and four characters. Campaigns, four-human multiplayer and persistent rewards are outside the sprint.
 
 ## Development
 
-Run `python -m http.server 8000 --directory site` and open http://localhost:8000/. Replace the placeholder in site/ with the browser build. Use relative URLs so assets work under /Game02/.
+Run `python -m http.server 8000 --directory site` and open http://localhost:8000/. Use relative URLs so assets work under /Game02/.
+
+With Playwright and Chromium installed, run `node tests/play.mjs http://localhost:8000/` to test multiplayer in desktop and mobile browser contexts. Pass a deployed URL to check that build. PeerJS signaling requires internet access.
 
 ## Sprint routine
 

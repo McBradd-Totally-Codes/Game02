@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 605 310">
+  <defs>
+    <linearGradient id="ice" x2="0" y2="1">
+      <stop stop-color="#fffef0"/><stop offset=".58" stop-color="#fffbea"/>
+      <stop offset=".59" stop-color="#b6faff"/><stop offset="1" stop-color="#41d9ff"/>
+    </linearGradient>
+    <linearGradient id="fire" x2="0" y2="1">
+      <stop stop-color="#fff48a"/><stop offset=".56" stop-color="#ffda39"/>
+      <stop offset=".57" stop-color="#ffb632"/><stop offset="1" stop-color="#ff7746"/>
+    </linearGradient>
+    <g id="first" fill-rule="evenodd">
+      <path d="M139 54 Q116 26 82 43 Q52 57 53 100 Q54 153 96 154 Q119 156 139 133 L120 109 Q92 134 90 100 Q89 60 119 79Z"/>
+      <path d="M147 39 L183 35 L184 74 L207 71 L208 33 L245 32 L240 146 L204 146 L205 105 L183 108 L182 149 L146 150Z"/>
+      <path d="M254 32 H318 L316 61 H303 L300 115 H315 L313 146 H248 L250 115 H263 L266 61 H252Z"/>
+      <path d="M327 31 Q421 21 416 66 Q415 80 403 89 Q417 93 414 116 Q410 154 321 147Z M361 57 L360 76 Q375 77 376 66 Q377 55 361 57Z M359 98 L358 120 Q377 121 377 108 Q377 98 359 98Z"/>
+      <path d="M427 35 L493 40 L488 69 L475 67 L468 121 L483 122 L480 153 L413 148 L417 118 L431 119 L438 64 L424 63Z"/>
+    </g>
+    <g id="last" fill-rule="evenodd"><path d="M548 166L592 170L574 240L547 236Z M542 248L576 252L570 280L537 276Z"/>
+      <path d="M40 160 L78 158 L104 207 L104 154 L140 153 L136 264 L102 269 L76 222 L77 273 L42 278Z"/>
+      <path d="M138 261 L175 152 L223 150 L251 254 L212 258 L207 238 L182 239 L177 260Z M187 214 L204 213 L196 182Z"/>
+      <path d="M246 151 H286 L284 215 Q284 233 297 222 Q302 218 303 151 H342 L335 221 Q331 263 282 257 Q248 255 247 215Z"/>
+      <path d="M348 151 L445 157 L439 190 L412 187 L404 264 L363 261 L372 185 L344 184Z"/>
+      <path d="M539 184 Q516 151 477 163 Q448 170 448 198 Q448 219 481 230 Q506 244 471 238 L451 226 L431 251 Q478 291 515 267 Q544 245 524 218 Q520 211 491 199 Q479 184 516 205Z"/>
+    </g>
+    <path id="spark" d="M0 -30 L7 -8 L26 0 L7 7 L0 29 L-8 7 L-26 0 L-7 -8Z"/>
+  </defs>
+  <g transform="translate(17 -2) rotate(-4 280 155) skewX(-5)" stroke-linejoin="round">
+    <g fill="#131635" stroke="#131635" stroke-width="21" transform="translate(0 10)">
+      <use href="#first"/><use href="#last"/>
+    </g>
+    <g stroke="#121634" stroke-width="17" paint-order="stroke fill">
+      <use href="#first" fill="url(#ice)"/><use href="#last" fill="url(#fire)"/>
+    </g>
+    <g stroke="#121634" stroke-width="6" fill="#ffdf4c" stroke-linejoin="round">
+      <use href="#spark" transform="translate(35 56) scale(.81)"/>
+      <use href="#spark" transform="translate(513 115)"/>
+      <use href="#spark" transform="translate(535 76) scale(.46)" fill="white"/>
+    </g>
+  </g>
+</svg>

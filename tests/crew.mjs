@@ -29,7 +29,9 @@ export async function voyage(url, count) {
   }
 
   async function tap(page, selector) {
-    const bounds = await page.locator(selector).boundingBox()
+    const button = page.locator(selector)
+    await button.waitFor({ state: 'visible' })
+    const bounds = await button.boundingBox()
     assert.ok(bounds, selector + ' should be visible')
     await page.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
   }

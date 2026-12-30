@@ -1,17 +1,17 @@
 import { createParty, stepParty } from './game.js'
 import { drawWorld } from './world.js'
 import { openRoom } from './net.js'
-import { packs } from './catalog.js'
+import { games } from './catalog.js'
+import { nodes } from './planet.js'
 
 const $ = id => document.getElementById(id)
 const canvas = $('stage')
 const neutral = () => ({ x: 0, z: 0, action: false, alt: false, choice: -1 })
 const axis = n => Number.isFinite(n) ? Math.max(-1, Math.min(1, n)) : 0
 const held = new Set()
-let pack = 0
-let games = packs[0].games
+
 const pilots = ['Cat', 'Rabbit', 'Fox', 'Bear', 'Frog', 'Panda', 'Wolf', 'Koala']
-const routes = [...document.querySelectorAll('[data-choice]')]
+const stations = [...document.querySelectorAll('.station')]
 let room, party, seat, inputs, stick, humans
 let last, elapsed, sinceSync, phase
 const rematch = new Set()
@@ -19,15 +19,6 @@ const shared = () => !room && humans === 2
 const tick = 1 / 60
 const active = () => party && party.phase !== 'final'
 export const getParty = () => structuredClone(party)
-
-function pickMission(index) {
-  pack = (index + packs.length) % packs.length
-  $('packName').textContent = packs[pack].name + ' mission'
-  $('pack').title = packs[pack].games.map(game => game.title).join(' · ')
-}
-$('previousPack').onclick = () => pickMission(pack - 1)
-$('pack').onclick = () => pickMission(pack + 1)
-pickMission(0)
 
 let audio, muted = false, previous
 function enableSound() {
@@ -128,7 +119,6 @@ function connect(code = '') {
       if (seat && message.type === 'start') start(message.state)
       else if (seat && active() && message.type === 'sync') {
         party = message.state
-
         if (!active()) paint()
       } else if (!seat && active() && message.type === 'input') {
         const remote = inputs[sender]
@@ -137,7 +127,7 @@ function connect(code = '') {
         remote.z = axis(message.z)
         remote.action ||= message.action === true
         remote.alt ||= message.alt === true
-        if ([0, 1, 2].includes(message.choice)) remote.choice = message.choice
+        if ([0, 1].includes(message.choice)) remote.choice = message.choice
       } else if (party && !active()) {
         if (!seat && message.type === 'again') requestRematch(sender)
         if (seat && message.type === 'ready') rematchCount(message.count)
@@ -168,10 +158,11 @@ function start(state) {
   stick = phase = null
   inputs = Array.from({ length: humans }, neutral)
   rematch.clear()
-  party = state ?? createParty(humans === 1, party?.winners, pack, humans)
+  party = state ?? createParty(humans === 1, party?.winners, 0, humans)
   party.local = shared()
-  games = packs[party.pack].games
-  routes.forEach((button, i) => { button.lastElementChild.textContent = games[i].title })
+  $('pilot1').className = 'station p' + seat
+  $('board').classList.toggle('shared', shared())
+  show('pilot2', shared())
   elapsed = sinceSync = 0
   show('menu', false)
   show('party', true)
@@ -239,9 +230,13 @@ function podium(final) {
     row.append(points)
     return row
   }))
-  const total = party.lit.filter(Boolean).length
-  $('beacons').textContent = (final ? 'Mission' : party.lit[round] ? 'Beacon lit!' : 'Beacon missed') + ' · ' + total + '/3 beacons'
-  $('next').textContent = final ? 'VIPs wear their badge on the next mission!' : 'Back to the planet…'
+  const fuel = 'Fuel ' + party.fuel + '/' + party.fuelGoal
+  const outcome = party.launch ? 'Lap complete' : 'Reach the rocket'
+  $('outcome').textContent = final ? (party.success ? 'Mission complete!' : 'Mission incomplete') + ' · ' + fuel :
+    (party.lit[round] ? '+2 fuel' : 'Target missed') + ' · ' + fuel + ' · ' + outcome
+  $('next').textContent = final ? (party.launch ? 'VIPs wear a badge on the next voyage!' : 'No pilot reached the rocket.') :
+    players[seat].bonus && !shared() ? 'You earned +1 on your next roll!' :
+    players.some(p => p.bonus) ? 'Round winners earn +1 on their next roll!' : 'Back to the board…'
   show('finish', final)
 }
 
@@ -254,6 +249,7 @@ function changePhase() {
   const scores = phase === 'break' || final
   show('intro', phase === 'ready')
   show('path', true)
+  show('clock', phase !== 'board' || !!room)
   show('board', phase === 'board')
   show('controls', phase === 'ready' || phase === 'play')
   show('podium', scores)
@@ -276,42 +272,89 @@ function changePhase() {
   $('title').textContent = title
   $('goal').textContent = goal
   $('action').firstElementChild.textContent = alternating ? 'Right' : action
-  const steps = $('path').children
-  const current = phase === 'board' ? -1 : final ? 3 : party.round
-  for (let i = 0; i < steps.length; i++) {
-    if (i < 3) steps[i].textContent = party.lit[i] ? '★' : party.done[i] ? '–' : i + 1
-    steps[i].classList.toggle('here', i === current)
-  }
+  writeText('turn', 'Turn ' + (party.leg + 1) + '/' + games.length)
+  show('brief', phase === 'board')
 }
-
 function writeText(id, value) {
   if ($(id).textContent !== value) $(id).textContent = value
 }
 
-function boardHUD() {
-  const { board, lit, done, solo, leg } = party
-  const { stage, captain, initiative, votes, target, steps, die } = board
-  const choose = stage === 'choose'
-  const roll = stage === 'roll'
-  const waiting = votes[seat] !== -1
-  show('vote', choose)
-  show('roll', roll)
-  const progress = lit.filter(Boolean).length + '/3 beacons'
-  const voteCount = votes.filter(v => v >= 0).length
-  const rolls = 'Captain · ' + pilots[captain] + ' rolled ' + initiative[captain]
-  const prompt = shared() ? 'Shared keyboard · Pick one island together' : solo ? 'Choose a game to light a beacon' :
-    (waiting ? 'Voted ' : 'Vote ') + voteCount + '/' + humans + ' · ' + rolls
-  writeText('task', choose ? (leg ? 'Choose a route' : 'Pick a drop zone') : games[target].title)
-  writeText('brief', choose ? packs[party.pack].name + ' mission · ' + progress :
-    'Team goal · ' + party.targets[target] + ' ' + games[target].unit)
-  writeText('initiative', choose ? prompt :
-    roll ? Math.round(3 - steps) + (steps === 2 ? ' step' : ' steps') + ' to the island' : 'Rolled ' + die + '!')
-  for (const [i, button] of routes.entries()) {
-    button.disabled = done[i]
-    button.setAttribute('aria-pressed', votes[seat] === i)
+// Only forecast revealed tiles and stop at the next unresolved fork.
+function forecast(node, branch, steps, seen) {
+  let destination = nodes[node].next[branch]
+  for (let i = 1; i < steps; i++) {
+    if (!seen[destination]) return branch ? 'Risky' : 'Longer'
+    const exits = nodes[destination].next
+    if (exits.length > 1) return 'Another fork'
+    destination = exits[0]
+  }
+  if (!seen[destination]) return branch ? 'Risky' : 'Longer'
+  return {
+    start: 'Lap +3 VIP', energy: '+1 fuel', game: 'VIP race', plain: 'Safe',
+    boost: 'Boost', setback: 'Setback!', fork: 'Fork'
+  }[nodes[destination].type]
+}
+
+function stationHUD(index, slot) {
+  const player = party.players[index]
+  const b = party.board
+  const { stage } = b
+  const drop = stage === 'drop'
+  const atFork = stage === 'fork' && b.remaining[index] > 0 && nodes[player.node].next.length > 1
+  const choose = drop || atFork
+  const picked = drop ? b.votes[index] : b.choices[index]
+  const die = b.die[index]
+  const roll = stage === 'roll' && !die
+  const station = stations[slot]
+  const picker = station.querySelector('.routes')
+  picker.hidden = !choose
+  if (choose) {
+    const labels = drop ? ['Palm Bay', 'Reef Cut'] : ['Fuel trail', 'Shortcut']
+    for (const [i, button] of [...picker.children].entries()) {
+      const detail = (slot ? 'AB'[i] + ' · ' : '') + (drop ? (i ? 'Risky' : 'More fuel') :
+        forecast(player.node, i, b.remaining[index], b.seen))
+      const label = button.lastElementChild
+      if (label.firstChild?.data !== labels[i] || label.lastElementChild?.textContent !== detail) {
+        const hint = document.createElement('small')
+        hint.textContent = detail
+        label.replaceChildren(labels[i], hint)
+      }
+      button.setAttribute('aria-pressed', picked === i)
+      button.disabled = picked >= 0 && picked !== i
+    }
+  }
+  show(slot ? 'roll2' : 'roll', roll)
+  const prefix = shared() ? 'P' + (slot + 1) + ' ' : ''
+  const name = prefix + pilots[index]
+  const summary = drop ? 'Initiative ' + b.initiative[index] :
+    atFork ? b.remaining[index] + ' left · Spot ' + player.node :
+    'Spot ' + player.node + ' · ' + player.points + ' VIP' + (roll ? ' · Init ' + b.initiative[index] : '')
+  const bonus = b.bonus[index] ? ' +1' : ''
+  writeText('status' + (slot + 1), name + ' · ' + summary)
+  const id = 'effect' + (slot + 1)
+  show(id, !choose && !roll)
+  if (roll) {
+    const text = station.querySelector('.gold').firstChild
+    const label = player.bonus ? 'Roll +1 ' : 'Roll '
+    if (text.data !== label) text.data = label
+  }
+  if (!choose && !roll) {
+    const effect = b.effects[index]
+    const detail = stage === 'land' ? (effect || 'Landed') :
+      stage === 'roll' ? (b.rolled ? 'Ready!' : 'Waiting…') : stage === 'fork' ? 'Waiting…' : b.remaining[index] + ' left'
+    writeText(id, 'Rolled ' + die + bonus + ' · ' + detail)
   }
 }
 
+function boardHUD() {
+  const { board, launch, fuel, fuelGoal } = party
+  const title = {drop:'Pick a drop zone', roll:board.rolled ? 'Dice in!' : 'Roll to move', move:'On the move', fork:'Route choice', land:'Up next · ' + games[party.round].title}
+  writeText('task', title[board.stage])
+  if (shared() && $('turn').dataset.task !== title[board.stage]) $('turn').dataset.task = title[board.stage]
+  writeText('brief', 'Fuel ' + fuel + '/' + fuelGoal + ' · ' + (launch ? 'Lap complete' : 'Reach the rocket'))
+  stationHUD(seat, 0)
+  if (shared()) stationHUD(1, 1)
+}
 function resizeCanvas() {
   const ratio = Math.min(devicePixelRatio, 1.5)
   const width = Math.round(canvas.clientWidth * ratio)
@@ -357,14 +400,15 @@ function paint() {
   drawWorld(canvas, party, seat)
   if (phase !== party.phase) changePhase()
   const left = Math.ceil(party.remaining)
-  const label = phase === 'ready' ? '14s' : left + 's'
+  const moving = phase === 'board' && (['move','land'].includes(party.board.stage) || party.board.rolled && party.board.stage === 'roll')
+  const label = moving ? 'Go!' : phase === 'ready' ? '14s' : left + 's'
   if ($('clock').textContent !== label) $('clock').textContent = label
   if (phase === 'board') boardHUD()
   if (phase === 'ready') writeText('count', String(left))
   if (phase === 'ready' || phase === 'play') {
     const total = party.players.reduce((sum, p) => sum + p.score, 0)
     const lit = party.lit[party.round]
-    writeText('team', lit ? '★ Beacon lit!' : 'Team · ' + total + '/' + party.targets[party.round] + ' ' + games[party.round].unit)
+    writeText('team', lit ? '★ +2 fuel!' : 'Team · ' + total + '/' + party.targets[party.round] + ' ' + games[party.round].unit)
   }
   const player = party.players[seat]
   sound(player)
@@ -422,10 +466,7 @@ function input(action = false, choice = -1, alt = false, index = seat) {
   if (!active()) return
   const local = inputs[index]
   axes(inputs[seat], !shared(), true, stick)
-  if (shared()) {
-    axes(inputs[1], true, false)
-    if (choice !== -1) inputs[1].choice = choice
-  }
+  if (shared()) axes(inputs[1], true, false)
   local.action ||= action
   local.alt ||= alt
   if (choice !== -1) local.choice = choice
@@ -475,12 +516,22 @@ for (const button of [$('action'), $('alt')]) {
   button.onclick = event => { if (!event.detail) press() }
 }
 
-for (const [i, button] of routes.entries()) button.onclick = () => input(false, i)
-$('roll').onclick = () => input(true)
-
+for (const [slot, station] of stations.entries()) {
+  const buttons = station.querySelectorAll('.routes button')
+  buttons.forEach((button, i) => {
+    button.onclick = () => input(false, i, false, slot || seat)
+  })
+  station.querySelector('.gold').onclick = () => input(true, -1, false, slot || seat)
+}
 window.addEventListener('keydown', event => {
   if (event.ctrlKey || event.altKey || event.metaKey) return
   if (event.code === 'Escape') return menu()
+  if (party?.phase === 'board' && ['drop', 'fork'].includes(party.board.stage)) {
+    const key = event.code === 'KeyA' ? 1 : event.code === 'KeyB' ? 2 : Number(event.key)
+    if (!event.repeat && (key === 1 || key === 2)) input(false, key - 1)
+    if (shared() && !event.repeat && (key === 8 || key === 9)) input(false, key - 8, false, 1)
+    return
+  }
   if (active() && shared() && ['KeyF', 'Enter', 'ShiftLeft', 'ShiftRight'].includes(event.code)) {
     event.preventDefault()
     const primary = event.code === 'Enter'
@@ -492,10 +543,7 @@ window.addEventListener('keydown', event => {
     if (!event.repeat) input(false, -1, true)
     return
   }
-  if (party?.phase === 'board' && party.board.stage === 'choose' && /^[123]$/.test(event.key)) {
-    if (!event.repeat) input(false, Number(event.key) - 1)
-    return
-  }
+
   if (!active() || !/^(Space|Arrow(Left|Right|Up|Down)|Key[WASD])$/.test(event.code)) return
   event.preventDefault()
   if (event.repeat) return

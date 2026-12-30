@@ -1,4 +1,5 @@
-import { packs } from './catalog.js'
+import { games } from './catalog.js'
+import { board, travel, random } from './voyage.js'
 import { setupEvent, stepEvent } from './events.js'
 
 const TAU = Math.PI * 2
@@ -9,11 +10,6 @@ const body = .48
 const pickup = .85
 const firstSpeed = 1.65
 const averageSpeed = 6 * TAU / duration
-
-function random(s) {
-  s.seed = (Math.imul(s.seed, 1664525) + 1013904223) >>> 0
-  return s.seed / 4294967296
-}
 
 function spawn(p, seat, distance, count) {
   const angle = (seat + .5) * TAU / count
@@ -37,7 +33,7 @@ function scatter(s) {
 }
 
 function reset(s) {
-  s.id = packs[s.pack].games[s.round].id
+  s.id = games[s.round].id
 
   Object.assign(s, { phase: 'ready', remaining: 3, radius, beam: 0, stars: [], winners: [] })
   s.players.forEach((p, i) => {
@@ -48,65 +44,23 @@ function reset(s) {
   if (s.id === 'stars') for (let i = 0; i < 8; i++) scatter(s)
 }
 
-function board(s) {
-  const initiative = s.players.map(() => 1 + Math.floor(random(s) * 6))
-  const order = Array.from({ length: s.humans }, (_, i) => (s.leg + i) % s.humans)
-  // Stable sorting gives a different seat first priority on equal dice each leg.
-  order.sort((a, b) => initiative[b] - initiative[a])
-  s.phase = 'board'
-  s.remaining = 8
-  s.winners = []
-  s.board = {
-    stage: 'choose', target: -1, steps: 0, die: 0,
-    initiative, captain: order[0], order, votes: Array(s.humans).fill(-1)
-  }
-}
-
-function travel(s, inputs, dt) {
-  const b = s.board
-  const humans = inputs.slice(0, s.humans)
-  if (b.stage === 'choose') {
-    humans.forEach((input, i) => {
-      const choice = input?.choice
-      if (Number.isInteger(choice) && s.done[choice] === false) b.votes[i] = choice
-    })
-    if (s.remaining && b.votes.includes(-1)) return
-    const totals = s.done.map(() => 0)
-    for (const vote of b.votes) if (vote >= 0) totals[vote]++
-    const most = Math.max(...totals)
-    const voter = b.order.find(i => totals[b.votes[i]] === most)
-    b.target = voter == null ? s.done.indexOf(false) : b.votes[voter]
-    s.round = b.target
-    s.id = packs[s.pack].games[s.round].id
-    b.stage = 'roll'
-    s.remaining = 5
-  } else if (b.stage === 'roll') {
-    if (s.remaining && !humans.some(input => input?.action)) return
-    b.die = 1 + Math.floor(random(s) * 3)
-    b.destination = Math.min(3, b.steps + b.die)
-    b.stage = 'move'
-    s.remaining = (b.destination - b.steps) * .44
-  } else {
-    b.steps = Math.min(b.destination, b.steps + dt / .44)
-    if (s.remaining) return
-    b.steps = b.destination
-    if (b.steps === 3) reset(s)
-    else {
-      b.stage = 'roll'
-      s.remaining = 5
-    }
-  }
-}
-
 export function createParty(solo, previousWinners = [], pack = 0, humanCount = solo ? 1 : 2) {
-  if (!packs[pack]) pack = 0
   const humans = Number.isInteger(humanCount) ? Math.min(maxHumans, Math.max(1, humanCount)) : (solo ? 1 : 2)
   const s = {
-    pack, humans, solo: humans === 1, round: 0, leg: 0, seed: Math.floor(Math.random() * 4294967296),
-    done: [false, false, false], lit: [false, false, false],
-    targets: packs[pack].games.map(game => game.targets[humans - 1]),
-    players: Array.from({ length: Math.max(4, humans) }, (_, i) => ({ points: 0, badge: previousWinners.includes(i) }))
+    humans, solo: humans === 1, leg: 0, seed: Math.floor(Math.random() * 4294967296),
+    fuel: 0, fuelGoal: 20 + 2 * Math.max(0, humans - 4), launch: false, success: false,
+    done: games.map(() => false), lit: games.map(() => false),
+    targets: games.map(game => game.targets[humans - 1]),
+    lineup: games.map((_, i) => i),
+    players: Array.from({ length: Math.max(4, humans) }, (_, i) => ({
+      points: 0, node: 0, laps: 0, bonus: 0, badge: previousWinners.includes(i)
+    }))
   }
+  for (let i = s.lineup.length - 1; i > 0; i--) {
+    const j = Math.floor(random(s) * (i + 1))
+    ;[s.lineup[i], s.lineup[j]] = [s.lineup[j], s.lineup[i]]
+  }
+  s.round = s.lineup[0]
   reset(s)
   board(s)
   return s
@@ -285,7 +239,10 @@ function finish(s) {
   const scores = s.players.map(p => p.score)
   for (const p of s.players) p.points += scores.filter(score => score < p.score).length
   s.done[s.round] = true
-  const final = s.leg === 2
+  const final = s.leg === games.length - 1
+  const best = Math.max(...scores)
+  for (const p of s.players) p.bonus = p.score === best && best > 0 ? 1 : 0
+  if (final) s.success = s.launch && s.fuel >= s.fuelGoal
   s.phase = final ? 'final' : 'break'
   s.remaining = final ? 0 : 3
   const totals = final ? s.players.map(p => p.points) : scores
@@ -297,7 +254,7 @@ export function stepParty(s, inputs, dt) {
   s.remaining = Math.max(0, s.remaining - dt)
   if (s.remaining < 1e-8) s.remaining = 0
   if (s.phase === 'board') {
-    travel(s, inputs, dt)
+    if (travel(s, inputs)) reset(s)
     return
   }
   if (s.phase !== 'play') {
@@ -307,6 +264,8 @@ export function stepParty(s, inputs, dt) {
       s.remaining = duration
     } else {
       s.leg++
+      s.round = s.lineup[s.leg]
+      s.id = games[s.round].id
       board(s)
     }
     return
@@ -325,7 +284,8 @@ export function stepParty(s, inputs, dt) {
     if (s.id === 'stars') collect(s)
     if (s.id === 'laser') sweep(s, speed, dt)
   } else stepEvent(s, inputs, dt, random)
-  if (s.players.reduce((sum, player) => sum + player.score, 0) >= s.targets[s.round]) {
+  if (!s.lit[s.round] && s.players.reduce((sum, player) => sum + player.score, 0) >= s.targets[s.round]) {
+    s.fuel += 2
     s.lit[s.round] = true
   }
   if (!s.remaining) finish(s)

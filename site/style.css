@@ -94,14 +94,6 @@ button small {text-shadow:none}
 header {position:absolute;inset:var(--top) max(var(--edge),env(safe-area-inset-right)) auto max(var(--edge),env(safe-area-inset-left));display:flex;align-items:center;justify-content:space-between;z-index:2}
 #exit,#mute {font-size:clamp(15px,2.2vmin,22px);min-height:40px;padding:.35em .6em}
 #clock {padding:.25em .55em;border-radius:1em;background:var(--ink);min-width:3em;text-align:center}
-#path {position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.55em;font-size:clamp(16px,3vmin,26px);isolation:isolate}
-#path::before {content:'';position:absolute;background:var(--cream);height:5px;width:90%;z-index:-1}
-#path span,#path svg {width:1.64em;height:1.64em}
-#path span {border-radius:50%;background:var(--cyan);color:var(--ink);border:2px solid var(--ink);display:grid;place-content:center;box-shadow:inset 0 -3px #19204933,0 2px var(--ink);text-shadow:none}
-#path span:nth-child(2) {background:#a0ff9f}
-#path span:nth-child(3) {background:var(--coral)}
-#path .here {transform:scale(1.23);outline:2px solid #fff}
-#path svg {width:2em;height:2em}
 #intro,#podium {position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.5em;background:#1214379e}
 #intro {pointer-events:none;padding-bottom:10dvh}
 h2 {color:var(--sun);font:clamp(34px,8vmin,92px)/1 Lilita,sans-serif;text-transform:uppercase;-webkit-text-stroke:.13em var(--ink);paint-order:stroke fill;text-shadow:0 .1em var(--ink)}
@@ -154,47 +146,17 @@ h2 {color:var(--sun);font:clamp(34px,8vmin,92px)/1 Lilita,sans-serif;text-transf
 #mute {padding-inline:.46em}
 #mute svg {width:1.16em;height:1.16em}
 @media (max-width:415px) {
-  #path {left:54%;font-size:14px}
   #clock {font-size:16px}
   #exit,#mute {font-size:14px;padding:.28em .42em}
 }
 h1 span {display:inline-block;background:var(--ink);font-size:clamp(14px,2.8vmin,26px);padding:.25em 1.1em;line-height:1.1;letter-spacing:.07em;color:var(--cream);transform:rotate(-4deg) translateY(-.55em);border-radius:.55em;text-transform:uppercase}
-#path span:nth-child(2),#vote button:nth-child(2) {background:var(--coral)}
-#path span:nth-child(3),#vote button:nth-child(3) {background:var(--sun)}
-#mission,#routes,#team {position:absolute;left:50%;transform:translateX(-50%);text-align:center}
-#mission {top:calc(var(--top) + max(6vmin,42px));width:100%;pointer-events:none}
-#task {font-size:clamp(24px,4.35vmin,46px)}
-#brief,#initiative {margin-top:.4em;font-size:clamp(16px,2.6vmin,25px)}
-#routes {bottom:max(4dvh,env(safe-area-inset-bottom));width:min(94vw,930px);display:grid;gap:.5em;justify-items:center}
-#vote {display:flex;gap:.45em;justify-content:center}
-#vote button {font-size:clamp(16px,2.4vmin,26px);padding:.6em}
-#vote button[aria-pressed=true] {outline:3px solid white}
-#vote b {font-weight:400;background:var(--ink);color:white;padding:.16em;border-radius:50%;width:1.3em;flex:none}
-#roll {font-size:1.28em;padding-inline:1.5em}
+#path,#team,#routes {position:absolute;left:50%;transform:translateX(-50%);text-align:center}
 #team {top:calc(var(--top) + max(6vmin,44px));white-space:nowrap;background:var(--ink);padding:.2em .6em;border-radius:1em;font-size:clamp(14px,2.1vmin,22px)}
 #podium p {font-size:clamp(15px,2.6vmin,25px)}
-@media (max-width:600px) {
-  #vote {display:grid;grid-template-columns:repeat(3,1fr)}
-  #vote button {flex-direction:column;padding:.36em .2em}
-  #vote b {align-self:center}
-  #routes {bottom:max(15px,env(safe-area-inset-bottom))}
-  #mission {top:calc(var(--top) + 56px)}
-}
 @media (max-height:480px) and (orientation:landscape) {
-  #mission {top:calc(var(--top) + 33px)}
-  #task {font-size:21px}
-  #brief,#initiative {font-size:14px;margin-top:.2em}
-  #routes {bottom:10px;gap:.25em}
-  #vote button {font-size:15px;padding:.36em .5em;flex-direction:row}
-  #roll {font-size:17px}
   #team {left:auto;right:calc(4vw + 3.2em);top:calc(var(--top) + .55em);transform:none}
   #podium {gap:.3em}
 }
-#missions {display:flex;justify-self:center;align-items:center;background:var(--ink);border-radius:2em;box-shadow:0 3px 6px #05072455}
-#choices #missions button {color:var(--sun);box-shadow:none;background:transparent;min-height:40px;min-width:42px;padding:0 .45em;border:0;font-size:1.38em;line-height:1}
-#choices #missions button:is(:hover,:focus-visible) {background:#ffffff20;border-radius:2em}
-#choices #missions #pack {padding-left:0}
-#packName {color:var(--cream);font-size:.64em;min-width:8em}
 #alt {position:absolute;left:max(4vw,env(safe-area-inset-left));bottom:var(--bottom);min-height:clamp(62px,10vmin,116px);font-size:clamp(16px,2.6vmin,25px);min-width:4.8em;border-radius:2.5em;gap:.15em;flex-direction:column;z-index:1;touch-action:none}
 #controls[data-control=alternate] button:not(.next) {filter:brightness(.74)}
 #controls button.next {outline:4px solid white;outline-offset:3px}
@@ -211,7 +173,6 @@ h1 span {display:inline-block;background:var(--ink);font-size:clamp(14px,2.8vmin
 }
 @media (max-height:470px) {
   #alt {min-height:46px;bottom:max(13px,env(safe-area-inset-bottom))}
-  #choices #missions button {min-height:34px}
 }
 #choices #local {font-size:.78em;min-height:38px;justify-self:center;padding-inline:1.2em}
 #local small {font-size:max(12px,.75em)}
@@ -266,8 +227,6 @@ h1 span {display:inline-block;background:var(--ink);font-size:clamp(14px,2.8vmin
   .largeCrew #podium {gap:.36em}
 }
 @media (max-height:355px) {
-  #party:has(#board:not([hidden])) #path {display:none}
-  #mission {top:var(--top)}
   .largeCrew #podium {gap:4px}
   .largeCrew #totals div {padding:.12em .55em}
   .largeCrew #result {font-size:28px}
@@ -287,4 +246,68 @@ h1 span {display:inline-block;background:var(--ink);font-size:clamp(14px,2.8vmin
   .largeCrew #podium {gap:.45em}
   .largeCrew #totals {font-size:16px}
   .largeCrew #finish button {padding-inline:.5em}
+}
+#pitch {font-size:clamp(14px,2.3vmin,23px);text-shadow:0 2px 3px var(--ink);text-wrap:balance}
+#path {display:grid;justify-items:center;font-size:clamp(16px,2.9vmin,28px);white-space:nowrap}
+#party:has(#board:not([hidden])) #path {top:0}
+#turn {text-transform:uppercase;color:var(--sun);text-shadow:0 2px 1px var(--ink)}
+#brief {font-size:clamp(14px,2.3vmin,22px);margin-top:.16em}
+#rewards {font-size:clamp(12px,2vmin,19px);color:#ffdf88;margin-top:.3em}
+#brief[hidden] + #rewards {display:none}
+@media (max-height:525px) {
+  #rewards {display:none}
+}
+#routes {
+  bottom:max(2.8dvh,env(safe-area-inset-bottom),14px);width:min(96vw,1100px);
+  display:grid;gap:.32em;justify-items:center;pointer-events:none
+}
+#task {font-size:clamp(20px,3.7vmin,46px)}
+#stations {display:flex;align-items:stretch;justify-content:center;gap:2vw;width:100%}
+.station {display:grid;justify-items:center;align-content:start;gap:.31em;max-width:100%;min-width:0}
+.station p,.station output {font-size:clamp(15px,2.55vmin,27px);color:var(--player);text-shadow:0 2px 3px var(--ink)}
+.station output {color:var(--cream);align-self:center}
+.station button {pointer-events:auto;min-height:2.65em;gap:.42em}
+.station .gold {padding-inline:1.5em;font-size:clamp(18px,3vmin,30px)}
+.routes {display:flex;gap:.45em;justify-content:center}
+.routes button {font-size:clamp(16px,2.6vmin,25px);padding:.45em .8em}
+.routes button:nth-child(2) {--color:var(--coral)}
+.routes button[aria-pressed=true] {outline:3px solid white}
+.routes b {flex:none;background:var(--ink);color:white;padding:.2em;font-weight:400;border-radius:50%;min-width:1.45em}
+.routes small {display:block;margin-top:.22em;font-size:max(12px,.77em);text-transform:none}
+.shared .station {width:min(45vw,480px)}
+@media (max-width:690px) {
+  .routes button {font-size:15px;padding-inline:.45em}
+  .shared .routes button {font-size:13px;padding:.32em .28em;gap:.2em}
+  .shared .station p,.shared .station output {font-size:14px}
+}
+@media (max-width:480px) and (orientation:portrait) {
+  #brief {font-size:13px}
+  #party:has(#board:not([hidden])) #path {top:2px}
+  #party:has(#board:not([hidden])) #brief {margin-top:1.7em;background:var(--ink);border-radius:1em;padding:.33em .76em}
+  #rewards {background:var(--ink);border-radius:1em;padding:.24em .65em}
+  #path {left:54%}
+  #routes {gap:.5em}
+  .shared .station {width:47vw}
+  .shared .routes {flex-direction:column;gap:7px}
+  .shared .routes button {padding-inline:.7em}
+  .shared .station p {font-size:13px}
+}
+@media (max-height:480px) and (orientation:landscape) {
+  #routes {bottom:max(10px,env(safe-area-inset-bottom));gap:.2em}
+  #task {font-size:18px}
+  .station {gap:.15em}
+  .station button {min-height:38px;padding-block:.26em}
+  .station p,.station output {font-size:14px}
+  .station .gold {font-size:16px}
+  .routes button {font-size:15px}
+}
+@media (max-height:385px) and (orientation:landscape) {
+  #board:not(.shared) #stations {width:auto}
+  #board:not(.shared) #routes {display:flex;align-items:center;justify-content:center;gap:1.25em}
+  #board:not(.shared) #task {max-width:8em}
+  #board.shared #task {position:absolute;clip-path:inset(50%)}
+  #party:has(#board.shared:not([hidden])) #turn {font-size:14px}
+  #party:has(#board.shared:not([hidden])) #turn::after {content:' · ' attr(data-task)}
+  .shared .routes button {font-size:12px;padding:.22em .2em;gap:.15em}
+  .shared .routes small {font-size:12px}
 }

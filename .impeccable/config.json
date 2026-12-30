@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "site/style.css"
+        ],
+        "createdAt": "2026-12-30T02:32:13.171Z",
+        "reason": "The circular numbered mission tokens have a complete ink border and a shaded lower rim for depth."
+      }
+    ]
+  }
+}

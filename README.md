@@ -2,7 +2,17 @@
 
 [Game site](https://mcbradd.github.io/Game02/) · [Sprint 01](https://github.com/mcbradd/Game02/milestone/1) · [Backlog](https://github.com/mcbradd/Game02/issues)
 
-The site currently holds a placeholder. Our first sprint ends when a player can take an action, see the outcome and try again on desktop and mobile.
+Race to deliver a newspaper to the red mailbox in 30 seconds. P1 wears cyan and P2 wears coral. Play solo against a bot or choose Host and share the four-letter code with a friend. They choose Join and enter the code.
+
+## First playable (#3)
+
+- Hold right to run and jump over pits using the keyboard or touch controls.
+- Type SPRING to launch a rider, BRIDGE to fill the next pit or ROCKET to dash. Watch the course change and use either player's tools.
+- Reach the mailbox first to win. Check the result when your rival wins or time runs out, then retry on desktop and phone.
+
+For a 30-second test, start solo, run right, jump the first pit and type BRIDGE before the next one. Race the bot to the mailbox, then retry and let the clock run down.
+
+This sprint covers one course and one delivery. Additional levels, custom characters and persistent rankings are out of scope.
 
 ## Development
 

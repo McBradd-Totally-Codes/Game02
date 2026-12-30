@@ -127,3 +127,85 @@ for (const round of [0, 1]) {
   assert.ok(p.score > 3)
 }
 console.log('All eight new game mechanics passed')
+
+// Run a complete mission without relying on bots to vote or roll. Exercise
+// all seats, including the previously bot-only third and fourth positions.
+for (const humans of [3, 4]) {
+  for (const [pack, mission] of packs.entries()) {
+    const s = createParty(false, [], pack, humans)
+    s.seed = 53
+    assert.equal(s.humans, humans)
+    assert.deepEqual(s.targets, mission.games.map(game => game.targets[humans - 1]))
+    assert.ok(s.targets.every(n => n > 0))
+    for (const choice of [1, 2, 0]) {
+      assert.equal(s.board.votes.length, humans)
+      const vote = Array.from({ length: humans }, (_, i) => ({ choice, action: i === humans - 1 }))
+      play(s, vote.slice(0, -1))
+      assert.equal(s.board.stage, 'choose')
+      play(s, vote)
+      assert.equal(s.board.target, choice)
+      play(s, vote)
+      assert.equal(s.board.stage, 'move')
+      until(s, () => s.phase === 'play', vote)
+      assert.equal(s.id, mission.games[choice].id)
+      let frames = 0
+      while (s.phase === 'play' && frames < 850) {
+        play(s, Array.from({ length: humans }, (_, seat) => ({
+          x: Math.cos(frames / 40 + seat), z: Math.sin(frames / 40 + seat),
+          action: frames % 24 === 0, alt: frames % 24 === 12
+        })))
+        frames++
+      }
+      assert.equal(frames, 840)
+      assert.ok(s.players.every(p => Number.isFinite(p.x + p.y + p.z + p.score)))
+      assert.deepEqual(JSON.parse(JSON.stringify(s)), s)
+      if (s.phase === 'break') until(s, () => s.phase === 'board')
+    }
+    assert.equal(s.phase, 'final')
+    assert.ok(s.done.every(Boolean) && s.winners.length)
+  }
+}
+
+for (const humans of [1, 2, 3, 4]) {
+  const s = createParty(humans === 1, [], 1, humans)
+  until(s, () => s.phase === 'play', Array(humans).fill({ choice: 2, action: true }))
+  for (let frame = 0; frame < 60; frame++) play(s, [])
+  for (const [i, p] of s.players.entries()) assert.equal(p.score > 0, i >= humans)
+  play(s, Array(humans).fill({ action: true }))
+  for (const p of s.players.slice(0, humans)) assert.equal(p.score, 1)
+
+  const laser = createParty(humans === 1, [], 0, humans)
+  until(laser, () => laser.phase === 'play', Array(humans).fill({ choice: 1, action: true }))
+  const input = Array(humans).fill({})
+  input[humans - 1] = { action: true }
+  play(laser, input)
+  for (let i = 0; i < humans; i++) assert.equal(laser.players[i].y > 0, i === humans - 1)
+}
+
+{
+  const s = createParty(false, [], 0, 4)
+  const order = s.board.order
+  assert.equal(s.board.captain, order[0])
+  assert.equal(s.board.initiative[order[0]], Math.max(...s.board.initiative))
+  const split = Array(4).fill({ choice: 1 })
+  split[order[0]] = split[order[1]] = { choice: 2 }
+  const plurality = structuredClone(s)
+  play(s, split)
+  assert.equal(s.board.target, 2)
+  split[order[1]] = { choice: 0 }
+  play(plurality, split)
+  assert.equal(plurality.board.target, 1)
+}
+
+{
+  const s = createParty(false, [], 0, 4)
+  const partial = structuredClone(s)
+  play(partial, [{ choice: 2 }, { choice: 3 }])
+  until(partial, () => partial.board.stage === 'roll', [])
+  assert.equal(partial.board.target, 2)
+  // Timeout fallback must finish even if nobody touches the controls.
+  for (let i = 0; i < 8200 && s.phase !== 'final'; i++) play(s, [])
+  assert.equal(s.phase, 'final')
+  assert.ok(s.done.every(Boolean))
+}
+console.log('Three- and four-player missions, human inputs, bot fill, votes and timeouts passed')

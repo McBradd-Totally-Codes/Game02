@@ -207,7 +207,7 @@ export function stepEvent(s, inputs, dt, random) {
   s.hurdle = -5 + 10 * ((elapsed / 1.25) % 1)
   s.players.forEach((p, i) => {
     for (const key of ['stun', 'cooldown', 'shield']) p[key] = Math.max(0, p[key] - dt)
-    const human = i < (s.solo ? 1 : 2)
+    const human = i < s.humans
     const input = human ? inputs[i] || {} : bot(s, p, i, random, dt)
     if (s.id === 'motor' || s.id === 'draw') return steer(s, p, input, dt)
     if (s.id === 'runner') return jumps(s, p, input, dt)

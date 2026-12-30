@@ -157,8 +157,9 @@ try {
         await phone.waitForFunction(() => getParty().players[0].cooldown > 0)
         await desktop.keyboard.up('ArrowUp')
       }
-      await desktop.waitForFunction(() => getParty().players.some(player => player.score > 0))
-      console.log(id, 'scored and synchronized')
+      if (id === 'bumper') await phone.waitForFunction(() => getParty().radius < 5)
+      else await desktop.waitForFunction(() => getParty().players.some(player => player.score > 0))
+      console.log(id, 'played and synchronized')
       if (round !== 2) await both(round, 'break')
     }
   }

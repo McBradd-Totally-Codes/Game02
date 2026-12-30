@@ -1,6 +1,7 @@
 // Toy astronauts and the orbital party stage. One world per canvas.
 import * as T from './vendor/three.js'
-import { packs } from './catalog.js'
+import { games } from './catalog.js'
+import { nodes, drops } from './planet.js'
 import { laneWidth } from './events.js'
 
 const worlds = new WeakMap()
@@ -236,34 +237,41 @@ export function drawWorld(canvas,state,localIndex=0) {
   if (!worlds.has(canvas)) worlds.set(canvas,initialize(canvas))
   const world=worlds.get(canvas)
   const {scene,field,camera,renderer,stage,players,stars,beam,pointers,backdrop}=world
-  const onBoard=state.phase==="board"
-  if (onBoard && !world.map) world.map=boardScene(scene)
-  if (world.map) world.map.root.visible=onBoard
-  field.visible=!onBoard
-  const t=performance.now()/1000
-  const view=onBoard?Math.max(19.4,17.6*h/w):Math.max(16.4,13.34*h/w)*(.45+.55*state.radius/6)
-  const width=view*w/h
-  renderer.getSize(viewport)
-  if (viewport.x!==w || viewport.y!==h) renderer.setSize(w,h,false)
-  if(camera.right!==width/2||camera.top!==view*.45) {
-    camera.left=-width/2
-    camera.right=width/2
-    camera.top=view*.45
-    camera.bottom=-view*.55
-    camera.updateProjectionMatrix()
-  }
-  backdrop(width,view,t)
-  if(onBoard){
-    world.map.animate(state,t)
-    renderer.render(scene,camera)
-    return
-  }
-  const id=state.id||packs[state.pack||0].games[state.round].id
   const count=state.players.length
   // Keep a whole pilot, including their FX and shadow, in one visibility group.
   while(players.length<count){
     const rig=group(field)
     players.push({rig,...astronaut(rig,players.length)})
+  }
+  const onBoard=state.phase==="board"
+  if (onBoard && !world.map) world.map=boardScene(scene)
+  if (world.map) world.map.root.visible=onBoard
+  field.visible=!onBoard
+  const t=performance.now()/1000
+  const compact=onBoard && canvas.clientHeight<=385 && w>h
+  const center=compact?.421:.45
+  const view=onBoard?Math.max(compact?24.6:23.6,24.83*h/w):Math.max(16.4,13.34*h/w)*(.45+.55*state.radius/6)
+  const width=view*w/h
+  renderer.getSize(viewport)
+  if (viewport.x!==w || viewport.y!==h) renderer.setSize(w,h,false)
+  if(camera.right!==width/2||camera.top!==view*center) {
+    camera.left=-width/2
+    camera.right=width/2
+    camera.top=view*center
+    camera.bottom=view*(center-1)
+    camera.updateProjectionMatrix()
+  }
+  backdrop(width,view,t)
+  if(onBoard){
+    world.map.animate(state,t,localIndex,players,w/h)
+    renderer.render(scene,camera)
+    return
+  }
+  const id=state.id||games[state.round].id
+  for(const {rig,shadow} of players){
+    if(rig.parent!==field)field.add(rig)
+    shadow.material.color.setHex(0x101634)
+    shadow.material.opacity=.35
   }
   if(!world.events)world.events=new Map()
   const key=id+':'+count
@@ -275,7 +283,7 @@ export function drawWorld(canvas,state,localIndex=0) {
   world.events.get(key).animate(state,t,localIndex)
   stage.scale.set(state.radius/6,1,state.radius/6)
   const tint={fishing:0x7fffe7,tag:0xffacfc,signals:state.green?0x9affbc:0xff7391,runner:0xffb498,dance:0x9036c4,draw:0x574d96}
-  stage.children[0].material.color.setHex(tint[id]||[0xffffff,0xffc3ff,0xff9bb4][state.round])
+  stage.children[0].material.color.setHex(tint[id]||({laser:0xffc3ff,bumper:0xff9bb4}[id]||0xffffff))
   stars.forEach((m,i)=>{
     const star=state.stars?.[i]
     m.visible=!!star && id==='stars'
@@ -468,175 +476,371 @@ function playerFX(scene,i) {
   }
 }
 
-// Three stops from the launch pad to each mission. Coordinates are shared by
-// the stepping stones, their painted route and the ship's hop animation.
-const routes=[
-  [[0,1],[-1.97,1.92],[-3.87,1.18],[-6.08,2.08]],
-  [[0,1],[-.54,-.92],[.45,-2.42],[0,-4.44]],
-  [[0,1],[1.97,1.92],[3.87,1.18],[6.08,2.08]]
-]
+// Four raised land masses sit on a shared ocean. Coastlines use the same
+// coordinates as the party route, leaving water for the bridges to cross.
+function landscape(root) {
+  const sea=0x2584c7
+  const rock=new T.DodecahedronGeometry(1)
+  const cone=new T.ConeGeometry(1,1,7)
+  build(root,({ball,add,box,disk,ring})=>{
+    ball(0x193569,0,-2.03,0,11.75,1.69,8.2)
+    ball(0x2ca8f3,0,-1.22,0,11.82,.821,8.23)
+    add(new T.SphereGeometry(1,56,24),sea,0,-1.02,0,11.91,.84,8.27)
+    disk(0x1a437c,0,-.214,.814,1.854,.486)
+    disk(0x29729a,0,.016,.814,1.83,.076)
+    ring(0x73fffb,0,.078,.814,1.667,.062)
+    ring(0x94b8e6,0,.082,.814,1.177,.036)
+    function island(points,height,wall,lip,turf) {
+      const outline=new T.Shape()
+      points.forEach(([x,z],i)=>outline[i?'lineTo':'moveTo'](x,-z))
+      outline.closePath()
+      function slab(y,h,tone,bevel) {
+        const geometry=new T.ExtrudeGeometry(outline,{depth:h,bevelSize:bevel,bevelThickness:bevel,bevelSegments:2})
+        add(geometry,tone,0,y,0,1,1,1,-Math.PI/2)
+      }
+      slab(-1.68,1.26+height,wall,.182)
+      slab(height-.435,.139,lip,.187)
+      slab(height-.302,.133,turf,.112)
+    }
+    island([[-10.28,2.86],[-9.93,.1],[-8.38,-.97],[-6.76,-.31],[-5.5,1.11],[-3.33,1.67],[-1.67,3.08],[-1.97,6.14],[-4.46,7.04],[-7.11,6.27],[-9.33,5]],-.084,0x6c4065,0xd5ae62,0x44b476)
+    island([[-10.36,-2.27],[-9,-5.27],[-6.5,-6.73],[-3.68,-6.56],[-1.36,-5.61],[-1.71,-2.63],[-4.53,-1.19],[-7.01,-.76]],.24,0x403992,0x519fd8,0x9deaf0)
+    island([[.34,-5.28],[3.13,-6.9],[6.6,-6.49],[9.54,-4.66],[10.49,-1.42],[8.69,-.53],[4.56,-.64],[2.55,-.72],[.34,-2.19]],.235,0x753555,0xde5636,0xff9d4e)
+    island([[2.32,1.95],[5.63,1.51],[8.35,.056],[10.28,1.29],[10.23,3.49],[7.71,6.11],[5.48,7.11],[2.4,6.53],[1.06,4.03]],.03,0x582768,0x8853ce,0xdc8adc)
+    for(let j=0;j<48;j++){
+      const a=j*tau/48, r=.24+.3*(1+Math.sin(107*j))*.5
+      add(rock,j%2?0x526599:0x6b71b5,11.3*Math.cos(a),-1.21,7.7*Math.sin(a),r,.9*r,r,a,j)
+    }
+    // Surf, palm grove and flowers.
+    for(const [x,z,size] of [[-10.09,1.2,1],[-7.47,3.55,.94],[-6.63,4.04,.74],[-4.64,4.52,.62],[-3.04,5.92,.73],[-7.53,.56,.77]]){
+      box(0x814352,x,.47*size,z,.194,1.35*size,.201)
+      for(let j=0;j<6;j++){
+        const a=j*tau/6
+        add(sphere,j%2?0x4ed45b:0xaeea42,x+.34*size*Math.sin(a),1.12*size,z+.34*size*Math.cos(a),.195*size,.134,.561*size,.27,a)
+      }
+      ball(0xfb7043,x,1.14*size,z,.215)
+    }
+    // Ice peaks and evergreens.
+    for(const [x,z,h] of [[-8.89,-3.82,.97],[-6.66,-3.9,2.25],[-5.36,-3.93,1.53],[-4.77,-6.16,1.12],[-2.41,-5.87,1.8]]){
+      add(cone,0x5769bc,x,h*.48,z,h*.425,h,h*.425)
+      add(cone,white,x,h*.879,z,h*.206,h*.487,h*.206)
+    }
+    for(const [x,z] of [[-9.87,-1.38],[-8,-2.5],[-3.62,-3.57],[-3.24,-2.78],[-5.54,-1.42]]){
+      for(let k=0;k<3;k++)add(cone,k===2?white:0x157d93,x,.45+k*.326,z,.44-k*.088,.955,.44-k*.088)
+    }
+    // A hot crater with a yellow inner lip.
+    add(new T.CylinderGeometry(.63,1.5,1.87,9),0x863849,5.48,1.03,-3.62,1,1,1)
+    disk(0xff301d,5.48,1.96,-3.62,.663,.1)
+    ring(0xffce22,5.48,2.062,-3.62,.563,.102)
+    for(const [x,z] of [[1.49,-3],[2.37,-5.78],[8.87,-3.58],[7.36,-2.28],[4.33,-6.17],[3.29,-3.96]]){
+      add(rock,0xf95228,x,.395,z,.367,.594,.497)
+      add(rock,0xf9d64d,x+.24,.516,z,.161,.567,.224,0,0,-.31)
+    }
+    // Giant candy mushrooms and violet geodes.
+    for(const [x,z,r] of [[8.25,3.46,.74],[7.51,3.04,.427],[5.13,4.153,.66],[2.68,4.17,.461],[6.01,5.08,.35],[9.44,1.56,.385]]){
+      disk(0xffefd5,x,r*.57,z,r*.31,r*1.31)
+      ball(0xd92997,x,r*1.25,z,r,.62*r,r)
+      ball(white,x-.17*r,r*1.761,z+.26*r,.199*r)
+      ball(white,x+.388*r,r*1.647,z-.293*r,.174*r)
+    }
+    for(let j=0;j<16;j++){
+      const a=j*127.773
+      const x=1.51*Math.cos(a), z=2.27*Math.sin(a)+.576
+      box(0x89e3f6,x,-.437,z,.251+.17*Math.sin(a),.073,.087)
+    }
+  })
+}
 
-function islandLabel(root,i) {
+const tileColors={plain:0x3eb4ff, start:0xf5fcff, fork:0xfaf5ba, game:0xf849b0, energy:0xffbd18, boost:0x28ec72, setback:0xfd4747}
+const routeColors=[0x25def4,0xff5942]
+
+function roads(root){
+  const star=starGeometry()
+  const bolt=new T.Shape()
+  bolt.moveTo(.19,.51)
+  for(const [x,y] of [[-.087,.09],[.286,.09],[-.186,-.476],[-.03,-.072],[-.312,-.072]])bolt.lineTo(x,y)
+  bolt.closePath()
+  const power=new T.ExtrudeGeometry(bolt,{depth:.064,bevelSize:.018,bevelThickness:.017,bevelSegments:1})
+  const chip=new T.CylinderGeometry(1,1,1,28)
+  const arrow=new T.ConeGeometry(.172,.315,3)
+  build(root,({add,box,ball})=>{
+    for(const n of nodes){
+      const {x,y,z,type}=n
+      n.next.forEach((j,k)=>{
+        const end=nodes[j],dx=end.x-x,dz=end.z-z,dy=end.y-y
+        const len=Math.hypot(dx,dz,dy), angle=Math.atan2(dx,dz)
+        const pitch=-Math.asin(dy/len)
+        const paint=type==='fork'?routeColors[k]:0xffde92
+        const bridge=Math.abs(dx)>2.28||Math.abs(x)<1.66||Math.abs(z)<.91
+        box(0x553051,x+dx/2,y+dy/2-.181,z+dz/2,1.083,.231,len,pitch,angle)
+        box(bridge?0xc1784b:paint,x+dx/2,y+dy/2-.071,z+dz/2,.895,.122,len,pitch,angle)
+        if(bridge)for(let m=-2;m<=2;m++){
+          const f=.5+m*.102
+          box(0xf8aa5b,x+dx*f,y+dy*f+.014,z+dz*f,1.04,.076,.176,pitch,angle)
+        }
+        add(arrow,0x5e3b61,x+dx*.51,y+dy*.51+.088,z+dz*.51,1,1,.32,Math.PI/2,angle)
+      })
+      const pad=(color,h,r,d)=>add(chip,color,x,y+h,z,r,d,r)
+      pad(0x233358,-.148,.879,.467)
+      pad(white,.095,.792,.102)
+      pad(tileColors[type],.177,.697,.104)
+      const top=y+.259
+      if(type==='game')add(star,0xffdf42,x,top,z,1.118,1.118,.55,-Math.PI/2)
+      if(type==='energy')add(power,0x742f05,x,top,z,1.04,1.04,1,-Math.PI/2)
+      if(type==='plain')ball(white,x,top,z,.144,.045,.144)
+      if(type==='fork')for(const side of [-1,1]) {
+        box(0x28395c,x+side*.133,top,z-.097,.125,.077,.404,0,-side*.863)
+        box(0x28395c,x,top,z+.151,.146,.077,.373)
+      }
+      if(type==='setback')for(const a of [-.78,.78])box(white,x,top,z,.188,.076,.864,0,a)
+      if(type==='boost')for(const f of [-.186,.186])for(const side of [-1,1]){
+        box(0x104951,x+side*.163,top,z+f,.43,.091,.149,0,-side*.524)
+      }
+    }
+  })
+}
+
+function rocketPad(root){
+  const {x,y,z}=nodes[0]
+  const launch=group(root,x,y,z)
+  build(launch,({disk,ring,box})=>{
+    disk(0x202b5e,0,-.484,0,1.41,.915)
+    disk(0x92a9d8,0,-.043,0,1.373,.161)
+    ring(0xfdf3bf,0,.045,0,1.16,.053)
+    for(const s of [-1,1]){
+      box(0x274055,s*.838,.74,-.29,.214,1.51,.223)
+      box(0xff7332,s*.838,1.5,-.29,.294,.179,.266)
+    }
+  })
+  const rocket=build(launch,({ball,box,disk})=>{
+    ball(white,0,0,0,.613,1.31,.613)
+    ball(0xff4739,0,.82,0,.512,.86,.512)
+    ball(dark,0,.138,.504,.361,.356,.205)
+    ball(0x2fd9f6,0,.142,.579,.278,.29,.171)
+    ball(white,-.101,.264,.726,.083)
+    disk(0x18305d,0,-1,0,.506,.258)
+    for(const s of [-1,1])ball(0xf43138,s*.555,-.63,.055,.218,.574,.216,s*.384)
+  })
+  const flame=build(launch,({ball})=>{
+    ball(0xff6a24,0,0,0,.269,.756,.269)
+    ball(0xffdf36,0,.04,.195,.169,.562,.134)
+  },glow)
+  rocket.rotation.x=-.26
+  return (s,t)=>{
+    rocket.position.y=1.58+.089*Math.sin(t*4)
+    flame.position.set(0,.37,.295)
+    flame.scale.y=.48+.24*Math.abs(Math.sin(t*14))
+  }
+}
+
+function dieModel(root){
+  const body=group(root)
+  const patterns=[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]]
+  build(body,({box,ball})=>{
+    box(white,0,0,0,1,1,1)
+    const faces=[[0,0,1],[1,0,0],[0,1,0],[0,-1,0],[-1,0,0],[0,0,-1]]
+    faces.forEach(([x,y,z],j)=>{
+      for(const d of patterns[j+1]){
+        const u=(d%3-1)*.257,v=(Math.floor(d/3)-1)*.257
+        ball(j?dark:0xf93b47,x?x*.496:u,y?y*.496:v,z?z*.496:x?u:v,.078)
+      }
+    })
+  })
+  const angles=[[0,0],[0,0],[0,-Math.PI/2],[Math.PI/2,0],[-Math.PI/2,0],[0,Math.PI/2],[0,Math.PI]]
+  const dock=group(root)
+  const pivot=group(dock,0,1,0)
+  pivot.rotation.x=-.83
+  pivot.add(body)
+  let last=0,began=0
+  return (die,t,visible,offset=0)=>{
+    if(die!==last){began=t;last=die}
+    const age=t-began,spin=die?Math.max(0,1-age/.39):1
+    pivot.visible=visible
+    const [a,b]=angles[die||1]
+    body.rotation.set(a+(die?spin*spin*tau:t*3.6),b+(die?spin*tau:t*5.1),.144)
+    dock.scale.set(1/root.scale.x,1,1/root.scale.z)
+    body.scale.setScalar((offset?1.403:1.897)+.186*spin)
+    pivot.position.set(offset,1.299+.29*spin,1.175*root.scale.z)
+  }
+}
+
+function mistLayer(root){
+  // Soft overlapping wisps feather into a single haze across unknown spaces.
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=128
   const c=canvas.getContext('2d')
+  function wisp(x,y,r,tone){
+    const shade=c.createRadialGradient(x,y,0,x,y,r)
+    shade.addColorStop(0,tone)
+    shade.addColorStop(.39,tone)
+    shade.addColorStop(1,tone.slice(0,7)+'00')
+    c.fillStyle=shade
+    c.fillRect(0,0,128,128)
+  }
+  wisp(64,65,64,'#293367f9')
+  wisp(61,60,52,'#434984ea')
+  wisp(74,53,42,'#5963b1bc')
+  wisp(52,50,33,'#8496da81')
+  wisp(83,63,31,'#757cd4a4')
+  c.strokeStyle='#d3eeff87'
+  c.lineWidth=2.6
+  c.lineCap='round'
   c.beginPath()
-  c.arc(64,64,60,0,tau)
-  c.fillStyle='#142042'
-  c.fill()
-  c.beginPath()
-  c.arc(64,64,49,0,tau)
-  c.fillStyle='#'+hue[i].toString(16)
-  c.fill()
-  c.textAlign='center'
-  c.font='1000 86px system-ui'
-  c.fillStyle='#142042'
-  c.fillText(String(i+1),64,94)
+  for(let j=0;j<48;j++){
+    const a=j*.149, r=1+j*.233
+    c.lineTo(64+r*Math.cos(a),62+r*Math.sin(a))
+  }
+  c.stroke()
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
-  const label=new T.Sprite(new T.SpriteMaterial({map,depthTest:false,depthWrite:false}))
-  label.renderOrder=9
-  label.position.set(i===0?-1.27:1.27,.76,1.53)
-  label.scale.setScalar(1.21)
-  root.add(label)
+  const clouds=nodes.map(n=>{
+    const m=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false,depthTest:false}))
+    m.position.set(n.x,n.y+.26,n.z)
+    m.renderOrder=3
+    root.add(m)
+    return m
+  })
+  return (s,t)=>clouds.forEach((m,i)=>{
+    const target=s.board.seen[i]?0:1
+    const a=m.material.opacity+(target-m.material.opacity)*.23
+    m.visible=a>.021
+    m.material.opacity=a
+    m.scale.set(4.22,3.54*root.scale.z,1)
+    m.position.x=nodes[i].x+.063*Math.sin(t+i*5)
+  })
 }
 
-function island(root,i){
-  const [x,z]=routes[i][3], land=group(root,x,0,z)
-  const tint=hue[i], turf=[0x56d882,0xed667f,0xffc456][i]
-  const cone=new T.ConeGeometry(1,1,7)
-  const stone=new T.DodecahedronGeometry(1)
-  build(land,({disk,ring,ball,box,add})=>{
-    disk(0x342554,0,-.55,0,1.91,.75)
-    disk(0x815078,0,-.27,0,2.01,.43)
-    disk(turf,0,-.077,0,2.031,.243)
-    ring(tint,0,-.196,0,2.026,.063)
-    disk(dark,0,.077,0,1.098,.12)
-    disk(tint,0,.147,0,.989,.046)
-    ring(white,0,.185,0,.804,.041)
-    // Basalt clusters, shrubs, and a signal tower over each landing spot.
-    for(let k=0;k<15;k++){
-      const a=tau*k/15
-      add(stone,k%2?0x734868:0x563868,1.66*Math.cos(a),-.606,1.66*Math.sin(a),
-        .405,.367+.232*Math.cos(k*7),.417,k,a)
-      if(k%4===0) ball(white,1.351*Math.cos(a),.054,1.351*Math.sin(a),.109,.127,.105)
-    }
-    disk(dark,.91,.486,-1.08,.136,.906)
-    disk(white,.91,.955,-1.08,.256,.216)
-    disk(dark,.91,1.074,-1.08,.283,.094)
-    if(i===0){
-      for(const [u,v,h] of [[-1.23,-.87,1.22],[-1.6,.11,.74],[1.42,.494,.53]]){
-        box(0x804d5e,u,h*.5,v,.202,h,.181)
-        for(let k=0;k<2;k++) add(cone,k?0x86f790:0x149970,u,h*(.622+k*.37),v,.486-k*.103,h*.855,.53)
-      }
-    }else if(i===1){
-      for(let j=0;j<8;j++){
-        const a=3.2+.353*j
-        add(stone,j%2?0x443361:0x772f60,1.56*Math.cos(a),.33,1.56*Math.sin(a),.34,.57+Math.sin(j)*.25,.33,0,a)
-        add(cone,0xff693f,1.49*Math.cos(a),.65,1.49*Math.sin(a),.174,.946,.176)
-      }
-    }else{
-      for(const [u,v,h] of [[1.48,.35,.78],[-1.25,-.734,1.25],[.18,-1.57,.91]]){
-        add(stone,0x9e53dc,u,.152,v,.52,h,.395,0,0,.35)
-        add(stone,0xe792ff,u+.234,.382,v,.216,h*.79,.208,0,0,-.25)
-      }
-    }
+function navigation(root,slot=0){
+  const labels=['A','B'].map((text,i)=>{
+    const bg=i?'#bc351b':'#00667f'
+    const tag=marker(root,text,bg)
+    const route=slot?marker(root,String(8+i),bg):tag
+    const ring=build(root,({ring})=>ring(routeColors[i],0,0,0,.963,.108),glow)
+    return {tag,route,ring}
   })
-  const light=build(land,({ball})=>ball(white,.91,1.313,-1.08,.287),glow.clone())
-  const classic=group(land,0,.881,0)
-  build(classic,({add,ball,box,disk})=>{
-    if(i===0) {
-      add(starGeometry(),0xffc518,0,0,0,2.08,2.08,2.08,-.77)
-      for(const s of [-1,1]) ball(dark,.161*s,.226,.182,.056,.115,.074)
-    }else if(i===1){
-      disk(dark,0,-.18,0,.297,.504)
-      ball(white,0,.084,0,.235)
-      box(0xe90042,0,-.11,0,2.42,.308,.32)
-      box(0xffb09f,0,.012,0,2.156,.152,.135)
-      for(const s of [-1,1]) ball(dark,1.136*s,-.116,0,.215)
-    }else{
-      for(const s of [-1,1]){
-        const glove=s===1?0xff453e:0x3795fc
-        ball(glove,.436*s,0,0,.452,.493,.429)
-        ball(glove,.306*s,-.147,.301,.231)
-        box(dark,.87*s,-.137,0,.279,.556,.604)
-        box(white,.83*s,-.121,.265,.184,.266,.143)
-      }
+  const arrow=build(root,({box})=>{
+    for(const s of [-1,1])box(white,s*.201,0,0,.554,.123,.208,0,s*.616)
+  },glow.clone())
+  const paths=labels.map(()=>[arrow.clone(),arrow.clone()])
+  paths.flat().forEach(m=>{m.material=glow.clone();root.add(m)})
+  return (s,seat,t)=>{
+    const b=s.board, here=nodes[s.players[seat].node]
+    const fork=b.stage==='fork' && here.type==='fork' && b.remaining[seat]>0
+    const show=b.stage==='drop'||fork
+    labels.forEach(({tag,route,ring},j)=>{
+      const target=nodes[(fork?here.next:drops)[j]]
+      tag.visible=show
+      if(slot){tag.visible=false;route.visible=fork}
+      ring.visible=show
+      const sign=fork?route:tag
+      sign.position.set(target.x,target.y+1.88,target.z-.56)
+      sign.scale.set(1.843/root.scale.x,1.216,1)
+      ring.position.set(target.x,target.y+.29,target.z)
+      ring.scale.setScalar(1+.091*Math.sin(t*6))
+    })
+    function point(m,n,end,f,color){
+      const x=end.x-n.x,z=end.z-n.z
+      m.position.set(n.x+x*f,n.y+(end.y-n.y)*f+.39,n.z+z*f)
+      m.rotation.y=Math.atan2(x,z)
+      m.material.color.setHex(color)
     }
-  })
-  const mist=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.45,depthWrite:false})
-  const fog=build(land,({ball})=>{
-    for(let j=0;j<7;j++) ball(j%2?0x6175aa:0x788bb5,(j-3)*.511,.194+Math.sin(j*4)*.24,.775+Math.cos(j),
-      .87,.62+.315*Math.sin(j*2),.85)
-  },mist)
-  islandLabel(land,i)
-  const models=new Map()
-  return (s,t)=>{
-    const chosen=s.board.target===i
-    const id=packs[s.pack||0].games[i].id
-    const original=['stars','laser','bumper'].includes(id)
-    if(!original&&!models.has(id))models.set(id,toy(land,id))
-    for(const model of models.values())model.visible=false
-    classic.visible=false
-    const game=original?classic:models.get(id)
-    if(!original)game.rotation.x=-.567
-    fog.visible=!chosen&&!s.done[i]
-    fog.position.x=.158*Math.sin(t+i)
-    fog.position.y=.236+.072*Math.sin(2*t+i)
-    game.visible=!s.done[i] && !(chosen&&s.board.steps>2.62)
-    game.position.y=.867+.145*Math.sin(t*3+i)
-    game.rotation.y=id==='laser'?t*2.58:.23*Math.sin(t*2)
-    light.material.color.setHex(s.lit[i]?0x92ff63:s.done[i]?0x421b47:chosen?white:tint)
-    light.scale.setScalar(1+.056*Math.sin(t*6+i))
+    arrow.visible=!show
+    if(arrow.visible)point(arrow,here,nodes[here.next[0]],.53+.075*Math.sin(t*7),white)
+    paths.forEach((pair,j)=>{
+      let n=fork?here:nodes[drops[j]]
+      for(const m of pair){
+        m.visible=show
+        const end=nodes[n.next[n.type==='fork'?j:0]]
+        m.scale.setScalar(1.28+.173*Math.sin(t*7))
+        point(m,n,end,.5+.11*Math.sin(t*6),routeColors[j])
+        n=end
+      }
+    })
   }
 }
 
 function boardScene(scene){
-  const root=group(scene,0,0,.76)
-  const destinations=routes.map((_,i)=>island(root,i))
-  build(root,({disk,ring,box,ball})=>{
-    disk(dark,0,-.322,1,1.28,.634)
-    disk(0x3274b6,0,-.131,1,1.32,.253)
-    ring(0x87ffff,0,.033,1,1.211,.056)
-    ring(white,0,.032,1,.732,.034)
-    routes.forEach((route,i)=>{
-      for(let j=1;j<4;j++) {
-        const [x,z]=route[j], [px,pz]=route[j-1]
-        const a=Math.atan2(x-px,z-pz)
-        box(0x36366d,(x+px)*.5,-.353,(z+pz)*.5,.43,.214,Math.hypot(x-px,z-pz),0,a)
-        for(let k=1;k<6;k++) ball(hue[i],px+(x-px)*k/6,-.209,pz+(z-pz)*k/6,.075)
-        if(j===3) continue
-        disk(dark,x,-.206,z,.616,.361)
-        disk(hue[i],x,.021,z,.561,.152)
-        ring(white,x,.105,z,.429,.035)
+  const root=group(scene)
+  landscape(root)
+  roads(root)
+  const rocket=rocketPad(root)
+  const mist=mistLayer(root)
+  const die=dieModel(root)
+  const guide=navigation(root)
+  const second=group(root)
+  const secondGuide=navigation(second,1)
+  const secondDie=dieModel(root)
+  const label=['YOU','P1','P2'].map((name,i)=>marker(root,name,['#142043','#065c80','#af331c'][i]))
+  return {root,animate(s,t,seat,players,aspect){
+    const b=s.board
+    root.scale.set(Math.min(1.41,Math.max(1,aspect*.89)),1,Math.min(1.58,Math.max(1,1/aspect)))
+    rocket(s,t)
+    mist(s,t)
+    const rolling=b.stage==='roll'||b.stage==='move'
+    die(b.die[seat],t,rolling,s.local?-.837:0)
+    secondDie(b.die[1],t,rolling&&s.local,.837)
+    guide(s,seat,t)
+    second.visible=!!s.local && b.stage==='fork' && s.players[0].node!==s.players[1].node
+    if(second.visible)secondGuide(s,1,t)
+    for(const m of label)m.visible=false
+    const positions=s.players.map(p=>p.node)
+    players.forEach(({rig,root:pawn,body,limbs,head,shadow,badge},i)=>{
+      const p=s.players[i]
+      const local=s.local?i<2:i===seat
+      const waiting=b.stage==='drop'&&b.votes[i]<0
+      rig.visible=!!p&&(!waiting||local)
+      if(!rig.visible)return
+      if(rig.parent!==root)root.add(rig)
+      for(const child of rig.children)child.visible=child===shadow||child===pawn
+      const moving=b.stage==='move'||b.stage==='land'
+      const from=moving?b.from[i]:p.node, to=moving?b.to[i]:p.node
+      const a=nodes[from],n=nodes[to]
+      const f=moving&&to!==from?b.progress[i]:0
+      const jump=Math.sin(f*Math.PI)
+      // Ease out of a shared space and fan into the new group at landing.
+      const spread=(positions,index)=>{
+        let rank=0,total=0
+        positions.forEach((spot,j)=>{
+          if(spot!==index)return
+          if(j<i)rank++
+          total++
+        })
+        if(!total)return [0,0,.922]
+        const angle=tau*rank/total
+        const offset=total===1?0:Math.min(1.18,.374+.11*total)
+        return [offset*Math.cos(angle),offset*Math.sin(angle),total>4?.598:total>1?.751:.922]
+      }
+      const old=spread(moving?b.from:positions,from), next=moving?spread(b.to,to):old
+      const dx=(1-f)*old[0]+f*next[0], dz=(1-f)*old[1]+f*next[1]
+      const launchOffset=(from===0?1-f:0)+(to===0?f:0)
+      const x=waiting?(s.local?(i?.704:-.704):0):a.x+(n.x-a.x)*f+dx
+      const z=waiting?.814:a.z+(n.z-a.z)*f+dz+1.223*launchOffset
+      const y=waiting?.145:a.y+(n.y-a.y)*f+.339
+      const scale=waiting?1.027:old[2]*(1-f)+next[2]*f
+      pawn.position.set(x,y+jump*(b.stage==='land'?2.8:.672),z)
+      pawn.rotation.y=Math.atan2(n.x-a.x,Math.abs(n.z-a.z)+.6)*.48
+      pawn.scale.set(scale/root.scale.x,scale,scale/root.scale.z)
+      body.position.y=.05*Math.sin(4*t+i)
+      body.rotation.set(0,0,.135*jump)
+      head.rotation.z=.075*Math.cos(4*t+i)
+      badge.visible=!!p.badge
+      for(const {arm,leg,s} of limbs){
+        arm.rotation.set(0,0,s*(.365+1.7*jump))
+        leg.rotation.x=s*jump
+      }
+      shadow.position.set(x,y-.039,z)
+      shadow.material.color.setHex(hue[i])
+      shadow.material.opacity=.89
+      shadow.scale.setScalar(scale*1.241)
+      if(local){
+        const m=label[s.local?i+1:0]
+        m.visible=true
+        m.position.set(x,pawn.position.y+scale*2.08,z-.55/root.scale.z)
+        m.scale.set(2.074/root.scale.x,1.191,1)
       }
     })
-  })
-  const ship=group(root)
-  build(ship,({ball,box,disk,ring})=>{
-    disk(dark,0,-.182,0,.699,.285)
-    ball(white,0,0,0,.916,.287,.916)
-    ring(0x1d3461,0,.037,0,.913,.085)
-    ball(0x16416e,0,.159,0,.627,.525,.627)
-    ball(0x40cbee,0,.196,0,.577,.514,.577)
-    ball(white,-.194,.588,.199,.119,.123,.135)
-    box(0xff5044,0,-.017,.818,.212,.17,.327)
-    for(let j=0;j<12;j++) ball(hue[j%4],Math.cos(tau*j/12)*.965,.047,Math.sin(tau*j/12)*.965,.092)
-  })
-  return {root,animate(s,t){
-    destinations.forEach(update=>update(s,t))
-    const b=s.board, route=routes[b.target]||routes[0]
-    const step=b.target<0?0:Math.max(0,Math.min(3,b.steps))
-    const j=Math.min(2,Math.floor(step)), f=step-j
-    const [x,z]=route[j], [nx,nz]=route[j+1]
-    ship.position.set(x+(nx-x)*f,.616+Math.sin(f*Math.PI)*.82+.11*Math.sin(t*4),z+(nz-z)*f)
-    ship.rotation.z=.119*Math.sin(t*3)
-    ship.rotation.y=.366*t
   }}
 }
 
-// A matching miniature travels on each board. The same sculpted props are
-// reused at play scale in the mission, with motion driven by the host state.
 function toy(root,id,color=0xff6251) {
   return build(root,({box,ball,disk,ring,add})=>{
     if(id==='fishing'){

@@ -13,7 +13,7 @@ button {
   transition:transform .12s,filter .12s
 }
 button svg {width:.9em;height:.9em;fill:currentColor}
-button small {font-size:.56em}
+button small {font-size:max(12px,.56em)}
 button:disabled {filter:saturate(.45) brightness(.75);cursor:default}
 input {background:#fffdf4;caret-color:#195daa}
 input::placeholder {color:#5d6381;opacity:1}
@@ -84,7 +84,7 @@ button small {text-shadow:none}
 }
 @media (max-height:290px),(max-width:500px) and (max-height:510px) {
   #lobby:has(#online:not([hidden])) h1 {display:none}
-  #menu:has(#joinForm:not([hidden])) {justify-content:center;padding:0}
+  #menu:has(#online:not([hidden]) #joinForm:not([hidden])) {justify-content:center;padding:0}
   #lobby:has(#online:not([hidden])) {width:100%}
   #online {width:min(84vw,18em);background:var(--ink);padding:.45em;border-radius:1em}
 }
@@ -214,7 +214,7 @@ h1 span {display:inline-block;background:var(--ink);font-size:clamp(14px,2.8vmin
   #choices #missions button {min-height:34px}
 }
 #choices #local {font-size:.78em;min-height:38px;justify-self:center;padding-inline:1.2em}
-#local small {font-size:.75em}
+#local small {font-size:max(12px,.75em)}
 .roomButtons {display:flex;align-items:center;justify-content:center;gap:.6em}
 #roster {font-size:.92em}
 #duo {position:absolute;inset:auto max(3vw,env(safe-area-inset-right)) var(--bottom) max(3vw,env(safe-area-inset-left));display:flex;justify-content:space-between;z-index:1;pointer-events:none}
@@ -223,7 +223,14 @@ h1 span {display:inline-block;background:var(--ink);font-size:clamp(14px,2.8vmin
 @media (max-height:420px) and (orientation:landscape) {
   h1 {width:min(96%,48vh)}
   #choices #solo {font-size:1.1em;gap:.24em}
-  #choices #local {min-height:31px}
+  #choices #local {min-height:31px;padding-inline:.65em}
+  #lobby:has(#choices:not([hidden])) {width:max(210px,min(34vw,66vh))}
+  #choices {width:100%}
+}
+@media (max-height:300px) and (orientation:landscape) {
+  #menu:has(#choices:not([hidden])) {padding-left:2vw}
+  #choices {gap:7px}
+  h1 span {font-size:12px;white-space:nowrap;padding-inline:.6em}
 }
 @media (max-aspect-ratio:9/10) {
   #lobby {padding-bottom:max(3.4dvh,env(safe-area-inset-bottom))}

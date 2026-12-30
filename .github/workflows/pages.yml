@@ -1,0 +1,45 @@
+name: Pages
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: |
+          test -s site/index.html
+          grep -qi '<title>' site/index.html
+          grep -qi viewport site/index.html
+          echo "$GITHUB_SHA" > site/revision.txt
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
+        with:
+          path: site
+  publish:
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: pages
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.release.outputs.page_url }}
+    steps:
+      - id: release
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+      - name: Verify live revision
+        run: |
+          base="${{ steps.release.outputs.page_url }}"
+          for attempt in {1..18}; do
+            if [[ "$(curl -fsSL "${base}revision.txt?v=$GITHUB_SHA")" == "$GITHUB_SHA" ]] &&
+               curl -fsSL "${base}?v=$GITHUB_SHA" | grep -qi '<title>'; then exit 0; fi
+            sleep 5
+          done
+          exit 1

@@ -10,7 +10,7 @@ const axis = n => Number.isFinite(n) ? Math.max(-1, Math.min(1, n)) : 0
 const held = new Set()
 let pack = 0
 let games = packs[0].games
-const pilots = ['Cat', 'Rabbit', 'Fox', 'Bear']
+const pilots = ['Cat', 'Rabbit', 'Fox', 'Bear', 'Frog', 'Panda', 'Wolf', 'Koala']
 const routes = [...document.querySelectorAll('[data-choice]')]
 let room, party, seat, inputs, stick, humans
 let last, elapsed, sinceSync, phase
@@ -111,14 +111,14 @@ function connect(code = '') {
   room = openRoom({
     code,
     onCode(code) {
-      $('status').textContent = 'Share this room code'
+      $('status').textContent = 'Invite up to 7 friends'
       $('code').textContent = code
       show('start', true)
     },
     onRoster(count, index) {
       seat = index
       humans = count
-      $('roster').textContent = count + '/4 players · You’re ' + pilots[seat]
+      $('roster').textContent = count + '/' + pilots.length + ' players · You’re ' + pilots[seat]
       if (seat) {
         $('status').textContent = 'Waiting for the host…'
         $('code').textContent = code
@@ -182,11 +182,12 @@ function start(state) {
   }
   $('again').disabled = false
   $('again').textContent = room ? 'Rematch' : 'Play again'
-  $('scores').replaceChildren(...pilots.map((name, i) => {
+  $('party').classList.toggle('largeCrew', party.players.length > 4)
+  $('scores').replaceChildren(...party.players.map((_, i) => {
     const score = document.createElement('div')
     score.className = 'p' + i
     score.classList.toggle('mine', seat === i || shared() && i === 1)
-    score.textContent = shared() && i < 2 ? 'P' + (i + 1) : i === seat ? 'You' : name
+    score.textContent = shared() && i < 2 ? 'P' + (i + 1) : i === seat ? 'You' : pilots[i]
     score.append(document.createElement('b'))
     return score
   }))
@@ -225,10 +226,12 @@ function podium(final) {
   const message = final ? (won ? 'You’re VIP!' : pilots[winners[0]] + ' is VIP!') :
     (won ? 'You win!' : pilots[winners[0]] + ' wins!')
   $('result').textContent = tied ? (final ? 'Shared VIP!' : 'Round tied!') : message
-  const ranking = [0, 1, 2, 3].sort((a, b) => players[b].points - players[a].points)
+  const ranking = players.map((_, i) => i).sort((a, b) => players[b].points - players[a].points)
+  $('totals').style.setProperty('--rows', Math.ceil(players.length / 2))
   $('totals').replaceChildren(...ranking.map(i => {
     const row = document.createElement('div')
     row.className = 'p' + i
+    row.classList.toggle('mine', seat === i && !shared())
     const bonus = players.filter(player => player.score < players[i].score).length
     row.textContent = pilots[i] + (shared() && i < 2 ? ' · P' + (i + 1) : i === seat && !shared() ? ' · You' : '')
     const points = document.createElement('b')
@@ -297,7 +300,7 @@ function boardHUD() {
   const voteCount = votes.filter(v => v >= 0).length
   const rolls = 'Captain · ' + pilots[captain] + ' rolled ' + initiative[captain]
   const prompt = shared() ? 'Shared keyboard · Pick one island together' : solo ? 'Choose a game to light a beacon' :
-    (waiting ? 'Voted ' + voteCount + '/' + humans : 'Vote now') + ' · ' + rolls
+    (waiting ? 'Voted ' : 'Vote ') + voteCount + '/' + humans + ' · ' + rolls
   writeText('task', choose ? (leg ? 'Choose a route' : 'Pick a drop zone') : games[target].title)
   writeText('brief', choose ? packs[party.pack].name + ' mission · ' + progress :
     'Team goal · ' + party.targets[target] + ' ' + games[target].unit)
@@ -366,7 +369,7 @@ function paint() {
   const player = party.players[seat]
   sound(player)
   if (phase === 'ready' || phase === 'play') guide(player)
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < party.players.length; i++) {
     const score = $('scores').children[i].firstElementChild
     const value = String(party.players[i].score)
     if (score.textContent !== value) score.textContent = value

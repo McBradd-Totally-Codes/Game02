@@ -9,9 +9,13 @@ function route(size, radius, star = false) {
   })
 }
 
+// Keep the outer lanes inside the playable disk, even at the start line.
+export const laneWidth = count => Math.min(2, 7.8 / (count - 1))
+
 export function setupEvent(s) {
+  const count = s.players.length
   s.fish = []
-  s.it = 0
+  s.it = count > 4 && s.board ? s.board.captain : 0
   s.tagTimer = 0
   s.green = true
   s.progress = s.beat = 0
@@ -20,18 +24,18 @@ export function setupEvent(s) {
   if (s.id === 'fishing') {
     s.fish = route(8, 2.6).map((o, i) => ({ ...o, angle: i * turn / 8 }))
   }
-  if (s.id === 'motor') s.gates = route(6, 4)
+  if (s.id === 'motor') s.gates = route(Math.max(6, count), 4)
   if (s.id === 'draw') s.outline = route(10, 4.5, true)
   s.players.forEach((p, i) => {
     p.next = p.lastBeat = 0
     if (['signals', 'runner', 'balloon', 'dance'].includes(s.id)) {
-      p.x = i * 2 - 3
+      p.x = (i - (count - 1) / 2) * laneWidth(count)
       p.z = s.id === 'signals' ? 3 : s.id === 'runner' ? 2 : 1.5
       p.angle = 0
     }
     const trail = s.gates.length ? s.gates : s.outline
     if (trail.length) {
-      const start = Math.floor(i * trail.length / 4)
+      const start = Math.floor(i * trail.length / count)
       const origin = trail[start]
       p.next = (start + 1) % trail.length
       p.x = origin.x
@@ -196,8 +200,10 @@ export function stepEvent(s, inputs, dt, random) {
   }
   if (s.id === 'tag') {
     s.tagTimer += dt
-    if (s.tagTimer > 4) {
-      s.it = (s.it + 1) % 4
+    // A stalled tag must still reach every seat during a 14-second round.
+    const timeout = s.players.length > 4 ? 12 / s.players.length : 4
+    if (s.tagTimer > timeout) {
+      s.it = (s.it + 1) % s.players.length
       s.tagTimer = 0
     }
   }

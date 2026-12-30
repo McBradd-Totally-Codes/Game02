@@ -129,8 +129,8 @@ for (const round of [0, 1]) {
 console.log('All eight new game mechanics passed')
 
 // Run a complete mission without relying on bots to vote or roll. Exercise
-// all seats, including the previously bot-only third and fourth positions.
-for (const humans of [3, 4]) {
+// every human seat and vary the order of the three islands.
+for (const humans of [3, 4, 5, 6, 7, 8]) {
   for (const [pack, mission] of packs.entries()) {
     const s = createParty(false, [], pack, humans)
     s.seed = 53
@@ -148,6 +148,14 @@ for (const humans of [3, 4]) {
       assert.equal(s.board.stage, 'move')
       until(s, () => s.phase === 'play', vote)
       assert.equal(s.id, mission.games[choice].id)
+      assert.equal(s.players.length, Math.max(4, humans))
+      assert.equal(s.board.initiative.length, s.players.length)
+      assert.equal(new Set(s.players.map(p => p.x + ',' + p.z)).size, s.players.length)
+      assert.ok(s.players.every(p => Math.hypot(p.x, p.z) + .48 <= s.radius))
+      if (s.id === 'motor' || s.id === 'draw') {
+        assert.equal(new Set(s.players.map(p => p.next)).size, s.players.length)
+      }
+      const points = s.players.map(p => p.points)
       let frames = 0
       while (s.phase === 'play' && frames < 850) {
         play(s, Array.from({ length: humans }, (_, seat) => ({
@@ -157,6 +165,9 @@ for (const humans of [3, 4]) {
         frames++
       }
       assert.equal(frames, 840)
+      s.players.forEach((p, i) => {
+        assert.equal(p.points - points[i], s.players.filter(rival => rival.score < p.score).length)
+      })
       assert.ok(s.players.every(p => Number.isFinite(p.x + p.y + p.z + p.score)))
       assert.deepEqual(JSON.parse(JSON.stringify(s)), s)
       if (s.phase === 'break') until(s, () => s.phase === 'board')
@@ -166,7 +177,7 @@ for (const humans of [3, 4]) {
   }
 }
 
-for (const humans of [1, 2, 3, 4]) {
+for (const humans of [1, 2, 3, 4, 5, 6, 7, 8]) {
   const s = createParty(humans === 1, [], 1, humans)
   until(s, () => s.phase === 'play', Array(humans).fill({ choice: 2, action: true }))
   for (let frame = 0; frame < 60; frame++) play(s, [])
@@ -208,4 +219,56 @@ for (const humans of [1, 2, 3, 4]) {
   assert.equal(s.phase, 'final')
   assert.ok(s.done.every(Boolean))
 }
-console.log('Three- and four-player missions, human inputs, bot fill, votes and timeouts passed')
+console.log('Missions, inputs, points, bot fill, votes and timeouts passed for crews of 1 to 8')
+
+function fullCrew(pack, choice, size) {
+  const s = createParty(false, [], pack, size)
+  const inputs = Array(size).fill({ choice, action: true })
+  until(s, () => s.phase === 'play', inputs)
+  return s
+}
+
+for (let size = 5; size <= 8; size++) {
+  const bash = fullCrew(0, 2, size)
+  for (const p of bash.players) p.x += 12
+  play(bash, [])
+  assert.ok(bash.players.every(p => p.out > 0))
+  until(bash, () => bash.players.every(p => !p.out), [])
+  for (const p of bash.players) {
+    assert.ok(Math.hypot(p.x, p.z) < bash.radius)
+    assert.ok(bash.players.every(rival => rival === p || Math.hypot(p.x - rival.x, p.z - rival.z) >= .96))
+  }
+
+  const tag = fullCrew(2, 0, size)
+  const it = new Set()
+  while (tag.phase === 'play') {
+    it.add(tag.it)
+    play(tag, [])
+  }
+  assert.equal(it.size, size)
+
+  for (const choice of [0, 1]) {
+    const turbo = fullCrew(3, choice, size)
+    const points = choice === 0 ? turbo.gates : turbo.outline
+    for (let frame = 0; frame < 240; frame++) {
+      play(turbo, turbo.players.map(p => {
+        const goal = points[p.next]
+        return { x: goal.x - p.x, z: goal.z - p.z }
+      }))
+    }
+    assert.ok(turbo.players.every(p => p.score > 3))
+  }
+}
+
+{
+  const s = createParty(false, [], 1, 8)
+  play(s, s.players.map((_, seat) => ({ choice: seat < 3 ? 0 : seat < 4 ? 1 : 2 })))
+  assert.equal(s.board.target, 2)
+  const eight = fullCrew(1, 2, 8)
+  eight.players.forEach((p, i) => { p.score = i })
+  eight.remaining = tick
+  play(eight, [])
+  assert.deepEqual(eight.winners, [7])
+  assert.deepEqual(eight.players.map(p => p.points), [0, 1, 2, 3, 4, 5, 6, 7])
+}
+console.log('Large crews passed respawns, tag rotation, steering, voting and VIP checks')

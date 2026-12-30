@@ -1,12 +1,28 @@
-# Game02
+# Chibinauts! Party Patrol
 
-[Game site](https://mcbradd.github.io/Game02/) · [Sprint 01](https://github.com/mcbradd/Game02/milestone/1) · [Backlog](https://github.com/mcbradd/Game02/issues)
+[Play](https://mcbradd.github.io/Game02/) · [Sprint 01](https://github.com/mcbradd/Game02/milestone/1) · [Backlog](https://github.com/mcbradd/Game02/issues)
 
-The site currently holds a placeholder. Our first sprint ends when a player can take an action, see the outcome and try again on desktop and mobile.
+Cat, Rabbit, Fox and Bear travel between three islands to relight the beacons. Work together to complete the mission while competing for Mission VIP. Play solo with three bots or host a game and share the four-letter code with a friend. They choose Join and enter the code. Two bots fill the remaining seats.
+
+## First playable (#3)
+
+Choose a drop zone on the board. If both players pick different islands, the captain's initiative roll decides. Roll to move the ship three spaces. In each game, move with WASD or the arrow keys and press Space to dash or jump. On phones, drag on the left to steer and tap the action button on the right.
+
+- **Star Scramble** awards one point per gold star. Dash into rivals to bump them away. Collect 68 stars in solo or 46 with a friend.
+- **Laser Leap** awards one point per successful jump over the sweeping beam. A hit briefly stuns you. Clear 16 passes in solo or 11 with a friend.
+- **Bumper Bash** awards one point per rival you knock off the shrinking platform. Falling on your own costs one point, down to zero. You respawn after a short delay. Score one knockout as a team.
+
+Each game lasts 14 seconds. Meeting the team target lights its beacon. Finish first for three VIP points, second for two, third for one or fourth for zero. Tied players get the same points. The highest total earns Mission VIP. Tied leaders share the award and wear a badge on the next mission.
+
+For a 30-second test, start solo, pick Star Scramble and roll until you land. Steer toward a star and dash past a rival. Watch the score rise and try to light the beacon. Check the standings and pick your next island. Finish the mission and retry on both desktop and phone.
+
+This sprint covers one board, three games and four characters. Campaigns, four-human multiplayer and persistent rewards are outside the sprint.
 
 ## Development
 
-Run `python -m http.server 8000 --directory site` and open http://localhost:8000/. Replace the placeholder in site/ with the browser build. Use relative URLs so assets work under /Game02/.
+Run `python -m http.server 8000 --directory site` and open http://localhost:8000/. Use relative URLs so assets work under /Game02/.
+
+With Playwright and Chromium installed, run `node tests/play.mjs http://localhost:8000/` to test multiplayer in desktop and mobile browser contexts. Pass a deployed URL to check that build. PeerJS signaling requires internet access.
 
 ## Sprint routine
 

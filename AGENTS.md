@@ -1,0 +1,1 @@
+Read README.md for preview and sprint conventions. Keep each change tied to a testable player outcome. Inspect the current milestone before starting. Only site/ ships. Check desktop and touch layouts for UI changes. Verify the Pages run, live revision.txt against main and the actual behavior before reporting completion.

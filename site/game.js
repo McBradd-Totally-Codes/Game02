@@ -3,7 +3,7 @@ import { setupEvent, stepEvent } from './events.js'
 
 const TAU = Math.PI * 2
 const radius = 6
-const count = 4
+const maxHumans = 8
 const duration = 14
 const body = .48
 const pickup = .85
@@ -15,8 +15,8 @@ function random(s) {
   return s.seed / 4294967296
 }
 
-function spawn(p, seat, distance) {
-  const angle = seat * Math.PI / 2 + Math.PI / 4
+function spawn(p, seat, distance, count) {
+  const angle = (seat + .5) * TAU / count
   Object.assign(p, {
     x: Math.cos(angle) * distance, z: Math.sin(angle) * distance,
     y: 0, vy: 0, vx: 0, vz: 0, angle: Math.atan2(-Math.cos(angle), -Math.sin(angle)),
@@ -41,7 +41,7 @@ function reset(s) {
 
   Object.assign(s, { phase: 'ready', remaining: 3, radius, beam: 0, stars: [], winners: [] })
   s.players.forEach((p, i) => {
-    spawn(p, i, 3.3)
+    spawn(p, i, 3.3, s.players.length)
     Object.assign(p, { score: 0, wait: 0, target: -1, pass: false })
   })
   if (!['stars', 'laser', 'bumper'].includes(s.id)) setupEvent(s)
@@ -100,12 +100,12 @@ function travel(s, inputs, dt) {
 
 export function createParty(solo, previousWinners = [], pack = 0, humanCount = solo ? 1 : 2) {
   if (!packs[pack]) pack = 0
-  const humans = Number.isInteger(humanCount) ? Math.min(count, Math.max(1, humanCount)) : (solo ? 1 : 2)
+  const humans = Number.isInteger(humanCount) ? Math.min(maxHumans, Math.max(1, humanCount)) : (solo ? 1 : 2)
   const s = {
     pack, humans, solo: humans === 1, round: 0, leg: 0, seed: Math.floor(Math.random() * 4294967296),
     done: [false, false, false], lit: [false, false, false],
     targets: packs[pack].games.map(game => game.targets[humans - 1]),
-    players: Array.from({ length: count }, (_, i) => ({ points: 0, badge: previousWinners.includes(i) }))
+    players: Array.from({ length: Math.max(4, humans) }, (_, i) => ({ points: 0, badge: previousWinners.includes(i) }))
   }
   reset(s)
   board(s)
@@ -158,7 +158,7 @@ function move(s, p, input, dt) {
   if (p.out) {
     p.out = Math.max(0, p.out - dt)
     p.y -= 7 * dt
-    if (!p.out) spawn(p, s.players.indexOf(p), 1.7)
+    if (!p.out) spawn(p, s.players.indexOf(p), 1.7, s.players.length)
     return
   }
   if (!p.stun && !p.dash) {
@@ -198,6 +198,7 @@ function push(p, dx, dz, attacker) {
 }
 
 function collide(s) {
+  const count = s.players.length
   for (let i = 0; i < count; i++) {
     const a = s.players[i]
     if (a.out) continue

@@ -129,8 +129,8 @@ for (const round of [0, 1]) {
 console.log('All eight new game mechanics passed')
 
 // Run a complete mission without relying on bots to vote or roll. Exercise
-// all seats, including the previously bot-only third and fourth positions.
-for (const humans of [3, 4]) {
+// every human seat and vary the order of the three islands.
+for (const humans of [3, 4, 5, 6, 7, 8]) {
   for (const [pack, mission] of packs.entries()) {
     const s = createParty(false, [], pack, humans)
     s.seed = 53
@@ -148,6 +148,14 @@ for (const humans of [3, 4]) {
       assert.equal(s.board.stage, 'move')
       until(s, () => s.phase === 'play', vote)
       assert.equal(s.id, mission.games[choice].id)
+      assert.equal(s.players.length, Math.max(4, humans))
+      assert.equal(s.board.initiative.length, s.players.length)
+      assert.equal(new Set(s.players.map(p => p.x + ',' + p.z)).size, s.players.length)
+      assert.ok(s.players.every(p => Math.hypot(p.x, p.z) + .48 <= s.radius))
+      if (s.id === 'motor' || s.id === 'draw') {
+        assert.equal(new Set(s.players.map(p => p.next)).size, s.players.length)
+      }
+      const points = s.players.map(p => p.points)
       let frames = 0
       while (s.phase === 'play' && frames < 850) {
         play(s, Array.from({ length: humans }, (_, seat) => ({
@@ -157,6 +165,9 @@ for (const humans of [3, 4]) {
         frames++
       }
       assert.equal(frames, 840)
+      s.players.forEach((p, i) => {
+        assert.equal(p.points - points[i], s.players.filter(rival => rival.score < p.score).length)
+      })
       assert.ok(s.players.every(p => Number.isFinite(p.x + p.y + p.z + p.score)))
       assert.deepEqual(JSON.parse(JSON.stringify(s)), s)
       if (s.phase === 'break') until(s, () => s.phase === 'board')
@@ -166,7 +177,7 @@ for (const humans of [3, 4]) {
   }
 }
 
-for (const humans of [1, 2, 3, 4]) {
+for (const humans of [1, 2, 3, 4, 5, 6, 7, 8]) {
   const s = createParty(humans === 1, [], 1, humans)
   until(s, () => s.phase === 'play', Array(humans).fill({ choice: 2, action: true }))
   for (let frame = 0; frame < 60; frame++) play(s, [])
@@ -208,4 +219,4 @@ for (const humans of [1, 2, 3, 4]) {
   assert.equal(s.phase, 'final')
   assert.ok(s.done.every(Boolean))
 }
-console.log('Three- and four-player missions, human inputs, bot fill, votes and timeouts passed')
+console.log('Missions, inputs, points, bot fill, votes and timeouts passed for crews of 1 to 8')

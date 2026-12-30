@@ -96,7 +96,7 @@ export function openRoom({ code = "", onCode, onReady, onMessage, onClose }) {
   function connect(Peer) {
     if (closed) return;
     if (host) code = randomCode();
-    const address = "game02-party-v1-" + code;
+    const address = "game02-party-v2-" + code;
     const current = host ? new Peer(address) : new Peer();
     peer = current;
     current.on("error", error => {

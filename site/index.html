@@ -14,7 +14,10 @@
     <div id="lobby">
       <h1><img alt="Chibinauts!" src="./art/title.svg"><span>Party Patrol</span></h1>
       <div id="choices">
-        <p>Light three beacons. Win VIP!</p>
+        <div id="missions" role="group" aria-label="Mission">
+          <button id="previousPack" aria-label="Previous mission">‹</button>
+          <button id="pack" aria-label="Next mission"><span id="packName" aria-live="polite">Classic</span> ›</button>
+        </div>
         <button id="solo" class="gold">
           <svg viewBox="0 0 24 24"><path d="M5 3Q5 1 7 2L22 11Q24 12 22 13L7 22Q5 23 5 21Z"/></svg>
           Play solo <small>vs 3 bots</small>
@@ -69,9 +72,9 @@
       <div id="routes">
         <p id="initiative"></p>
         <div id="vote">
-          <button data-choice="0"><b>1</b>Star Scramble</button>
-          <button data-choice="1"><b>2</b>Laser Leap</button>
-          <button data-choice="2"><b>3</b>Bumper Bash</button>
+          <button data-choice="0"><b>1</b><span></span></button>
+          <button data-choice="1"><b>2</b><span></span></button>
+          <button data-choice="2"><b>3</b><span></span></button>
         </div>
         <button id="roll" class="gold">Roll <small class="keys">Space</small></button>
       </div>
@@ -82,6 +85,8 @@
       <div id="stick"><i></i></div>
       <div id="moveHint"><span class="keys">WASD / arrows</span><span class="touch">Drag to move</span></div>
       <div id="scores" aria-label="Round scores"></div>
+      <output id="cue"></output>
+      <button id="alt" hidden><span>Left</span><small class="keys">Enter</small></button>
       <button class="gold" id="action"><span></span><small class="keys">Space</small></button>
     </div>
     <section id="intro">

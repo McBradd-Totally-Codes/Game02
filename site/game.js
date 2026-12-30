@@ -1,3 +1,6 @@
+import { packs } from './catalog.js'
+import { setupEvent, stepEvent } from './events.js'
+
 const TAU = Math.PI * 2
 const radius = 6
 const count = 4
@@ -34,12 +37,15 @@ function scatter(s) {
 }
 
 function reset(s) {
+  s.id = packs[s.pack].games[s.round].id
+
   Object.assign(s, { phase: 'ready', remaining: 3, radius, beam: 0, stars: [], winners: [] })
   s.players.forEach((p, i) => {
     spawn(p, i, 3.3)
     Object.assign(p, { score: 0, wait: 0, target: -1, pass: false })
   })
-  if (s.round === 0) for (let i = 0; i < 8; i++) scatter(s)
+  if (!['stars', 'laser', 'bumper'].includes(s.id)) setupEvent(s)
+  if (s.id === 'stars') for (let i = 0; i < 8; i++) scatter(s)
 }
 
 function board(s) {
@@ -68,6 +74,7 @@ function travel(s, inputs, dt) {
     const alternate = b.votes[1 - b.captain]
     b.target = chosen >= 0 ? chosen : alternate >= 0 ? alternate : s.done.indexOf(false)
     s.round = b.target
+    s.id = packs[s.pack].games[s.round].id
     b.stage = 'roll'
     s.remaining = 5
   } else if (b.stage === 'roll') {
@@ -88,11 +95,12 @@ function travel(s, inputs, dt) {
   }
 }
 
-export function createParty(solo, previousWinners = []) {
+export function createParty(solo, previousWinners = [], pack = 0) {
+  if (!packs[pack]) pack = 0
   const s = {
-    solo, round: 0, leg: 0, seed: Math.floor(Math.random() * 4294967296),
+    pack, solo, round: 0, leg: 0, seed: Math.floor(Math.random() * 4294967296),
     done: [false, false, false], lit: [false, false, false],
-    targets: solo ? [68, 16, 1] : [46, 11, 1],
+    targets: packs[pack].games.map(game => game.targets[solo ? 0 : 1]),
     players: Array.from({ length: count }, (_, i) => ({ points: 0, badge: previousWinners.includes(i) }))
   }
   reset(s)
@@ -106,14 +114,14 @@ function ahead(p, beam) {
 
 function bot(s, p, i, speed, dt) {
   p.wait -= dt
-  if (s.round === 1) {
+  if (s.id === 'laser') {
     const gap = ahead(p, s.beam) / speed
     if (gap > .65) p.wait = 0
     const action = gap < .38 && gap > .08 && p.wait <= 0
     if (action) p.wait = 1
     return { x: 0, z: 0, action: action && random(s) < .79 }
   }
-  const stars = s.round === 0
+  const stars = s.id === 'stars'
   const targets = stars ? s.stars : s.players
   if (p.wait <= 0 || !targets[p.target]) {
     p.wait = .26 + random(s) * .37
@@ -152,7 +160,7 @@ function move(s, p, input, dt) {
   if (!p.stun && !p.dash) {
     if (length > .01) p.angle = Math.atan2(x, z)
     if (input?.action && !p.cooldown) {
-      if (s.round === 1) {
+      if (s.id === 'laser') {
         if (p.y === 0) {
           p.vy = 8.5
           p.cooldown = .8
@@ -162,7 +170,7 @@ function move(s, p, input, dt) {
         p.dash = .21
       }
     }
-    const speed = s.round === 1 ? 3.5 : 4.7
+    const speed = s.id === 'laser' ? 3.5 : 4.7
     p.vx = speed * x / Math.max(1, length)
     p.vz = speed * z / Math.max(1, length)
   }
@@ -213,9 +221,9 @@ function collide(s) {
 function boundary(s, p) {
   if (p.out) return
   const distance = Math.hypot(p.x, p.z)
-  if (s.round !== 2) {
+  if (s.id !== 'bumper') {
     const limit = s.radius - body
-    if (s.round === 1 && distance < 1.65) {
+    if (s.id === 'laser' && distance < 1.65) {
       const direction = distance ? Math.atan2(p.z, p.x) : p.angle
       p.x = 1.65 * Math.cos(direction)
       p.z = 1.65 * Math.sin(direction)
@@ -298,18 +306,20 @@ export function stepParty(s, inputs, dt) {
     }
     return
   }
-  const elapsed = duration - s.remaining
-  // Integrate six full turns at the midpoint of each physics tick.
-  const speed = firstSpeed + 2 * (averageSpeed - firstSpeed) * (elapsed - dt / 2) / duration
-  if (s.round === 2) s.radius = radius - 2.2 * elapsed / duration
-  s.players.forEach((p, i) => {
-    const input = i < (s.solo ? 1 : 2) ? inputs[i] : bot(s, p, i, speed, dt)
-    move(s, p, input, dt)
-  })
-  if (s.round !== 1) collide(s)
-  for (const p of s.players) boundary(s, p)
-  if (s.round === 0) collect(s)
-  if (s.round === 1) sweep(s, speed, dt)
+  if (['stars', 'laser', 'bumper'].includes(s.id)) {
+    const elapsed = duration - s.remaining
+    // Integrate six full turns at the midpoint of each physics tick.
+    const speed = firstSpeed + 2 * (averageSpeed - firstSpeed) * (elapsed - dt / 2) / duration
+    if (s.id === 'bumper') s.radius = radius - 2.2 * elapsed / duration
+    s.players.forEach((p, i) => {
+      const input = i < (s.solo ? 1 : 2) ? inputs[i] : bot(s, p, i, speed, dt)
+      move(s, p, input, dt)
+    })
+    if (s.id !== 'laser') collide(s)
+    for (const p of s.players) boundary(s, p)
+    if (s.id === 'stars') collect(s)
+    if (s.id === 'laser') sweep(s, speed, dt)
+  } else stepEvent(s, inputs, dt, random)
   if (s.players.reduce((sum, player) => sum + player.score, 0) >= s.targets[s.round]) {
     s.lit[s.round] = true
   }

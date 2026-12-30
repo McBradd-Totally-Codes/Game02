@@ -20,24 +20,28 @@ function randomCode() {
   return Array.from(letters, n => String.fromCharCode(65 + n % 26)).join("");
 }
 
-export function openRoom({ code = "", onCode, onReady, onMessage, onClose }) {
+export function openRoom({ code = "", onCode, onRoster, onMessage, onClose }) {
   code = code.trim().toUpperCase();
   const host = !code;
   let peer;
-  let wire;
-  let ready = false;
+  let locked = false;
   let closed = false;
-  let disconnectTimer;
   let attempts = 0;
+  const links = new Map();
   const timeout = () => fail("Connection timed out. Try again.");
-  let setupTimer = setTimeout(timeout, 15000);
+  const setupTimer = setTimeout(timeout, 15000);
 
   function close() {
     if (closed) return;
     closed = true;
     clearTimeout(setupTimer);
-    clearTimeout(disconnectTimer);
     window.removeEventListener("pagehide", close);
+    for (const [wire, link] of links) {
+      clearTimeout(link.setup);
+      clearTimeout(link.disconnect);
+      if (wire.open) wire.send("left");
+    }
+    links.clear();
     peer?.destroy();
   }
 
@@ -48,55 +52,100 @@ export function openRoom({ code = "", onCode, onReady, onMessage, onClose }) {
   }
 
   function send(data) {
-    if (closed || !ready || !wire.open) return false;
-    wire.send(data);
+    let sent = false;
+    for (const [wire, link] of links) {
+      if (link.ready && wire.open) {
+        wire.send(data);
+        sent = true;
+      }
+    }
+    return sent;
+  }
+
+  function updateRoster() {
+    const ready = [...links].filter(([, link]) => link.ready);
+    const count = 1 + ready.length;
+    ready.forEach(([wire, link], index) => {
+      link.seat = index + 1;
+      wire.send("roster:" + count + ":" + link.seat);
+    });
+    if (!closed) onRoster(count, 0);
+  }
+
+  function lock() {
+    if (!host || closed || locked || ![...links.values()].some(link => link.ready)) return false;
+    locked = true;
+    for (const [wire, link] of links) {
+      if (!link.ready) {
+        clearTimeout(link.setup);
+        clearTimeout(link.disconnect);
+        links.delete(wire);
+        if (wire.open) wire.send("started");
+        wire.close();
+      }
+    }
+    send("locked");
     return true;
   }
 
-  function attach(connection) {
-    if (closed || wire) {
-      connection.on("error", () => connection.close());
-      connection.on("open", () => {
-        connection.send("full");
-        connection.close();
+  function attach(wire) {
+    if (closed || locked || links.size >= 3) {
+      wire.on("error", () => wire.close());
+      wire.on("open", () => {
+        wire.send(locked ? "started" : "full");
+        wire.close();
       });
       return;
     }
-
-    wire = connection;
-    clearTimeout(setupTimer);
-    setupTimer = setTimeout(timeout, 15000);
-    const departed = () => fail("The other player left the room.");
+    const link = { seat: 0, ready: false };
+    links.set(wire, link);
+    function departed() {
+      if (!links.delete(wire)) return;
+      clearTimeout(link.setup);
+      clearTimeout(link.disconnect);
+      wire.close();
+      if (!host || locked) fail(host ? "A player left the room." : "The host closed the room.");
+      else if (link.ready) updateRoster();
+    }
+    link.setup = setTimeout(departed, 15000);
     wire.on("close", departed);
-    wire.on("error", () => fail("Connection lost. Try again."));
+    wire.on("error", departed);
     wire.on("iceStateChanged", state => {
-      clearTimeout(disconnectTimer);
-      if (state === "disconnected") disconnectTimer = setTimeout(departed, 4000);
+      clearTimeout(link.disconnect);
+      if (state === "disconnected") link.disconnect = setTimeout(departed, 4000);
       if (state === "failed" || state === "closed") departed();
     });
     wire.on("open", () => {
-      if (!closed && host) wire.send("welcome");
+      if (host && links.has(wire)) wire.send("welcome");
     });
-    // The guest acknowledges its seat before either player sends game data.
     wire.on("data", data => {
-      if (closed) return;
-      if (ready) {
-        if (data && typeof data === "object") onMessage(data);
-        return;
-      }
+      if (!links.has(wire)) return;
+      if (data === "left") return departed();
       if (!host && data === "full") return fail("Room full. Try another code.");
-      if (data !== (host ? "accepted" : "welcome")) return;
-      clearTimeout(setupTimer);
-      ready = true;
-      if (!host) wire.send("accepted");
-      if (!closed) onReady();
+      if (!host && data === "started") return fail("Game already started. Try another room.");
+      if (host && data === "accepted" && !link.ready) {
+        clearTimeout(link.setup);
+        link.ready = true;
+        updateRoster();
+      } else if (!host && data === "welcome") {
+        wire.send("accepted");
+      } else if (!host && typeof data === "string" && /^roster:[2-4]:[1-3]$/.test(data)) {
+        const [, count, seat] = data.split(":").map(Number);
+        clearTimeout(setupTimer);
+        clearTimeout(link.setup);
+        link.ready = true;
+        onRoster(count, seat);
+      } else if (!host && data === "locked") {
+        locked = true;
+      } else if (link.ready && locked && data && typeof data === "object") {
+        onMessage(data, link.seat);
+      }
     });
   }
-
   function connect(Peer) {
     if (closed) return;
     if (host) code = randomCode();
-    const address = "game02-party-v2-" + code;
+    const address = "game02-party-v3-" + code;
     const current = host ? new Peer(address) : new Peer();
     peer = current;
     current.on("error", error => {
@@ -115,7 +164,7 @@ export function openRoom({ code = "", onCode, onReady, onMessage, onClose }) {
       if (current === peer) fail("Connection closed. Try again.");
     });
     current.on("disconnected", () => {
-      if (current === peer && !ready) fail("Connection lost. Try again.");
+      if (current === peer && !locked) fail("Connection lost. Try again.");
     });
     if (host) current.on("connection", attach);
     current.on("open", () => {
@@ -123,6 +172,7 @@ export function openRoom({ code = "", onCode, onReady, onMessage, onClose }) {
       if (host) {
         clearTimeout(setupTimer);
         onCode(code);
+        if (!closed) updateRoster();
       } else {
         attach(current.connect(address, { reliable: true, serialization: "json" }));
       }
@@ -135,5 +185,5 @@ export function openRoom({ code = "", onCode, onReady, onMessage, onClose }) {
   } else {
     loadPeer().then(connect).catch(() => fail("Could not start multiplayer. Try again."));
   }
-  return { send, close };
+  return { send, close, lock };
 }

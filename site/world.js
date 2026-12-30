@@ -198,7 +198,10 @@ function initialize(canvas) {
     for(const s of [-1,1]) ball(0x612c27,.077*s,.02,.138,.022,.048,.018)
   })
   const stars=[star,...Array.from({length:11},()=>{const m=star.clone();field.add(m);return m})]
-  const beacon=build(field,({ring})=>ring(white,0,.065,0,.56,.038),glow)
+  const pointers=['YOU','P1','P2'].map((text,i)=>({
+    marker:marker(field,text,['#142043','#125774','#ad361f'][i]),
+    beacon:build(field,({ring})=>ring(i?hue[i-1]:white,0,.065,0,.56,.038),glow)
+  }))
   const beam=group(field)
   build(beam,({disk,box,ball})=>{
     disk(dark,0,.244,0,.468,.486)
@@ -208,7 +211,7 @@ function initialize(canvas) {
     ball(dark,6,.25,0,.28)
   })
   build(beam,({box})=>box(0xffb6ba,3,.404,0,5.4,.124,.118),glow)
-  return {renderer,scene,field,camera,players,stage,beam,beacon,stars,marker:marker(field),backdrop:space(scene,camera)}
+  return {renderer,scene,field,camera,players,stage,beam,stars,pointers,backdrop:space(scene,camera)}
 }
 
 export function drawWorld(canvas,state,localIndex=0) {
@@ -216,7 +219,7 @@ export function drawWorld(canvas,state,localIndex=0) {
   if (!w||!h) return
   if (!worlds.has(canvas)) worlds.set(canvas,initialize(canvas))
   const world=worlds.get(canvas)
-  const {scene,field,camera,renderer,stage,players,stars,beam,beacon,marker,backdrop}=world
+  const {scene,field,camera,renderer,stage,players,stars,beam,pointers,backdrop}=world
   const onBoard=state.phase==="board"
   if (onBoard && !world.map) world.map=boardScene(scene)
   if (world.map) world.map.root.visible=onBoard
@@ -259,6 +262,7 @@ export function drawWorld(canvas,state,localIndex=0) {
   })
   beam.visible=id==='laser'
   beam.rotation.y=-state.beam
+  for(const {marker,beacon} of pointers) marker.visible=beacon.visible=false
   players.forEach(({root,body,head,limbs,badge,shadow,fx},i)=>{
     const p=state.players[i]
     badge.visible=!!p.badge
@@ -299,7 +303,8 @@ export function drawWorld(canvas,state,localIndex=0) {
     shadow.visible=!p.out
     shadow.position.set(p.x,.024,p.z)
     shadow.scale.setScalar(Math.max(.47,1-p.y*.22))
-    if (i===localIndex) {
+    if (state.local ? i<2 : i===localIndex) {
+      const {marker,beacon}=pointers[state.local?i+1:0]
       beacon.visible=!p.out
       beacon.position.set(p.x,0,p.z)
       marker.visible=!p.out
@@ -659,14 +664,18 @@ function missionProps(root,id){
       return {body,ripple}
     })
     const reach=build(root,({ring})=>ring(0x93ffde,0,.06,0,1.55,.037),glow)
+    const partner=build(root,({ring})=>ring(hue[1],0,.06,0,1.55,.037),glow)
     return (s,t,seat)=>{
       const p=s.players[seat]
       reach.position.set(p.x,0,p.z)
+      partner.visible=!!s.local
+      if(s.local)partner.position.set(s.players[1].x,0,s.players[1].z)
       fish.forEach(({body,ripple},j)=>{
         const f=s.fish[j]
         ripple.visible=body.visible=!!f
         if(!f) return
-        const close=Math.hypot(f.x-p.x,f.z-p.z)<=1.55
+        const close=Math.hypot(f.x-p.x,f.z-p.z)<1.55 ||
+          s.local&&Math.hypot(f.x-s.players[1].x,f.z-s.players[1].z)<1.55
         body.position.set(f.x,.23+.093*Math.sin(t*6+j),f.z)
         body.rotation.set(-.65,Math.sin(j*4)*.83,.18*Math.sin(t*5+j))
         ripple.position.set(f.x,.036,f.z)
@@ -747,7 +756,8 @@ function missionProps(root,id){
     return (s,t,seat)=>{
       const p=s.players[s.it]
       halo.position.set(p.x,0,p.z)
-      it.position.set(Math.min(6,p.x+(seat===s.it?.704:0)),2.187,p.z-.59)
+      const taggedLocal=s.local?s.it<2:seat===s.it
+      it.position.set(Math.min(6,p.x+(taggedLocal?.704:0)),2.187,p.z-.59)
     }
   }
   if(id==='motor'||id==='draw')return course(root,id)
@@ -777,6 +787,8 @@ function course(root,id){
   const heading=build(root,({add})=>{
     add(new T.ConeGeometry(1,1,4),white,0,.368,1.319,.204,.446,.068,Math.PI/2)
   },glow)
+  const partnerHeading=heading.clone()
+  root.add(partnerHeading)
   const rides=hue.map(c=>{
     const cart=motor?toy(root,'motor',c):build(root,({box,ball})=>{
       box(c,0,.192,.22,.278,.203,1.557)
@@ -790,21 +802,29 @@ function course(root,id){
     const player=s.players[seat]
     heading.position.set(player.x,0,player.z)
     heading.rotation.y=player.angle
+    const partner=s.players[1]
+    partnerHeading.visible=!!s.local
+    partnerHeading.position.set(partner.x,0,partner.z)
+    partnerHeading.rotation.y=partner.angle
     marks.forEach(({post,line},j)=>{
       const point=points[j],prev=points[(j+count-1)%count]
       const dx=point.x-prev.x,dz=point.z-prev.z
       const active=player.next===j
+      const second=s.local&&partner.next===j
+      const highlight=s.local&&active!==!!second?hue[active?0:1]:0xffda15
       post.position.set(point.x,0,point.z)
       post.rotation.y=Math.atan2(point.x,point.z)-Math.PI/2
-      post.material.color.setHex(active?0xffda15:0xbcd3ef)
-      post.scale.setScalar(active?1+.118*Math.cos(t*9):.79)
+      post.material.color.setHex(active||second?highlight:0xbcd3ef)
+      post.scale.setScalar(active||second?1+.118*Math.cos(t*9):.79)
       if(line){
         line.position.set(point.x-dx/2,0,point.z-dz/2)
         line.scale.z=Math.hypot(dx,dz)
         line.rotation.y=Math.atan2(dx,dz)
         const behind=(player.next-j+count)%count
         const on=player.score>=count||behind>0&&behind<=player.score
-        line.material.color.setHex(on?hue[seat]:active?0xffdf51:0x8798d9)
+        const passed=(partner.next-j+count)%count
+        const other=s.local&&(partner.score>=count||passed>0&&passed<=partner.score)
+        line.material.color.setHex(active||second?highlight:on&&other?white:on?hue[seat]:other?hue[1]:0x8798d9)
       }
     })
     rides.forEach(({cart,dot},j)=>{

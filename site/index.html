@@ -30,6 +30,7 @@
             <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" d="M13 3h8v18h-8M2 12h13M9 6l6 6-6 6"/></svg>Join
           </button>
         </div>
+        <button id="local" class="paper">Same device <small>2P · Keyboard</small></button>
       </div>
       <div id="online" hidden>
         <form id="joinForm">
@@ -41,9 +42,12 @@
         </form>
         <div id="waiting" role="status" hidden>
           <p id="status"></p><output id="code"></output>
-          <p id="tip" hidden>Waiting for player 2…</p>
+          <p id="roster"></p>
         </div>
-        <button id="back" class="paper">Back</button>
+        <div class="roomButtons">
+          <button id="back" class="paper">Back</button>
+          <button id="start" class="gold" disabled hidden>Start</button>
+        </div>
       </div>
       <p id="error" role="alert" hidden></p>
     </div>
@@ -85,6 +89,10 @@
       <div id="stick"><i></i></div>
       <div id="moveHint"><span class="keys">WASD / arrows</span><span class="touch">Drag to move</span></div>
       <div id="scores" aria-label="Round scores"></div>
+      <div id="duo" hidden>
+        <div class="p0">P1 · Cat<span id="keys1"></span></div>
+        <div class="p1">P2 · Rabbit<span id="keys2"></span></div>
+      </div>
       <output id="cue"></output>
       <button id="alt" hidden><span>Left</span><small class="keys">Enter</small></button>
       <button class="gold" id="action"><span></span><small class="keys">Space</small></button>

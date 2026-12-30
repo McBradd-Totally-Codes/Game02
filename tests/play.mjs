@@ -55,6 +55,7 @@ try {
   await phone.tap('#join')
   await phone.fill('#roomCode', code)
   await phone.tap('#connect')
+  await desktop.click('#start')
   const both = (round, stage) => Promise.all([phase(desktop, round, stage), phase(phone, round, stage)])
   async function land(round) {
     const choice = '[data-choice="' + round + '"]'

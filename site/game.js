@@ -50,29 +50,32 @@ function reset(s) {
 
 function board(s) {
   const initiative = s.players.map(() => 1 + Math.floor(random(s) * 6))
-  const captain = s.solo || initiative[0] > initiative[1] ? 0 :
-    initiative[0] < initiative[1] ? 1 : s.leg % 2
+  const order = Array.from({ length: s.humans }, (_, i) => (s.leg + i) % s.humans)
+  // Stable sorting gives a different seat first priority on equal dice each leg.
+  order.sort((a, b) => initiative[b] - initiative[a])
   s.phase = 'board'
   s.remaining = 8
   s.winners = []
   s.board = {
     stage: 'choose', target: -1, steps: 0, die: 0,
-    initiative, captain, votes: [-1, -1]
+    initiative, captain: order[0], order, votes: Array(s.humans).fill(-1)
   }
 }
 
 function travel(s, inputs, dt) {
   const b = s.board
-  const humans = inputs.slice(0, s.solo ? 1 : 2)
+  const humans = inputs.slice(0, s.humans)
   if (b.stage === 'choose') {
     humans.forEach((input, i) => {
       const choice = input?.choice
       if (Number.isInteger(choice) && s.done[choice] === false) b.votes[i] = choice
     })
-    if (s.remaining && b.votes.slice(0, humans.length).includes(-1)) return
-    const chosen = b.votes[b.captain]
-    const alternate = b.votes[1 - b.captain]
-    b.target = chosen >= 0 ? chosen : alternate >= 0 ? alternate : s.done.indexOf(false)
+    if (s.remaining && b.votes.includes(-1)) return
+    const totals = s.done.map(() => 0)
+    for (const vote of b.votes) if (vote >= 0) totals[vote]++
+    const most = Math.max(...totals)
+    const voter = b.order.find(i => totals[b.votes[i]] === most)
+    b.target = voter == null ? s.done.indexOf(false) : b.votes[voter]
     s.round = b.target
     s.id = packs[s.pack].games[s.round].id
     b.stage = 'roll'
@@ -95,12 +98,13 @@ function travel(s, inputs, dt) {
   }
 }
 
-export function createParty(solo, previousWinners = [], pack = 0) {
+export function createParty(solo, previousWinners = [], pack = 0, humanCount = solo ? 1 : 2) {
   if (!packs[pack]) pack = 0
+  const humans = Number.isInteger(humanCount) ? Math.min(count, Math.max(1, humanCount)) : (solo ? 1 : 2)
   const s = {
-    pack, solo, round: 0, leg: 0, seed: Math.floor(Math.random() * 4294967296),
+    pack, humans, solo: humans === 1, round: 0, leg: 0, seed: Math.floor(Math.random() * 4294967296),
     done: [false, false, false], lit: [false, false, false],
-    targets: packs[pack].games.map(game => game.targets[solo ? 0 : 1]),
+    targets: packs[pack].games.map(game => game.targets[humans - 1]),
     players: Array.from({ length: count }, (_, i) => ({ points: 0, badge: previousWinners.includes(i) }))
   }
   reset(s)
@@ -312,7 +316,7 @@ export function stepParty(s, inputs, dt) {
     const speed = firstSpeed + 2 * (averageSpeed - firstSpeed) * (elapsed - dt / 2) / duration
     if (s.id === 'bumper') s.radius = radius - 2.2 * elapsed / duration
     s.players.forEach((p, i) => {
-      const input = i < (s.solo ? 1 : 2) ? inputs[i] : bot(s, p, i, speed, dt)
+      const input = i < s.humans ? inputs[i] : bot(s, p, i, speed, dt)
       move(s, p, input, dt)
     })
     if (s.id !== 'laser') collide(s)

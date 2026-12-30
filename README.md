@@ -1,71 +1,74 @@
 # Chibinauts! Party Patrol
 
-[Play](https://mcbradd-totally-codes.github.io/Game02/) · [Sprint 04](https://github.com/McBradd-Totally-Codes/Game02/milestone/4) · [Backlog](https://github.com/McBradd-Totally-Codes/Game02/issues)
+[Play](https://mcbradd-totally-codes.github.io/Game02/) · [Sprint 06](https://github.com/McBradd-Totally-Codes/Game02/milestone/6) · [Backlog](https://github.com/McBradd-Totally-Codes/Game02/issues)
 
-Play with up to eight people. Travel between three islands and relight their beacons while competing for Mission VIP. Choose one of four missions on the title screen.
+Explore one planet with up to eight people. Roll your own die, choose a path at each fork and play a different minigame after every turn. Work together to fuel the rocket while racing for Mission VIP.
 
 - **Play solo** with three bots.
 - **Same device** lets two people share one keyboard. Bots play the other two characters.
 - **Host** an online room and share its four-letter code with up to seven friends. Each friend chooses **Join** on their own device and enters the code. The host can press **Start** once the first guest joins. Wait for everyone you invited before starting because the room locks when the mission begins.
 
-Bots bring smaller groups up to four characters. Cat, Rabbit, Fox and Bear make up the first four seats. Frog, Panda, Wolf and Koala join as players five through eight arrive. After all three games, everyone can choose **Rematch** to play again in the same room. If someone leaves during a mission, host a new room.
+Bots bring smaller groups up to four characters. Cat, Rabbit, Fox and Bear make up the first four seats. Frog, Panda, Wolf and Koala join as players five through eight arrive. After all eleven games, everyone can choose **Rematch** to play again in the same room. If someone leaves during a mission, host a new room.
 
 ## How to play
 
-Pick an island with the buttons or number keys 1 to 3. Online, the most votes win. Among tied routes, the highest initiative roll from a voter for those routes decides. Equal rolls use seat order, with first priority rotating each leg. After eight seconds the game counts the votes received. If nobody votes, the ship heads to the first unvisited island. Players sharing a keyboard choose a route together.
+Everyone starts by choosing a drop zone. **A · Palm Bay** leads to a longer path with more fuel. **B · Reef Cut** takes a shortcut with a risk of sliding back. The crew uncovers the map as it travels.
 
-Anyone can press **Roll** or Space to move the ship one to three spaces. An automatic roll follows five seconds of inactivity. Reach the third space to start the game.
+| Mode | Drop or fork | Roll | Move or steer | Primary action | Alternate action |
+| --- | --- | --- | --- | --- | --- |
+| Solo or online | A / B or 1 / 2 | Space | WASD or arrows | Space | Enter |
+| Same device P1 (Cat) | A / B or 1 / 2 | Space | WASD | Space | F |
+| Same device P2 (Rabbit) | 8 / 9 | Enter | Arrows | Enter | Shift |
+| Phone | Tap a route | Tap Roll | Drag on the left | Right button | Left button |
 
-| Mode | Move or steer | Primary action | Alternate action |
-| --- | --- | --- | --- |
-| Solo or online | WASD or arrows | Space | Enter |
-| Same device P1 (Cat) | WASD | Space | F |
-| Same device P2 (Rabbit) | Arrows | Enter | Shift |
-| Phone | Drag on the left | Right button | Left button |
+Roll one to six spaces each turn. Everyone moves together. At a fork, check your remaining steps and choose a route. The buttons forecast known landings. Others wait while you decide.
+
+Solo and shared-keyboard games wait for your board decisions. Online, the game picks a drop zone or route for you after eight seconds and rolls for you after five seconds.
+
+### Launch the rocket
+
+By the end of turn 11, get at least one pilot to the rocket and fill the team tank. The crew needs 20 fuel for up to four people, plus two per extra person. Reach each minigame's team target for two fuel.
+
+- Land on a **lightning bolt** for one fuel.
+- Land on a **star** for one VIP point. The first pilot to reach that star as a final landing this turn claims it. Higher initiative breaks simultaneous arrivals. Equal rolls use rotating seat priority.
+- Land on **green arrows** to jump ahead. A **red cross** sends you back.
+- Pass the **rocket** to complete a lap and earn three VIP points.
+
+### Win Mission VIP
+
+All eleven minigames appear once in shuffled order. Each lasts 14 seconds. You earn one VIP point for every rival you outscore. Tied players get the same points. Everyone tied for the highest positive score gets an extra step on the next roll. The highest total across the board and minigames earns Mission VIP. Tied leaders share the award and wear a badge on the next voyage.
 
 Follow the prompts to alternate actions in Balloon Blast and Moon Groove. Orbit Rally and Star Sketch move automatically. Steer toward the highlighted target. On a shared keyboard, cyan marks Cat's next target, coral marks Rabbit's and gold means both are aiming for the same spot.
 
-## Missions
-
-### Classic
+## Minigames
 
 - **Star Scramble** awards one point per gold star. Dash into rivals to bump them away. The team target scales with the number of human players.
 - **Laser Leap** awards one point per successful jump over the sweeping beam. A hit briefly stuns you.
 - **Bumper Bash** awards one point per rival you knock off the shrinking platform. Falling on your own costs one point, down to zero. You respawn after a short delay. Score one knockout as a team.
-
-### Splash
-
 - **Reef Rush** lets you swim up to a fish and tap to catch it.
 - **Signal Sprint** rewards quick taps under a green signal. Stop on red to avoid a penalty.
 - **Balloon Blast** rewards alternating taps. Inflate the biggest balloon.
-
-### Disco
-
 - **Comet Tag** lets the chasing player tag a nearby rival with a tap. The tagged player becomes the chaser.
 - **Hurdle Hop** gives each pilot a lane. Tap to jump over the approaching hurdles.
 - **Moon Groove** asks you to alternate taps as the beat lands.
-
-### Turbo
-
 - **Orbit Rally** moves your cart automatically. Steer through the highlighted gates in order.
 - **Star Sketch** lets you steer a moving pencil through each point of a star.
-- **Bumper Bash** returns for a showdown on the shrinking platform.
 
-Each game lasts 14 seconds. Meeting the team target lights its beacon. You earn one VIP point for every rival you outscore in that game. An outright win earns three points in a group of four or seven in a group of eight. Tied players get the same points. The highest total earns Mission VIP. Tied leaders share the award and wear a badge on the next mission.
+## Try it out
 
-For a 30-second test, start solo, pick Star Scramble and roll until you land. Steer toward a star and dash past a rival. Watch the score rise and try to light the beacon. Check the standings and pick your next island. Finish the mission and retry on both desktop and phone.
+Start solo and choose Palm Bay. Roll, watch your pilot move, then play the first minigame. Check your points and the team's fuel on the standings screen. Confirm the next turn starts from your last landing. Try the same sequence on a phone.
 
-To test shared play, choose **Splash** and **Same device**, press 3 and roll to Balloon Blast. Alternate Space and F for Cat while Rabbit alternates Enter and Shift. Each balloon should grow independently.
+To test a shared keyboard, choose **Same device**. Press A for Cat and 9 for Rabbit. Check that they land at different drop zones. Press Space and Enter to roll their dice separately. When a pilot reaches a fork, choose a path with that pilot's keys.
 
-To test a full room, host **Splash** and invite seven guests. Check that the lobby shows **8/8 players** before starting. Vote for Balloon Blast, roll to the island and have everyone alternate taps. Check all eight scores, finish all three games and compare the VIP standings across devices. Choose **Rematch** on all eight devices and confirm everyone returns to the same board.
+To test a full room, invite seven guests. Wait for **8/8 players** before starting. Check eight independent rolls, play all eleven games and compare the final fuel and VIP standings across devices. Choose **Rematch** on all eight devices and confirm everyone returns to the drop zones together.
 
 ## Development
 
 Run `python -m http.server 8000 --directory site` and open http://localhost:8000/. Use relative URLs so assets work under /Game02/.
 
-Run `node tests/games.mjs` to simulate crew sizes, voting, timeouts, bot fill and mission progress.
+Run `node tests/games.mjs` to simulate crew sizes, routes, timeouts, bot fill and voyage progress.
 
-With Playwright and Chromium installed, run `node tests/play.mjs http://localhost:8000/` to test multiplayer in desktop and mobile browser contexts. Pass a deployed URL to check that build. Add a mission number after the URL to test Splash (1), Disco (2) or Turbo (3). The default is Classic (0).
+With Playwright and Chromium installed, run `node tests/play.mjs http://localhost:8000/` to test multiplayer in desktop and mobile browser contexts. Pass a deployed URL to check that build.
 
 Run `node tests/crew.mjs http://localhost:8000/ 8` to test a full online mission and rematch with eight browser players. Omit the final number for four players. PeerJS signaling requires internet access.
 

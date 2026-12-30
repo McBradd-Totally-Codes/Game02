@@ -14,10 +14,7 @@
     <div id="lobby">
       <h1><img alt="Chibinauts!" src="./art/title.svg"><span>Party Patrol</span></h1>
       <div id="choices">
-        <div id="missions" role="group" aria-label="Mission">
-          <button id="previousPack" aria-label="Previous mission">‹</button>
-          <button id="pack" aria-label="Next mission"><span id="packName" aria-live="polite">Classic</span> ›</button>
-        </div>
+        <p id="pitch">One planet · 11 minigames · 1–8 players</p>
         <button id="solo" class="gold">
           <svg viewBox="0 0 24 24"><path d="M5 3Q5 1 7 2L22 11Q24 12 22 13L7 22Q5 23 5 21Z"/></svg>
           Play solo <small>vs 3 bots</small>
@@ -61,26 +58,36 @@
           <svg viewBox="0 0 24 24"><path d="M1 9h5l7-6v18l-7-6H1Z"/><path id="wave" d="M16 8q4 4 0 8M19 5q7 7 0 14" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>
         </button>
       </div>
-      <div id="path" aria-label="Mission progress">
-        <span>1</span><span>2</span><span>3</span>
-        <svg viewBox="0 0 64 64" aria-label="Mission VIP" stroke="#131739" stroke-width="4" stroke-linejoin="round">
-          <path d="M18 14H4q0 19 19 19h18q19 0 19-19H46" stroke="#fdad21" stroke-width="7" fill="none"/>
-          <path d="M12 7h40Q51 37 37 40v8l12 4v6H15v-6l12-4v-8Q13 37 12 7Z" fill="#ffcd39"/>
-          <path d="M32 11l4 8 9 1-7 6 2 8-8-4-8 4 2-8-7-6 9-1Z" fill="white" stroke="none"/>
-        </svg>
+      <div id="path" aria-label="Voyage progress">
+        <span id="turn"></span>
+        <span id="brief"></span>
+        <span id="rewards">Bolt +1 fuel · Team target +2 fuel · Lap +3 VIP</span>
       </div>
       <output id="clock"></output>
     </header>
-    <section id="board">
-      <div id="mission"><h2 id="task"></h2><p id="brief"></p></div>
+    <section id="board" aria-label="Planet board">
       <div id="routes">
-        <p id="initiative"></p>
-        <div id="vote">
-          <button data-choice="0"><b>1</b><span></span></button>
-          <button data-choice="1"><b>2</b><span></span></button>
-          <button data-choice="2"><b>3</b><span></span></button>
+        <h2 id="task"></h2>
+        <div id="stations">
+          <div id="pilot1" class="station">
+            <p id="status1"></p>
+            <div class="routes">
+              <button data-choice="0"><b>A</b><span></span></button>
+              <button data-choice="1"><b>B</b><span></span></button>
+            </div>
+            <button id="roll" class="gold">Roll <small>Space</small></button>
+            <output id="effect1"></output>
+          </div>
+          <div id="pilot2" class="station p1" hidden>
+            <p id="status2"></p>
+            <div class="routes">
+              <button data-choice2="0"><b>8</b><span></span></button>
+              <button data-choice2="1"><b>9</b><span></span></button>
+            </div>
+            <button id="roll2" class="gold">Roll <small>Enter</small></button>
+            <output id="effect2"></output>
+          </div>
         </div>
-        <button id="roll" class="gold">Roll <small class="keys">Space</small></button>
       </div>
     </section>
     <div id="controls">
@@ -104,7 +111,7 @@
     </section>
     <section id="podium" hidden>
       <h2 id="result" role="status"></h2>
-      <p id="beacons"></p><div id="totals" role="group" aria-label="Mission standings"></div>
+      <p id="outcome"></p><div id="totals" role="group" aria-label="Mission standings"></div>
       <p id="next"></p>
       <div id="finish" hidden>
         <button id="again" class="gold">Play again</button>

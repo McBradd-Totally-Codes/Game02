@@ -1,73 +1,41 @@
 import assert from 'node:assert/strict'
-import { packs } from '../site/catalog.js'
+import { games } from '../site/catalog.js'
 import { createParty, stepParty } from '../site/game.js'
+import { drops, finish } from '../site/planet.js'
 
 const tick = 1 / 60
-const solo = [true, false]
-
-function play(state, inputs = [{}]) {
+function play(state, inputs = []) {
   stepParty(state, inputs, tick)
 }
 
-function until(state, condition, input) {
-  for (let frame = 0; frame < 1500; frame++) {
+function until(state, condition, input, limit = 1500) {
+  for (let frame = 0; frame < limit; frame++) {
     if (condition()) return
     play(state, input)
   }
   assert.fail('Game timed out in ' + state.id + ' / ' + state.phase)
 }
 
-function start(state, choice) {
-  const vote = { choice, action: true }
-  until(state, () => state.phase === 'play', [vote, vote])
-  assert.equal(state.round, choice)
-  assert.equal(state.id, packs[state.pack].games[choice].id)
-  assert.equal(state.board.steps, 3)
-}
-
-function checkMission(pack, solo) {
-  const state = createParty(solo, [], pack)
-  state.seed = 13
-  for (const choice of [2, 0, 1]) {
-    start(state, choice)
-    until(state, () => state.phase !== 'play')
-    assert.equal(state.done[choice], true)
-    assert.equal(state.players.length, 4)
-    assert.ok(state.players.every(p => Number.isFinite(p.x + p.y + p.z + p.score)))
-    assert.ok(state.players.some(p => p.score > 0))
-    assert.ok(state.winners.length)
-    assert.deepEqual(JSON.parse(JSON.stringify(state)), state)
-    if (state.phase === 'break') until(state, () => state.phase === 'board')
-  }
-  assert.equal(state.phase, 'final')
-  const final = JSON.stringify(state)
-  play(state, [{ action: true }])
-  assert.equal(JSON.stringify(state), final)
-  const next = createParty(solo, state.winners, pack)
-  assert.deepEqual(next.players.map(p => p.badge), state.players.map((_, i) => state.winners.includes(i)))
-}
-
-for (const [i, pack] of packs.entries()) {
-  for (const single of solo) checkMission(i, single)
-  console.log(pack.name, 'solo and two-player boards passed')
-}
-
-function game(pack, round) {
-  const state = createParty(false, [], pack)
+function game(round, humans = 2) {
+  const state = createParty(humans === 1, [], 0, humans)
   state.seed = 7
-  start(state, round)
+  state.round = round
+  state.lineup = [round, ...state.lineup.filter(index => index !== round)]
+  const inputs = Array.from({ length: humans }, (_, i) => ({ choice: i % 2, action: true }))
+  until(state, () => state.phase === 'play', inputs)
+  assert.equal(state.id, games[round].id)
   return state
 }
 
 {
-  const state = game(1, 0)
+  const state = game(3)
   const p = state.players[0]
   Object.assign(p, state.fish[0])
   play(state, [{ action: true }])
   assert.equal(p.score, 1)
 }
 {
-  const state = game(1, 1)
+  const state = game(4)
   const p = state.players[0]
   play(state, [{ action: true }])
   assert.equal(p.score, 1)
@@ -77,7 +45,7 @@ function game(pack, round) {
   assert.equal(p.score, 1)
 }
 {
-  const state = game(1, 2)
+  const state = game(5)
   const p = state.players[0]
   play(state, [{ action: true }])
   until(state, () => !p.cooldown)
@@ -87,7 +55,7 @@ function game(pack, round) {
   assert.equal(p.score, 2)
 }
 {
-  const state = game(2, 0)
+  const state = game(6)
   const [p, rival] = state.players
   Object.assign(rival, { x: p.x + 1, z: p.z, shield: 0 })
   play(state, [{ action: true }])
@@ -95,7 +63,7 @@ function game(pack, round) {
   assert.equal(state.it, 1)
 }
 {
-  const state = game(2, 1)
+  const state = game(7)
   until(state, () => state.hurdle >= -.3)
   play(state, [{ action: true }])
   until(state, () => state.hurdle >= 2)
@@ -103,7 +71,7 @@ function game(pack, round) {
   assert.ok(state.players[1].stun > 0)
 }
 {
-  const state = game(2, 2)
+  const state = game(8)
   const p = state.players[0]
   until(state, () => state.beat > .4)
   play(state, [{ action: true }])
@@ -117,7 +85,7 @@ function game(pack, round) {
   assert.equal(p.score, 2)
 }
 for (const round of [0, 1]) {
-  const state = game(3, round)
+  const state = game(9 + round)
   const p = state.players[0]
   const points = round === 0 ? state.gates : state.outline
   for (let frame = 0; frame < 240; frame++) {
@@ -126,130 +94,188 @@ for (const round of [0, 1]) {
   }
   assert.ok(p.score > 3)
 }
-console.log('All eight new game mechanics passed')
+console.log('Eight event mechanics passed')
 
-// Run a complete mission without relying on bots to vote or roll. Exercise
-// every human seat and vary the order of the three islands.
-for (const humans of [3, 4, 5, 6, 7, 8]) {
-  for (const [pack, mission] of packs.entries()) {
-    const s = createParty(false, [], pack, humans)
-    s.seed = 53
-    assert.equal(s.humans, humans)
-    assert.deepEqual(s.targets, mission.games.map(game => game.targets[humans - 1]))
-    assert.ok(s.targets.every(n => n > 0))
-    for (const choice of [1, 2, 0]) {
-      assert.equal(s.board.votes.length, humans)
-      const vote = Array.from({ length: humans }, (_, i) => ({ choice, action: i === humans - 1 }))
-      play(s, vote.slice(0, -1))
-      assert.equal(s.board.stage, 'choose')
-      play(s, vote)
-      assert.equal(s.board.target, choice)
-      play(s, vote)
-      assert.equal(s.board.stage, 'move')
-      until(s, () => s.phase === 'play', vote)
-      assert.equal(s.id, mission.games[choice].id)
-      assert.equal(s.players.length, Math.max(4, humans))
-      assert.equal(s.board.initiative.length, s.players.length)
-      assert.equal(new Set(s.players.map(p => p.x + ',' + p.z)).size, s.players.length)
-      assert.ok(s.players.every(p => Math.hypot(p.x, p.z) + .48 <= s.radius))
-      if (s.id === 'motor' || s.id === 'draw') {
-        assert.equal(new Set(s.players.map(p => p.next)).size, s.players.length)
-      }
-      const points = s.players.map(p => p.points)
-      let frames = 0
-      while (s.phase === 'play' && frames < 850) {
-        play(s, Array.from({ length: humans }, (_, seat) => ({
-          x: Math.cos(frames / 40 + seat), z: Math.sin(frames / 40 + seat),
-          action: frames % 24 === 0, alt: frames % 24 === 12
-        })))
-        frames++
-      }
-      assert.equal(frames, 840)
-      s.players.forEach((p, i) => {
-        assert.equal(p.points - points[i], s.players.filter(rival => rival.score < p.score).length)
-      })
-      assert.ok(s.players.every(p => Number.isFinite(p.x + p.y + p.z + p.score)))
-      assert.deepEqual(JSON.parse(JSON.stringify(s)), s)
-      if (s.phase === 'break') until(s, () => s.phase === 'board')
+
+function mission(humans) {
+  const s = createParty(humans === 1, [], 0, humans)
+  s.seed = 53
+  const input = Array.from({ length: humans }, (_, i) => ({ choice: i % 2, action: true }))
+  const count = Math.max(4, humans)
+  assert.equal(s.players.length, count)
+  assert.deepEqual(s.targets, games.map(game => game.targets[humans - 1]))
+  assert.equal(new Set(s.lineup).size, 11)
+  assert.equal(s.board.captain, s.board.order[0])
+  assert.equal(s.board.initiative[s.board.captain], Math.max(...s.board.initiative))
+  play(s, input)
+  for (let i = 0; i < humans; i++) assert.equal(s.players[i].node, drops[i % 2])
+  for (let leg = 0; leg < 11; leg++) {
+    assert.equal(s.leg, leg)
+    assert.equal(s.round, s.lineup[leg])
+    assert.equal(s.done[s.round], false)
+    const bonus = s.players.map(p => p.bonus)
+    until(s, () => s.phase === 'play', input)
+    assert.equal(s.id, games[s.round].id)
+    assert.deepEqual(s.board.bonus, bonus)
+    assert.ok(s.board.die.every(n => n >= 1 && n <= 6))
+    assert.deepEqual(s.board.arrived, s.board.die.map((n, i) => n + bonus[i]))
+    assert.ok(s.board.remaining.every(n => !n))
+    assert.ok(s.players.every(p => s.board.seen[p.node]))
+    const points = s.players.map(p => p.points)
+    const fuel = s.fuel
+    const positions = s.players.map(p => p.node)
+    let frames = 0
+    while (s.phase === 'play' && frames < 850) {
+      play(s, input.map((_, seat) => ({
+        x: Math.cos(frames / 40 + seat), z: Math.sin(frames / 40 + seat),
+        action: frames % 24 === 0, alt: frames % 24 === 12
+      })))
+      frames++
     }
-    assert.equal(s.phase, 'final')
-    assert.ok(s.done.every(Boolean) && s.winners.length)
+    assert.equal(frames, 840)
+    assert.deepEqual(s.players.map(p => p.node), positions)
+    assert.equal(s.fuel - fuel, s.lit[s.round] ? 2 : 0)
+    assert.ok(s.done[s.round])
+    s.players.forEach((p, i) => {
+      assert.equal(p.points - points[i], s.players.filter(rival => rival.score < p.score).length)
+      assert.equal(p.bonus, Number(p.score > 0 && p.score === Math.max(...s.players.map(q => q.score))))
+      assert.ok(Number.isFinite(p.x + p.y + p.z + p.score))
+    })
+    assert.deepEqual(JSON.parse(JSON.stringify(s)), s)
+    if (s.phase === 'break') until(s, () => s.phase === 'board')
   }
+  assert.equal(s.phase, 'final')
+  assert.ok(s.done.every(Boolean) && s.winners.length)
+  assert.equal(s.success, s.launch && s.fuel >= s.fuelGoal)
+  const snapshot = JSON.stringify(s)
+  play(s, input)
+  assert.equal(JSON.stringify(s), snapshot)
+  const next = createParty(humans === 1, s.winners, 0, humans)
+  assert.deepEqual(next.players.map(p => p.badge), s.players.map((_, i) => s.winners.includes(i)))
+  assert.equal(next.fuel, 0)
+  assert.ok(next.players.every(p => !p.points && !p.laps))
 }
 
-for (const humans of [1, 2, 3, 4, 5, 6, 7, 8]) {
-  const s = createParty(humans === 1, [], 1, humans)
-  until(s, () => s.phase === 'play', Array(humans).fill({ choice: 2, action: true }))
-  for (let frame = 0; frame < 60; frame++) play(s, [])
+for (let humans = 1; humans <= 8; humans++) {
+  mission(humans)
+  const s = game(5, humans)
+  for (let frame = 0; frame < 60; frame++) play(s)
   for (const [i, p] of s.players.entries()) assert.equal(p.score > 0, i >= humans)
   play(s, Array(humans).fill({ action: true }))
   for (const p of s.players.slice(0, humans)) assert.equal(p.score, 1)
 
-  const laser = createParty(humans === 1, [], 0, humans)
-  until(laser, () => laser.phase === 'play', Array(humans).fill({ choice: 1, action: true }))
+  const laser = game(1, humans)
   const input = Array(humans).fill({})
   input[humans - 1] = { action: true }
   play(laser, input)
   for (let i = 0; i < humans; i++) assert.equal(laser.players[i].y > 0, i === humans - 1)
 }
+console.log('All eleven rounds, bot fill, rematches and scores passed for every crew size')
 
-{
+function route(start, die) {
   const s = createParty(false, [], 0, 4)
-  const order = s.board.order
-  assert.equal(s.board.captain, order[0])
-  assert.equal(s.board.initiative[order[0]], Math.max(...s.board.initiative))
-  const split = Array(4).fill({ choice: 1 })
-  split[order[0]] = split[order[1]] = { choice: 2 }
-  const plurality = structuredClone(s)
-  play(s, split)
-  assert.equal(s.board.target, 2)
-  split[order[1]] = { choice: 0 }
-  play(plurality, split)
-  assert.equal(plurality.board.target, 1)
-}
-
-{
-  const s = createParty(false, [], 0, 4)
-  const partial = structuredClone(s)
-  play(partial, [{ choice: 2 }, { choice: 3 }])
-  until(partial, () => partial.board.stage === 'roll', [])
-  assert.equal(partial.board.target, 2)
-  // Timeout fallback must finish even if nobody touches the controls.
-  for (let i = 0; i < 8200 && s.phase !== 'final'; i++) play(s, [])
-  assert.equal(s.phase, 'final')
-  assert.ok(s.done.every(Boolean))
-}
-console.log('Missions, inputs, points, bot fill, votes and timeouts passed for crews of 1 to 8')
-
-function fullCrew(pack, choice, size) {
-  const s = createParty(false, [], pack, size)
-  const inputs = Array(size).fill({ choice, action: true })
-  until(s, () => s.phase === 'play', inputs)
+  play(s, Array(4).fill({ choice: 0 }))
+  s.players.forEach((p, i) => { p.node = start[i] })
+  s.board.die = [...die]
+  s.board.remaining = [...die]
+  s.board.rolled = true
+  s.remaining = tick
   return s
 }
 
+{
+  const s = route([6, 6, 4, 24], [1, 1, 1, 1])
+  play(s)
+  assert.equal(s.board.stage, 'fork')
+  play(s, [{ choice: 0 }, { choice: 1 }])
+  until(s, () => s.phase === 'ready')
+  assert.deepEqual(s.players.map(p => p.node), [7, 5, 8, 2])
+  assert.equal(s.fuel, 1)
+  assert.deepEqual(s.board.effects, ['Fuel +1', 'Setback', 'Boost', 'Setback'])
+}
+{
+  const s = route([3, 3, 2, 23], [1, 1, 2, 1])
+  s.board.order = [2, 1, 0, 3]
+  until(s, () => s.phase === 'ready')
+  assert.deepEqual(s.players.map(p => p.points), [0, 1, 0, 3])
+  assert.equal(s.players[3].node, finish)
+  assert.equal(s.players[3].laps, 1)
+  assert.equal(s.launch, true)
+}
+{
+  const s = route([23, 23, 23, 23], [3, 3, 3, 3])
+  until(s, () => s.board.stage === 'fork')
+  play(s, [{ choice: 0 }, { choice: 1 }, { choice: 0 }, { choice: 1 }])
+  until(s, () => s.phase === 'ready')
+  assert.deepEqual(s.players.map(p => p.node), [2, 24, 2, 24])
+  assert.ok(s.players.every(p => p.laps === 1 && p.points === 3))
+}
+{
+  const s = createParty(false, [], 0, 8)
+  s.seed = 42
+  until(s, () => s.phase === 'final', [], 40000)
+  assert.ok(s.done.every(Boolean))
+  assert.equal(s.success, s.launch && s.fuel >= s.fuelGoal)
+}
+{
+  const s = route([6, 6, 6, 6], [1, 1, 1, 1])
+  play(s)
+  play(s, Array(4).fill({ choice: 0 }))
+  until(s, () => s.phase === 'play')
+  until(s, () => s.phase === 'board')
+  assert.deepEqual(s.board.choices, [-1, -1, -1, -1])
+  s.players.forEach(p => { p.node = 6 })
+  s.board.die.fill(1)
+  s.board.remaining.fill(1)
+  s.board.rolled = true
+  s.remaining = tick
+  play(s)
+  assert.equal(s.board.stage, 'fork')
+  play(s, Array(4).fill({ choice: 1 }))
+  until(s, () => s.phase === 'ready')
+  assert.ok(s.players.every(p => p.node === 5))
+}
+for (const shared of [false, true]) {
+  const s = createParty(!shared)
+  s.local = shared
+  const inputs = Array(s.humans).fill({ choice: 0 })
+  for (let frame = 0; frame < 600; frame++) play(s)
+  assert.equal(s.board.stage, 'drop')
+  assert.ok(s.board.votes.slice(0, s.humans).every(v => v === -1))
+  play(s, inputs)
+  for (let frame = 0; frame < 600; frame++) play(s)
+  assert.equal(s.board.stage, 'roll')
+  assert.ok(s.board.die.slice(0, s.humans).every(n => n === 0))
+  s.players.forEach(p => { p.node = 6 })
+  play(s, inputs.map(() => ({ action: true })))
+  until(s, () => s.board.stage === 'fork')
+  for (let frame = 0; frame < 600; frame++) play(s)
+  assert.equal(s.board.stage, 'fork')
+  play(s, inputs)
+  until(s, () => s.phase === 'play', inputs)
+}
+console.log('Forks, warps, fuel, contested VIP, lap and timeout checks passed')
+
 for (let size = 5; size <= 8; size++) {
-  const bash = fullCrew(0, 2, size)
+  const bash = game(2, size)
   for (const p of bash.players) p.x += 12
-  play(bash, [])
+  play(bash)
   assert.ok(bash.players.every(p => p.out > 0))
-  until(bash, () => bash.players.every(p => !p.out), [])
+  until(bash, () => bash.players.every(p => !p.out))
   for (const p of bash.players) {
     assert.ok(Math.hypot(p.x, p.z) < bash.radius)
     assert.ok(bash.players.every(rival => rival === p || Math.hypot(p.x - rival.x, p.z - rival.z) >= .96))
   }
-
-  const tag = fullCrew(2, 0, size)
+  const tag = game(6, size)
   const it = new Set()
   while (tag.phase === 'play') {
     it.add(tag.it)
-    play(tag, [])
+    play(tag)
   }
   assert.equal(it.size, size)
-
-  for (const choice of [0, 1]) {
-    const turbo = fullCrew(3, choice, size)
-    const points = choice === 0 ? turbo.gates : turbo.outline
+  for (const round of [9, 10]) {
+    const turbo = game(round, size)
+    const points = round === 9 ? turbo.gates : turbo.outline
     for (let frame = 0; frame < 240; frame++) {
       play(turbo, turbo.players.map(p => {
         const goal = points[p.next]
@@ -259,16 +285,4 @@ for (let size = 5; size <= 8; size++) {
     assert.ok(turbo.players.every(p => p.score > 3))
   }
 }
-
-{
-  const s = createParty(false, [], 1, 8)
-  play(s, s.players.map((_, seat) => ({ choice: seat < 3 ? 0 : seat < 4 ? 1 : 2 })))
-  assert.equal(s.board.target, 2)
-  const eight = fullCrew(1, 2, 8)
-  eight.players.forEach((p, i) => { p.score = i })
-  eight.remaining = tick
-  play(eight, [])
-  assert.deepEqual(eight.winners, [7])
-  assert.deepEqual(eight.players.map(p => p.points), [0, 1, 2, 3, 4, 5, 6, 7])
-}
-console.log('Large crews passed respawns, tag rotation, steering, voting and VIP checks')
+console.log('Large crews passed respawns, tag rotation and steering')

@@ -1,6 +1,6 @@
 # Chibinauts! Party Patrol
 
-[Play](https://mcbradd.github.io/Game02/) · [Sprint 01](https://github.com/mcbradd/Game02/milestone/1) · [Backlog](https://github.com/mcbradd/Game02/issues)
+[Play](https://mcbradd-totally-codes.github.io/Game02/) · [Sprint 03](https://github.com/McBradd-Totally-Codes/Game02/milestone/3) · [Backlog](https://github.com/McBradd-Totally-Codes/Game02/issues)
 
 Cat, Rabbit, Fox and Bear travel between three islands to relight the beacons. Work together to complete the mission while competing for Mission VIP. Choose one of four missions on the title screen.
 

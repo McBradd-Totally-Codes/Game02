@@ -91,8 +91,11 @@ function switches(root,seats,{T,build,group,glow,hue,dark,white,tau}){
     },glow)
     return {target,pointer}
   })
-  return (s,t,seat)=>{
+  return (s,t,seat,frame)=>{
     const e=s.event,lit=e.pads.filter(p=>p.lit)
+    // Give the shared lights and the local target room before world.js
+    // decides whether the pilot tag fits above or below its owner.
+    frame.labels.push({center:0,level:0,w:1.34,h:.72})
     rim.visible=lit.length>=2
     lamps.forEach((lamp,i)=>lamp.material.color.setHex(lit[i]?mint:slate))
     pads.forEach(({base,button,symbol,lead},i)=>{
@@ -102,6 +105,7 @@ function switches(root,seats,{T,build,group,glow,hue,dark,white,tau}){
       base.scale.set(r,1,r)
       symbol.visible=!lit&&d>r
       symbol.position.set(x,.135,z)
+      if(symbol.visible&&local(s,seat,i))frame.labels.push({center:x,level:.135*frame.lift-z*frame.pitch,w:1,h:.91})
       button.position.y=lit?-.018:0
       button.material.color.setHex(lit?mint:local(s,seat,i)&&d<=r?gold:hue[i])
       lead.rotation.y=Math.atan2(x,z)
@@ -180,6 +184,7 @@ function patrol(root,seats,{T,build,group,glow,hue,white,dark,tau}){
     const first=nearby(e,s.players[seat],seat),second=s.local&&nearby(e,s.players[1],1)
     pod.position.set(e.pod.x+flash*.12*Math.sin(67*t),.73+.086*Math.sin(t*4),e.pod.z)
     pod.rotation.set(-Math.asin(frame.pitch),0,.07*Math.cos(3*t))
+    frame.labels.push({center:e.pod.x,level:pod.position.y*frame.lift-e.pod.z*frame.pitch,w:1.4,h:1.29})
     shield.position.set(e.pod.x,0,e.pod.z)
     shield.material.color.setHex(flash?rose:mint)
     shield.scale.setScalar(1+flash*.24)

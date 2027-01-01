@@ -1,4 +1,4 @@
-import { random as seeded } from '../voyage.js'
+import { random as seeded } from '../random.js'
 
 export const games = [
   {
@@ -23,7 +23,7 @@ export const games = [
     id: 'putt', title: 'Pebble Putt', goal: 'Stop your ball in the cup!',
     rule: 'Tap to lock your aim, then tap to set power. Stop inside the cup. Earn 3 points for a hole in one, 2 in two strokes or 1 in three or more. Highest score wins.',
     control: 'tap', action: 'Aim', unit: 'points', lane: false,
-    color: 0x4b914d, targets: [30, 24, 18, 12, 15, 18, 21, 24]
+    color: 0x4b914d, targets: [27, 22, 17, 12, 15, 18, 21, 24]
   }
 ]
 
@@ -64,7 +64,7 @@ export function setup(s, random = seeded) {
     } else if (s.id === 'discus') {
       Object.assign(p, { z: 3.8, shot: null, meters: 0 })
     } else {
-      Object.assign(p, { guard: 0, streak: 0, last: false })
+      Object.assign(p, { deflectTime: 0, streak: 0, last: false })
       if (s.id === 'volley') {
         const angle = turn * seat / s.players.length
         p.x = 1.4 * Math.sin(angle)
@@ -95,7 +95,7 @@ function intercept(p, input, keeper, dt, window) {
     p.vx = clamp(x, 1) * 8.5
     p.x = clamp(p.x + p.vx * dt, 4)
     if (input.action && !p.cooldown) {
-      p.guard = window
+      p.deflectTime = window
       p.cooldown = .92
     }
     return
@@ -118,7 +118,7 @@ function rally(s, dt, random) {
   trajectory(e, keeper)
   if (e.eta > 1e-9) return
   for (const p of s.players) {
-    p.last = distance(p, e.target) <= e.radius && (!keeper || p.guard > 0)
+    p.last = distance(p, e.target) <= e.radius && (!keeper || p.deflectTime > 0)
     if (p.last) {
       p.streak++
       p.score += !keeper && p.streak % 3 === 0 ? 2 : 1
@@ -127,7 +127,7 @@ function rally(s, dt, random) {
       p.streak = 0
       p.stun = .3
     }
-    p.guard = 0
+    p.deflectTime = 0
   }
   e.age = Math.max(0, e.age - interval(e, keeper))
   e.previous = e.target
@@ -193,7 +193,7 @@ function tee(p) {
 }
 
 function sight(p) {
-  p.error = -.42 * Math.cos(Math.PI * p.clock / 1.4)
+  p.error = -.26 * Math.cos(Math.PI * p.clock / 1.4)
   p.aim = Math.atan2(p.cup.x - p.x, p.z - p.cup.z) + p.error
   p.angle = Math.PI - p.aim
   // Stop at the rim along the actual shot line, even for a glancing miss.
@@ -208,7 +208,7 @@ function putt(s, p, input, dt) {
     if (!input.action) {
       p.clock += dt
       if (p.locked) {
-        p.power = 1 - Math.abs(1 - (p.clock / 1.2) % 2)
+        p.power = 1 - Math.abs(1 - (p.clock / 1.8) % 2)
         const run = Math.min(p.edge, p.range * p.power)
         const end = { x: p.x + run * Math.sin(p.aim), z: p.z - run * Math.cos(p.aim) }
         p.onTarget = distance(end, p.cup) <= e.radius
@@ -251,7 +251,7 @@ function prepareBot(s, p, random) {
   if (s.id === 'volley') p.wait = .14 + random(s) * .74
   if (s.id === 'discus') p.wait = .35 + random(s) * .5
   if (s.id === 'putt') {
-    p.aimAt = .45 + random(s) * .52
+    p.aimAt = .28 + random(s) * .84
     // Bots judge a short recovery putt more accurately than a long drive.
     const gap = distance(p, p.cup)
     p.powerAt = Math.min(.98, gap / p.range + (gap < 2 ? .12 : .28) * (random(s) - .5))
@@ -288,7 +288,7 @@ export function step(s, inputs, dt, random = seeded) {
       putt(s, p, input, dt)
       if (!human && rolling && !p.shot) prepareBot(s, p, random)
     } else {
-      p.guard = Math.max(0, p.guard - dt)
+      p.deflectTime = Math.max(0, p.deflectTime - dt)
       intercept(p, input, s.id === 'keeper', dt, s.event.window)
     }
   })
@@ -305,6 +305,14 @@ export function cue(s, seat, shared) {
   if (s.id === 'discus') {
     if (!shared && s.players[seat].shot) return 'In flight'
     if (!shared && s.players[seat].cooldown) return s.players[seat].meters + ' m'
+    if (shared) {
+      const [first, second] = s.players
+      if (first.cooldown && second.cooldown) return 'Recharging'
+      if (first.cooldown || second.cooldown) {
+        const pilot = first.cooldown ? 'P2' : 'P1'
+        return pilot + (e.alignment >= e.goodAim ? ' Throw!' : ' ready')
+      }
+    }
     if (e.alignment >= e.goodAim) return e.wind > e.tailwind ? 'Tailwind · Throw!' : 'Throw!'
     return e.wind > e.tailwind ? 'Tailwind' : e.wind < -e.tailwind ? 'Headwind' : 'Light wind'
   }

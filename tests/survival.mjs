@@ -116,6 +116,34 @@ function drive(s, p, i) {
   assert.deepEqual(s.players.map(p => p.score), [1, 1, 0, 0], 'both helpers score, late guards do not')
 }
 
+// These taps came from the final visible frame of the old heat or trip.
+for (const [id, frames, hint] of [['lifeline', 209, 'Next trip'], ['tempest', 279, 'Next heat']]) {
+  const s = start(id)
+  const p = s.players[0]
+  if (id === 'lifeline') Object.assign(p, { x: -1.6, z: 4.3 })
+  advance(s, frames)
+  assert.equal(cue(s, 0, false), hint)
+  stepParty(s, [{ action: true }], dt)
+  assert.equal(s.event.wave ?? s.event.heat, 1)
+  assert.equal(p.cooldown, 0, id + ' consumed a stale action')
+  if (id === 'lifeline') assert.deepEqual(s.event.babies[0].helpers, [])
+  stepParty(s, [{ action: true }], dt)
+  assert.ok(p.cooldown, id + ' ignored a fresh action')
+  if (id === 'lifeline') assert.deepEqual(s.event.babies[0].helpers, [0])
+}
+
+{
+  const s = start('lifeline', 1)
+  advance(s, 192)
+  for (const b of s.event.babies) {
+    assert.ok(b.safe)
+    for (const i of b.helpers) {
+      const p = s.players[i]
+      assert.ok(Math.hypot(p.x - b.x, p.z - b.z) > 1, 'escorts stay visible beside the baby')
+    }
+  }
+}
+
 for (const { id } of games) {
   for (let humans = 1; humans <= 8; humans++) {
     const s = start(id, humans)

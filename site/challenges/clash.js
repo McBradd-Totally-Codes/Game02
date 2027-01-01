@@ -134,6 +134,11 @@ function separate(players) {
   }
 }
 
+function pulseTarget(s, p) {
+  const open = s.event.halos.filter(h => !s.players[h.owner]?.shield && distance(p, h) <= limits.reach)
+  return open.length ? nearest(p, open) : null
+}
+
 function heist(s, commands, dt) {
   const e = s.event
   for (const h of e.halos) {
@@ -150,23 +155,25 @@ function heist(s, commands, dt) {
   }
 
   // Resolve guards before steals, then nearest challenger, with initiative for ties.
-  const attempts = new Map()
+  const challengers = []
   for (const i of s.board.order) {
     const p = s.players[i]
     if (!commands[i].action || p.cooldown || p.stun) continue
     p.pulse = limits.pulse
     p.cooldown = 1.15
-    if (carries(e, i)) {
-      p.shield = .7
-      continue
-    }
-    const h = nearest(p, e.halos)
+    if (carries(e, i)) p.shield = .7
+    else challengers.push(i)
+  }
+  const attempts = new Map()
+  for (const i of challengers) {
+    const p = s.players[i]
+    const h = pulseTarget(s, p)
+    if (!h) continue
     const d = distance(p, h)
-    if (d <= limits.reach && d < (attempts.get(h)?.d ?? Infinity)) attempts.set(h, { i, d })
+    if (d < (attempts.get(h)?.d ?? Infinity)) attempts.set(h, { i, d })
   }
   for (const [h, { i }] of attempts) {
     const old = s.players[h.owner]
-    if (old?.shield) continue
     if (old) old.stun = .25
     const p = s.players[i]
     p.shield = .7
@@ -417,9 +424,8 @@ export function cue(s, seat, shared) {
       if (p.shield) return 'Shield up · Keep moving'
       if (p.cooldown || p.stun) return 'Pulse charging'
       if (carries(e, seat)) return 'Pulse to shield'
-      const h = nearest(p, e.halos)
-      if (distance(p, h) > limits.reach) return 'Chase a halo'
-      if (s.players[h.owner]?.shield) return 'Wait for shield to fade'
+      const h = pulseTarget(s, p)
+      if (!h) return distance(p, nearest(p, e.halos)) > limits.reach ? 'Chase a halo' : 'Wait for shield to fade'
       return h.owner < 0 ? 'Pulse to claim!' : 'Pulse to steal!'
     }
     case 'bank':

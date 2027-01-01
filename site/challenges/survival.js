@@ -1,11 +1,11 @@
-import { random as seeded } from '../voyage.js'
+import { random as seeded } from '../random.js'
 
 export const games = [
   {
     id: 'tempest', title: 'Pulse Tide', goal: 'Be the last pilot standing in each heat!',
     action: 'Jump', control: 'tap', unit: 'points', lane: false, color: 0xff755a,
     targets: [27, 26, 25, 24, 30, 36, 42, 48],
-    rule: 'Jump over each expanding ring for one point. A hit knocks you out until the next heat. Clear more rings than any rival in a heat for two extra points. Most points across three heats wins.'
+    rule: 'Jump each ring for one point. A hit ends your heat. Clear more rings than any rival in a heat for two extra points. Most points across three heats wins.'
   },
   {
     id: 'glacier', title: 'Glacier Run', goal: 'Slip through the ice gaps and reach the summit!',
@@ -59,7 +59,9 @@ function heat(s, number, random) {
 
 function tide(s, inputs, elapsed, random) {
   const number = Math.min(2, Math.floor(elapsed * 3 / 14 + 1e-8))
-  if (number !== s.event.heat) heat(s, number, random)
+  // The tap on the transition tick belongs to the previous heat.
+  const changed = number !== s.event.heat
+  if (changed) heat(s, number, random)
   const e = s.event
   if (e.done) return
   const time = elapsed - number * 14 / 3
@@ -67,7 +69,7 @@ function tide(s, inputs, elapsed, random) {
   s.players.forEach((p, i) => {
     if (p.out) return
     const jump = i < s.humans ? inputs[i]?.action : p.next !== p.skip && p.eta <= .28
-    if (jump && !p.cooldown && p.next < e.rings.length) p.cooldown = .67
+    if (!changed && jump && !p.cooldown && p.next < e.rings.length) p.cooldown = .67
     const t = Math.max(0, .67 - p.cooldown)
     p.y = Math.max(0, 12 * t * (.62 - t))
     const r = e.rings[p.next]
@@ -265,7 +267,8 @@ export function nearby(e, p, seat) {
 
 function escort(s, inputs, elapsed, dt, random) {
   const wave = Math.min(3, Math.floor(elapsed / 3.5 + 1e-8))
-  if (wave !== s.event.wave) convoy(s, wave, random)
+  const changed = wave !== s.event.wave
+  if (changed) convoy(s, wave, random)
   const e = s.event
   const time = elapsed - wave * 3.5
   positions(e, time)
@@ -275,9 +278,15 @@ function escort(s, inputs, elapsed, dt, random) {
       p.wait -= dt
       const b = e.babies[p.target]
       const gap = distance(b, p)
-      const speed = p.wait > 0 || b.dead || b.safe ? 0 : .85 / Math.max(1, gap)
-      x = (b.x - p.x) * speed
-      z = (b.z - p.z) * speed
+      // After guarding, flank the baby instead of hiding behind it.
+      // Two bots escorting one baby take opposite sides.
+      const guarding = b.helpers.includes(i)
+      const side = i - s.humans < e.babies.length ? 1 : -1
+      const dx = b.x - p.x + (guarding ? Math.sign(b.lane) * side * 1.22 : 0)
+      const dz = b.z - p.z + (guarding ? .72 : 0)
+      const speed = p.wait > 0 || b.dead || b.safe ? 0 : .85 / Math.max(1, Math.hypot(dx, dz))
+      x = dx * speed
+      z = dz * speed
       action = p.wait <= 0 && gap < 1.35 && nearby(e, p, i) === b
     }
     const speed = 6.8 / Math.max(1, Math.hypot(x, z))
@@ -289,7 +298,7 @@ function escort(s, inputs, elapsed, dt, random) {
     const scale = Math.max(1, Math.hypot(p.x, p.z) / 5.5)
     p.x /= scale
     p.z /= scale
-    if (!action || p.cooldown) return
+    if (changed || !action || p.cooldown) return
     p.cooldown = .42
     p.pulse = .3
     const b = nearby(e, p, i)

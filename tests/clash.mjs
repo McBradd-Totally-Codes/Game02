@@ -51,6 +51,20 @@ const scores = s => s.players.map(p => p.score)
   assert.deepEqual(scores(s), [held, 1, 0, 0])
 }
 
+for (const guard of ['existing', 'simultaneous', 'both', 'out of reach', 'free']) {
+  const s = game('crown', 5)
+  const positions = [0, -1, guard === 'out of reach' ? 2 : 1.15, -4, 4]
+  positions.forEach((x, i) => Object.assign(s.players[i], { x, z: 0 }))
+  s.event.halos = [{ owner: 1, x: -1, z: 0 }, { owner: guard === 'free' ? -1 : 2, x: positions[2], z: 0 }]
+  if (guard !== 'simultaneous') s.players[1].shield = .4
+  if (guard === 'both') s.players[2].shield = .4
+  const blocked = guard === 'both' || guard === 'out of reach'
+  const hint = blocked ? 'Wait for shield to fade' : guard === 'free' ? 'Pulse to claim!' : 'Pulse to steal!'
+  assert.equal(cue(s, 0, false), hint, guard)
+  advance(s, 1, guard === 'simultaneous' ? [tap, tap] : [tap])
+  assert.deepEqual(s.event.halos.map(h => h.owner), [1, blocked ? 2 : 0], guard)
+}
+
 {
   const s = game('bank')
   const { gems, banks, cargo } = s.event

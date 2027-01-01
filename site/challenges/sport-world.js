@@ -146,7 +146,7 @@ function court(root,keeper,kit){
     feedback.forEach(({bounce,shock,guard},i)=>{
       const p=s.players[i||seat],mine=!i||s.local
       if(guard){
-        guard.visible=mine&&p.guard>0
+        guard.visible=mine&&p.deflectTime>0
         guard.position.set(p.x+kit.courtOffset(s,i||seat),p.y,3.64)
         guard.material.color.setHex(s.local?hue[i]:mint)
       }

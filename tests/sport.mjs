@@ -32,6 +32,28 @@ function drive(s, p) {
 }
 
 {
+  // A deflection in a minigame cannot spend or grant persistent board gear.
+  for (const { id } of games) {
+    const s = createPractice(id, 2)
+    const loadouts = s.players.map((p, seat) => ({
+      points: 4, node: 7, laps: 1, bonus: 1, badge: true,
+      cores: 2, credits: 18, gear: ['twin', 'dial'], guard: seat % 2 === 0,
+      miles: 11, assists: 3, visits: 1, wins: 2, hits: 1
+    }))
+    s.players.forEach((p, i) => Object.assign(p, structuredClone(loadouts[i])))
+    setup(s)
+    stepParty(s, [], 3)
+    for (let i = 0; i < 840; i++) {
+      stepParty(s, s.players.slice(0, 2).map(p => drive(s, p)), dt)
+      for (const [seat, p] of s.players.entries()) assert.equal(p.guard, loadouts[seat].guard, id)
+    }
+    s.players.forEach((p, i) => {
+      for (const [key, value] of Object.entries(loadouts[i])) assert.deepEqual(p[key], value, id + ' changed ' + key)
+    })
+  }
+}
+
+{
   const s = practice('keeper')
   const [saved, early, wide, late] = s.players
   for (const p of s.players) p.x = s.event.target.x
@@ -41,7 +63,7 @@ function drive(s, p) {
   advance(s, 12)
   assert.equal(cue(s, 0, false), 'Deflect!')
   advance(s, 1, [tap, tap, tap])
-  assert.ok(saved.guard && wide.guard)
+  assert.ok(saved.deflectTime && wide.deflectTime)
   advance(s, 21)
   assert.equal(s.event.shot, 1)
   assert.deepEqual([saved, early, wide, late].map(p => p.score), [1, 0, 0, 0])
@@ -68,6 +90,23 @@ function drive(s, p) {
 }
 
 {
+  const shared = practice('discus', 2)
+  advance(shared, 54)
+  assert.match(cue(shared, 0, true), /Throw!/)
+  advance(shared, 1, [tap])
+  assert.equal(cue(shared, 0, true), 'P2 Throw!')
+  advance(shared, 1, [{}, tap])
+  assert.equal(cue(shared, 0, true), 'Recharging')
+  advance(shared, 106)
+  assert.ok(shared.event.alignment >= shared.event.goodAim)
+  assert.doesNotMatch(cue(shared, 0, true), /Throw!/)
+  const reversed = practice('discus', 2)
+  advance(reversed, 54)
+  advance(reversed, 1, [{}, tap])
+  assert.equal(cue(reversed, 0, true), 'P1 Throw!')
+}
+
+{
   const s = practice('discus')
   const [short, tail, head, record] = s.players
   advance(s, 1, [tap])
@@ -90,6 +129,19 @@ function drive(s, p) {
 }
 
 {
+  const reaction = practice('putt')
+  const p = reaction.players[0]
+  let wait = 0
+  for (let i = 0; i < 840; i++) {
+    const prompt = cue(reaction, 0, false)
+    if (!wait && (prompt === 'Aim!' || prompt === 'Putt!')) wait = 13
+    const action = wait > 0 && --wait === 0
+    stepParty(reaction, [{ action }], dt)
+  }
+  assert.ok(p.hole >= 4 && p.score === p.hole * 3, '200 ms after each cue still sinks consecutive aces')
+}
+
+{
   const s = practice('putt')
   const [ace, offLine, over, short] = s.players
   assert.equal(new Set(s.players.map(p => p.x.toFixed(3) + ',' + p.z.toFixed(3))).size, 4)
@@ -100,13 +152,13 @@ function drive(s, p) {
   const aim = ace.aim
   advance(s, 8)
   advance(s, 1, [{}, tap, {}, tap])
-  advance(s, 43)
+  advance(s, 69)
   assert.equal(ace.aim, aim, 'first tap freezes direction')
   assert.ok(ace.locked && ace.onTarget)
   assert.equal(cue(s, 0, false), 'Putt!')
   advance(s, 1, [tap])
   assert.equal(ace.strokes, 1)
-  advance(s, 19, [tap])
+  advance(s, 29, [tap])
   assert.equal(ace.strokes, 1, 'repeated taps during the roll cannot consume a stroke')
   advance(s, 1, [{}, {}, tap])
   advance(s, 51)
@@ -118,7 +170,7 @@ function drive(s, p) {
   advance(s, 1, [{}, tap])
   advance(s, 32)
   assert.equal(offLine.strokes, 2)
-  for (let i = 0; i < 160; i++) {
+  for (let i = 0; i < 220; i++) {
     stepParty(s, [{}, drive(s, offLine), {}, drive(s, short)], dt)
   }
   assert.equal(offLine.score, 1, 'three strokes pay one point')
@@ -134,7 +186,7 @@ function drive(s, p) {
   const green = practice('putt')
   advance(green, 42)
   advance(green, 1, [tap])
-  advance(green, 52)
+  advance(green, 78)
   green.remaining = dt
   advance(green, 1, [tap])
   assert.equal(green.phase, 'final')

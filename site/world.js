@@ -1,6 +1,10 @@
 // Toy astronauts and the orbital party stage. One world per canvas.
 import * as T from './vendor/three.js'
 import { games } from './catalog.js'
+import { friends } from './friends.js'
+import { biomes } from './biomes.js'
+import { islands } from './islands.js'
+import { roads } from './paths.js'
 import { landmarks } from './landmarks.js'
 import { exit, gates, forecast, gateOpen } from './circuit.js'
 import { nodes, drops } from './planet.js'
@@ -310,7 +314,7 @@ function framePlayfield(canvas,camera,state,id) {
   const singleRow=teams>=3&&w/height>(teams===3?2.3:2.55)
   // A steeper view separates distant players in portrait. Lanes are mostly
   // viewed face-on so balloons, lights and jump height are easy to read.
-  const pitch=board?.74:id==='maze'?.95:lanes?.71:Math.max(partners?.76:.65,Math.min(.88,.55+.31*height/w))
+  const pitch=board?.78:id==='maze'?.95:lanes?.71:Math.max(partners?.76:.65,Math.min(.88,.55+.31*height/w))
   const lift=Math.sqrt(1-pitch*pitch)
   if(camera.position.y!==30*pitch){
     camera.position.set(0,30*pitch,30*lift)
@@ -319,8 +323,7 @@ function framePlayfield(canvas,camera,state,id) {
   let sx=1,sz=1
   let span,north,south
   if(board){
-    sx=Math.min(1.45,Math.max(1,.64*w/height))
-    sz=Math.min(1.78,Math.max(1,1.42*height/w))
+    sx=sz=1
     span=24.45*sx
     north=5.12*sz+1.68
     south=6.11*sz+.94
@@ -714,146 +717,7 @@ function playerFX(scene,i) {
 
 // Four raised land masses sit on a shared ocean. Coastlines use the same
 // coordinates as the party route, leaving water for the bridges to cross.
-function landscape(root) {
-  const sea=0x2584c7
-  const rock=new T.DodecahedronGeometry(1)
-  const cone=new T.ConeGeometry(1,1,7)
-  build(root,({ball,add,box,disk,ring})=>{
-    ball(0x193569,0,-2.03,0,11.75,1.69,8.2)
-    ball(0x2ca8f3,0,-1.22,0,11.82,.821,8.23)
-    add(new T.SphereGeometry(1,56,24),sea,0,-1.02,0,11.91,.84,8.27)
-    disk(0x1a437c,0,-.214,.814,1.854,.486)
-    disk(0x29729a,0,.016,.814,1.83,.076)
-    ring(0x73fffb,0,.078,.814,1.667,.062)
-    ring(0x94b8e6,0,.082,.814,1.177,.036)
-    function island(points,height,wall,lip,turf) {
-      const outline=new T.Shape()
-      points.forEach(([x,z],i)=>outline[i?'lineTo':'moveTo'](x,-z))
-      outline.closePath()
-      function slab(y,h,tone,bevel) {
-        const geometry=new T.ExtrudeGeometry(outline,{depth:h,bevelSize:bevel,bevelThickness:bevel,bevelSegments:2})
-        add(geometry,tone,0,y,0,1,1,1,-Math.PI/2)
-      }
-      slab(-1.68,1.26+height,wall,.182)
-      slab(height-.435,.139,lip,.187)
-      slab(height-.302,.133,turf,.112)
-    }
-    island([[-10.28,2.86],[-9.93,.1],[-8.38,-.97],[-6.76,-.31],[-5.5,1.11],[-3.33,1.67],[-1.67,3.08],[-1.97,6.14],[-4.46,7.04],[-7.11,6.27],[-9.33,5]],-.084,0x6c4065,0xd5ae62,0x44b476)
-    island([[-10.36,-2.27],[-9,-5.27],[-6.5,-6.73],[-3.68,-6.56],[-1.36,-5.61],[-1.71,-2.63],[-4.53,-1.19],[-7.01,-.76]],.24,0x403992,0x519fd8,0x9deaf0)
-    island([[.34,-5.28],[3.13,-6.9],[6.6,-6.49],[9.54,-4.66],[10.49,-1.42],[8.69,-.53],[4.56,-.64],[2.55,-.72],[.34,-2.19]],.235,0x753555,0xde5636,0xff9d4e)
-    island([[2.32,1.95],[5.63,1.51],[8.35,.056],[10.28,1.29],[10.23,3.49],[7.71,6.11],[5.48,7.11],[2.4,6.53],[1.06,4.03]],.03,0x582768,0x8853ce,0xdc8adc)
-    for(let j=0;j<48;j++){
-      const a=j*tau/48, r=.24+.3*(1+Math.sin(107*j))*.5
-      add(rock,j%2?0x526599:0x6b71b5,11.3*Math.cos(a),-1.21,7.7*Math.sin(a),r,.9*r,r,a,j)
-    }
-    // Surf, palm grove and flowers.
-    for(const [x,z,size] of [[-10.09,1.2,1],[-7.47,3.55,.94],[-6.63,4.04,.74],[-4.64,4.52,.62],[-3.04,5.92,.73],[-7.53,.56,.77]]){
-      box(0x814352,x,.47*size,z,.194,1.35*size,.201)
-      for(let j=0;j<6;j++){
-        const a=j*tau/6
-        add(sphere,j%2?0x4ed45b:0xaeea42,x+.34*size*Math.sin(a),1.12*size,z+.34*size*Math.cos(a),.195*size,.134,.561*size,.27,a)
-      }
-      ball(0xfb7043,x,1.14*size,z,.215)
-    }
-    // Ice peaks and evergreens.
-    for(const [x,z,h] of [[-8.89,-3.82,.97],[-6.66,-3.9,2.25],[-5.36,-3.93,1.53],[-4.77,-6.16,1.12],[-2.41,-5.87,1.8]]){
-      add(cone,0x5769bc,x,h*.48,z,h*.425,h,h*.425)
-      add(cone,white,x,h*.879,z,h*.206,h*.487,h*.206)
-    }
-    for(const [x,z] of [[-9.87,-1.38],[-8,-2.5],[-3.62,-3.57],[-3.24,-2.78],[-5.54,-1.42]]){
-      for(let k=0;k<3;k++)add(cone,k===2?white:0x157d93,x,.45+k*.326,z,.44-k*.088,.955,.44-k*.088)
-    }
-    // A hot crater with a yellow inner lip.
-    add(new T.CylinderGeometry(.63,1.5,1.87,9),0x863849,5.48,1.03,-3.62,1,1,1)
-    disk(0xff301d,5.48,1.96,-3.62,.663,.1)
-    ring(0xffce22,5.48,2.062,-3.62,.563,.102)
-    for(const [x,z] of [[1.49,-3],[2.37,-5.78],[8.87,-3.58],[7.36,-2.28],[4.33,-6.17],[3.29,-3.96]]){
-      add(rock,0xf95228,x,.395,z,.367,.594,.497)
-      add(rock,0xf9d64d,x+.24,.516,z,.161,.567,.224,0,0,-.31)
-    }
-    // Giant candy mushrooms and violet geodes.
-    for(const [x,z,r] of [[8.25,3.46,.74],[7.51,3.04,.427],[5.13,4.153,.66],[2.68,4.17,.461],[6.01,5.08,.35],[9.44,1.56,.385]]){
-      disk(0xffefd5,x,r*.57,z,r*.31,r*1.31)
-      ball(0xd92997,x,r*1.25,z,r,.62*r,r)
-      ball(white,x-.17*r,r*1.761,z+.26*r,.199*r)
-      ball(white,x+.388*r,r*1.647,z-.293*r,.174*r)
-    }
-    for(let j=0;j<16;j++){
-      const a=j*127.773
-      const x=1.51*Math.cos(a), z=2.27*Math.sin(a)+.576
-      box(0x89e3f6,x,-.437,z,.251+.17*Math.sin(a),.073,.087)
-    }
-  })
-}
-
-const tileColors={switch:0x4efae7,battle:0xe73d4c,theft:0x7133bc,cache:0x018057,plain:0x3eb4ff, start:0xf5fcff, fork:0xfaf5ba, game:0xf849b0, energy:0xffbd18, boost:0x28ec72, setback:0xfd4747}
 const routeColors=[0x25def4,0xff5942]
-
-function roads(root){
-  const gateArrows=[]
-  const star=starGeometry()
-  const bolt=new T.Shape()
-  bolt.moveTo(.19,.51)
-  for(const [x,y] of [[-.087,.09],[.286,.09],[-.186,-.476],[-.03,-.072],[-.312,-.072]])bolt.lineTo(x,y)
-  bolt.closePath()
-  const power=new T.ExtrudeGeometry(bolt,{depth:.064,bevelSize:.018,bevelThickness:.017,bevelSegments:1})
-  const chip=new T.CylinderGeometry(1,1,1,28)
-  const arrow=new T.ConeGeometry(.172,.315,3)
-  build(root,({add,box,ball})=>{
-    for(const n of nodes){
-      const {x,y,z,type}=n
-      n.next.forEach((j,k)=>{
-        const end=nodes[j],dx=end.x-x,dz=end.z-z,dy=end.y-y
-        const len=Math.hypot(dx,dz,dy), angle=Math.atan2(dx,dz)
-        const pitch=-Math.asin(dy/len)
-        const paint=type==='fork'?routeColors[k]:0xffde92
-        const bridge=Math.abs(dx)>2.28||Math.abs(x)<1.66||Math.abs(z)<.91
-        box(0x553051,x+dx/2,y+dy/2-.181,z+dz/2,1.083,.231,len,pitch,angle)
-        box(bridge?0xc1784b:paint,x+dx/2,y+dy/2-.071,z+dz/2,.895,.122,len,pitch,angle)
-        if(bridge)for(let m=-2;m<=2;m++){
-          const f=.5+m*.102
-          box(0xf8aa5b,x+dx*f,y+dy*f+.014,z+dz*f,1.04,.076,.176,pitch,angle)
-        }
-        const direction=add=>add(arrow,0x5e3b61,x+dx*.51,y+dy*.51+.088,z+dz*.51,1,1,.32,Math.PI/2,angle)
-        const gate=gates.indexOf(nodes.indexOf(n))
-        if(gate<0)direction(add)
-        else gateArrows[gate]=build(root,({add})=>direction(add))
-      })
-      const pad=(color,h,r,d)=>add(chip,color,x,y+h,z,r,d,r)
-      pad(0x233358,-.148,.879,.467)
-      pad(white,.095,.792,.102)
-      pad(tileColors[type],.177,.697,.104)
-      const top=y+.259
-      if(type==='game')add(star,0xffdf42,x,top,z,1.118,1.118,.55,-Math.PI/2)
-      if(type==='energy')add(power,0x742f05,x,top,z,1.04,1.04,1,-Math.PI/2)
-      if(type==='plain')ball(white,x,top,z,.144,.045,.144)
-      if(type==='switch') {
-        box(dark,x,top,z-.125,.16,.09,.54)
-        ball(dark,x,top,z+.32,.12)
-      }
-      if(type==='battle')for(const dir of [-1,1]){
-        box(white,x+.201*dir,top,z,.184,.09,.884,0,-.3)
-      }
-      if(type==='cache') {
-        box(white,x,top,z,.81,.083,.677)
-        box(0xf13364,x,top+.06,z,.124,.056,.701)
-        box(0xf13364,x,top+.06,z,.806,.056,.113)
-      }
-      if(type==='theft')for(const dir of [-1,1]) {
-        box(white,x+dir*.196,top,z,.263,.08,.426,0,-dir*.47)
-      }
-      if(type==='fork')for(const side of [-1,1]) {
-        box(0x28395c,x+side*.133,top,z-.097,.125,.077,.404,0,-side*.863)
-        box(0x28395c,x,top,z+.151,.146,.077,.373)
-      }
-      if(type==='setback')for(const a of [-.78,.78])box(white,x,top,z,.188,.076,.864,0,a)
-      if(type==='boost')for(const f of [-.186,.186])for(const side of [-1,1]){
-        box(0x104951,x+side*.163,top,z+f,.43,.091,.149,0,-side*.524)
-      }
-    }
-  })
-  return s=>gateArrows.forEach((arrow,i)=>{arrow.visible=i!==s.circuit.sun})
-}
 
 function rocketPad(root){
   const {x,y,z}=nodes[0]
@@ -1019,8 +883,11 @@ function navigation(root,slot=0){
 
 function boardScene(scene){
   const root=group(scene)
-  landscape(root)
-  const directions=roads(root)
+  const kit={build,group,glow,satin,starGeometry}
+  const water=islands(root,kit)
+  const scenery=biomes(root,kit)
+  const locals=friends(root,kit)
+  const directions=roads(root,kit)
   const rocket=rocketPad(root)
   const mist=mistLayer(root)
   const beacons=landmarks(root,{build,group,glow})
@@ -1030,9 +897,12 @@ function boardScene(scene){
   const secondGuide=navigation(second,1)
   const secondDie=dieModel(root)
   const label=['YOU','P1','P2'].map((name,i)=>marker(root,name,['#142043','#065c80','#af331c'][i]))
-  return {root,animate(s,t,seat,players,frame){
+  return {root,residents:locals.residents,animate(s,t,seat,players,frame){
     const b=s.board
     root.scale.set(frame.sx,1,frame.sz)
+    water(s,t)
+    scenery(s,t)
+    locals.animate(s,t)
     rocket(s,t)
     mist(s,t)
     directions(s)

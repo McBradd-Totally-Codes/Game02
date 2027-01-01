@@ -130,6 +130,29 @@ function walk(e, p, shortcut, tick = p.tick + 1) {
   return { z: -1 }
 }
 
+// A stationary lean selects the rib before the first forward step.
+{
+  const s = start('windstitch', 1803, 2)
+  s.event.gusts = []
+  s.event.short[0] = 1
+  const [left, right] = s.players
+  assert.equal(cue(s, 0), '1/3 · Choose a rib')
+  step(s, [{ x: -1 }], 1 / 60)
+  assert.deepEqual([left.side, left.distance], [-1, 0])
+  assert.equal(cue(s, 0, true), 'P1 1/3 · Walk ↑ · P2 1/3 · Choose a rib')
+  step(s, [{}, { x: 1 }], 1 / 60)
+  assert.deepEqual([right.side, right.distance], [1, 0])
+  assert.equal(cue(s, 1), '1/3 · Walk ↑')
+  step(s, [{ z: -1 }], 1 / 60)
+  assert.ok(left.distance > 0)
+  assert.equal(cue(s, 0), '1/3 · Walk ↑')
+  run(s, (e, p, i) => i ? {} : { z: -1 }, 197)
+  assert.equal(cue(s, 0, true), 'P1 2/3 · Choose a rib · P2 1/3 · Walk ↑')
+  step(s, [{}, { z: -1 }], 1 / 60)
+  run(s, (e, p, i) => i ? { x: 1 } : {}, 215)
+  assert.equal(cue(s, 1), '1/3 · Center')
+}
+
 // 1803. Keep a frame-by-frame input recording and reverse only the gust.
 {
   const s = start('windstitch', 1803)
@@ -147,12 +170,15 @@ function walk(e, p, shortcut, tick = p.tick + 1) {
   }
   run(s, drive, 148)
   assert.equal(straight.miss, 148)
+  assert.equal(cue(s, 0), '1/3 · Lean ←')
+  assert.equal(cue(s, 1), '1/3 · Rescue')
   assert.ok(straight.offset + bootRadius > ribPoint(s.event, 0, 1, straight.distance).width)
   assert.ok(lean.distance < straight.distance && !lean.stun)
   run(s, drive, 195)
   assert.equal(straight.stun, 1)
   run(s, drive, 196)
   assert.deepEqual([straight.stun, straight.junction, straight.distance, straight.side], [0, 0, 0, 0])
+  assert.equal(cue(s, 1), '1/3 · Choose a rib')
   run(s, drive)
   run(reverse, (e, p) => trace[p.tick], 149)
   assert.equal(reverse.players[0].miss, 149)

@@ -388,7 +388,7 @@ export function cue(s, i, shared) {
     if (s.id === 'windstitch') {
       const gust = gustAt(e, p.tick)
       return stage + (p.stun ? 'Rescue' : gust ? (gust > 0 ? 'Lean ←' : 'Lean →') :
-        !p.distance ? 'Choose a rib' : Math.abs(p.offset) > .65 ? 'Center' : 'Walk ↑')
+        !p.side ? 'Choose a rib' : Math.abs(p.offset) > .65 ? 'Center' : 'Walk ↑')
     }
     return stage + (p.ride ? 'Riding' : p.line < 0 ? 'Steer' : ['Left', 'Center', 'Right'][p.line] + ' · Ride')
   }

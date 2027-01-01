@@ -5,7 +5,7 @@ import { bindings, createControls, padCode, prompt } from './input.js'
 import { mountPractice } from './practice.js'
 import { openRoom } from './net.js'
 import { games } from './catalog.js'
-import { nodes } from './planet.js'
+import { mountBoard, results, stakes } from './board-ui.js'
 
 const $ = id => document.getElementById(id)
 const canvas = $('stage')
@@ -13,6 +13,7 @@ const neutral = () => ({ x: 0, z: 0, action: false, alt: false, choice: -1 })
 const axis = n => Number.isFinite(n) ? Math.max(-1, Math.min(1, n)) : 0
 
 const pilots = ['Cat', 'Rabbit', 'Fox', 'Bear', 'Frog', 'Panda', 'Wolf', 'Koala']
+const circuit = mountBoard(pilots, index => press('alt', -1, index))
 const stations = [...document.querySelectorAll('.station')]
 let room, party, seat, inputs, pending, humans
 let last, elapsed, sinceSync, phase
@@ -74,6 +75,12 @@ function sweep(from, to, duration, type = 'sine') {
 }
 
 function sound(player) {
+  if (previous && party.phase === 'board') {
+    if (player.cores > previous.cores) sweep(460,1850,.45)
+    else if (player.credits < previous.credits) sweep(420,170,.16,'triangle')
+    else if (player.credits > previous.credits) sweep(780,1300,.16)
+    else if (player.node !== previous.node) sweep(260,510,.09,'triangle')
+  }
   if (previous && party.phase === 'play') {
     if (player.score > previous.score) sweep(740, 1800, .22)
     if (player.cooldown > previous.cooldown) {
@@ -82,7 +89,7 @@ function sound(player) {
     }
     if (player.out > previous.out) sweep(267, 33, .46, 'triangle')
   }
-  previous = { score: player.score, cooldown: player.cooldown, out: player.out }
+  previous = { node: player.node, credits: player.credits, cores: player.cores, score: player.score, cooldown: player.cooldown, out: player.out }
 }
 
 function show(id, visible) {
@@ -90,6 +97,7 @@ function show(id, visible) {
 }
 
 function menu(error = '') {
+  circuit.hide()
   controls.reset()
   room?.close()
   room = party = null
@@ -171,6 +179,7 @@ function connect(code = '') {
       } else if (!seat && active() && message.type === 'input') {
         const remote = inputs[sender]
         if (!sender || !remote) return
+        if (party.phase === 'board' && message.decision !== decision(sender)) return
         remote.x = axis(message.x)
         remote.z = axis(message.z)
         if (message.action === true) press('action', -1, sender)
@@ -208,7 +217,7 @@ function start(state) {
   inputs = Array.from({ length: humans }, neutral)
   pending = inputs.map(() => [])
   rematch.clear()
-  party = state ?? createParty(humans === 1, party?.winners, 0, humans)
+  party = state ?? createParty(humans === 1, party?.winners, circuit.mode, humans)
   party.local = shared()
   $('pilot1').className = 'station p' + seat
   $('board').classList.toggle('shared', shared())
@@ -226,6 +235,7 @@ function start(state) {
   $('again').textContent = room ? 'Rematch' : party.practice ? 'Replay' : 'Play again'
   $('home').textContent = party.practice ? 'Practice' : 'Main menu'
   $('totals').setAttribute('aria-label', party.practice ? 'Practice scores' : 'Mission standings')
+  $('party').classList.toggle('circuitGame', !party.practice)
   $('party').classList.toggle('largeCrew', party.players.length > 4)
   $('scores').replaceChildren(...party.players.map((_, i) => {
     const score = document.createElement('div')
@@ -272,25 +282,20 @@ function podium(final) {
   const message = vip ? (won ? 'You’re VIP!' : pilots[winners[0]] + ' is VIP!') :
     (won ? 'You win!' : pilots[winners[0]] + ' wins!')
   $('result').textContent = tied ? (vip ? 'Shared VIP!' : 'Round tied!') : message
-  const stat = party.practice ? 'score' : 'points'
-  const ranking = players.map((_, i) => i).sort((a, b) => players[b][stat] - players[a][stat])
-  $('totals').style.setProperty('--rows', Math.ceil(players.length / 2))
-  $('totals').replaceChildren(...ranking.map(i => {
-    const row = document.createElement('div')
-    row.className = 'p' + i
-    row.classList.toggle('mine', seat === i && !shared())
-    const bonus = players.filter(player => player.score < players[i].score).length
-    row.textContent = pilots[i] + (shared() && i < 2 ? ' · P' + (i + 1) : i === seat && !shared() ? ' · You' : '')
-    const points = document.createElement('b')
-    points.textContent = party.practice ? players[i].score + ' pts' :
-      (final ? (winners.includes(i) ? '★ VIP   ' : '') : '+' + bonus + '   /   ') + players[i].points + ' pts'
-    row.append(points)
-    return row
-  }))
   show('finish', final)
   show('finishHint', final)
   if (final && ['keyboard','gamepad'].includes(controls.device)) $('again').focus()
   if (party.practice) {
+    const ranking = players.map((_,i) => i).sort((a,b) => players[b].score-players[a].score)
+    $('totals').replaceChildren(...ranking.map(i => {
+      const row = document.createElement('div')
+      row.className = 'p' + i + (seat === i ? ' mine' : '')
+      row.textContent = pilots[i] + (seat === i ? ' · You' : '')
+      const score = document.createElement('b')
+      score.textContent = players[i].score + ' pts'
+      row.append(score)
+      return row
+    }))
     $('outcome').textContent = games[round].title + ' · Practice'
     $('next').textContent = teamScore()
     return
@@ -299,9 +304,7 @@ function podium(final) {
   const outcome = party.launch ? 'Lap complete' : 'Reach the rocket'
   $('outcome').textContent = final ? (party.success ? 'Mission complete!' : 'Mission incomplete') + ' · ' + fuel :
     (party.lit[round] ? '+2 fuel' : 'Target missed') + ' · ' + fuel + ' · ' + outcome
-  $('next').textContent = final ? (party.launch ? 'VIPs wear a badge on the next voyage!' : 'No pilot reached the rocket.') :
-    players[seat].bonus && !shared() ? 'You earned +1 on your next roll!' :
-    players.some(p => p.bonus) ? 'Round winners earn +1 on their next roll!' : 'Back to the board…'
+  $('next').textContent = results(party, pilots, seat, final)
 }
 
 function hints(device = controls.device) {
@@ -351,6 +354,8 @@ function changePhase() {
   show('path', !party.practice)
   show('clock', !final && (phase !== 'board' || !!room))
   show('board', phase === 'board')
+  if (phase !== 'board') circuit.hide()
+  if (phase === 'ready') writeText('stakes', party.practice ? '' : stakes(party,pilots))
   show('controls', phase === 'ready' || phase === 'play')
   show('podium', scores)
   show('exit', !final)
@@ -368,95 +373,17 @@ function changePhase() {
   $('title').textContent = title
   $('goal').textContent = goal
   hints()
-  writeText('turn', 'Turn ' + (party.leg + 1) + '/' + games.length)
+  writeText('turn', 'Turn ' + (party.leg + 1) + '/' + party.lineup.length)
   show('brief', phase === 'board')
 }
 function writeText(id, value) {
   if ($(id).textContent !== value) $(id).textContent = value
 }
 
-// Only forecast revealed tiles and stop at the next unresolved fork.
-function forecast(node, branch, steps, seen) {
-  let destination = nodes[node].next[branch]
-  for (let i = 1; i < steps; i++) {
-    if (!seen[destination]) return branch ? 'Risky' : 'Longer'
-    const exits = nodes[destination].next
-    if (exits.length > 1) return 'Another fork'
-    destination = exits[0]
-  }
-  if (!seen[destination]) return branch ? 'Risky' : 'Longer'
-  return {
-    start: 'Lap +3 VIP', energy: '+1 fuel', game: 'VIP race', plain: 'Safe',
-    boost: 'Boost', setback: 'Setback!', fork: 'Fork'
-  }[nodes[destination].type]
-}
-
-function stationHUD(index, slot) {
-  const player = party.players[index]
-  const b = party.board
-  const { stage } = b
-  const drop = stage === 'drop'
-  const atFork = stage === 'fork' && b.remaining[index] > 0 && nodes[player.node].next.length > 1
-  const choose = drop || atFork
-  const picked = drop ? b.votes[index] : b.choices[index]
-  const die = b.die[index]
-  const roll = stage === 'roll' && !die
-  const station = stations[slot]
-  const picker = station.querySelector('.routes')
-  picker.hidden = !choose
-  if (choose) {
-    const labels = drop ? ['Palm Bay', 'Reef Cut'] : ['Fuel trail', 'Shortcut']
-    for (const [i, button] of [...picker.children].entries()) {
-      const detail = (slot ? 'AB'[i] + ' · ' : '') + (drop ? (i ? 'Risky' : 'More fuel') :
-        forecast(player.node, i, b.remaining[index], b.seen))
-      const label = button.lastElementChild
-      if (label.firstChild?.data !== labels[i] || label.lastElementChild?.textContent !== detail) {
-        const hint = document.createElement('small')
-        hint.textContent = detail
-        label.replaceChildren(labels[i], hint)
-      }
-      button.setAttribute('aria-pressed', picked === i)
-      button.disabled = picked >= 0 && picked !== i
-    }
-  }
-  show(slot ? 'roll2' : 'roll', roll)
-  const prefix = shared() ? 'P' + (slot + 1) + ' ' : ''
-  const name = prefix + pilots[index]
-  const summary = drop ? 'Initiative ' + b.initiative[index] :
-    atFork ? b.remaining[index] + ' left · Spot ' + player.node :
-    'Spot ' + player.node + ' · ' + player.points + ' VIP' + (roll ? ' · Init ' + b.initiative[index] : '')
-  const bonus = b.bonus[index] ? ' +1' : ''
-  writeText('status' + (slot + 1), name + ' · ' + summary)
-  const id = 'effect' + (slot + 1)
-  show(id, !choose && !roll)
-  if (roll) {
-    const text = station.querySelector('.gold').firstChild
-    const label = player.bonus ? 'Roll +1 ' : 'Roll '
-    if (text.data !== label) text.data = label
-  }
-  if (!choose && !roll) {
-    const effect = b.effects[index]
-    const detail = stage === 'land' ? (effect || 'Landed') :
-      stage === 'roll' ? (b.rolled ? 'Ready!' : 'Waiting…') : stage === 'fork' ? 'Waiting…' : b.remaining[index] + ' left'
-    writeText(id, 'Rolled ' + die + bonus + ' · ' + detail)
-  }
-}
-
 function boardHUD() {
-  const { board, launch, fuel, fuelGoal } = party
-  const title = {drop:'Pick a drop zone', roll:board.rolled ? 'Dice in!' : 'Roll to move', move:'On the move', fork:'Route choice', land:'Up next · ' + games[party.round].title}
-  const pick = board.stage === 'drop' ? board.votes[seat] < 0 :
-    board.stage === 'fork' && board.remaining[seat] && nodes[party.players[seat].node].next.length > 1 && board.choices[seat] < 0
-  const verb = { touch: 'Tap', mouse: 'Click', keyboard: 'Keys', gamepad: 'Pad' }[controls.device]
-  const waiting = !shared() && !pick && ['drop', 'fork'].includes(board.stage)
-  const task = waiting ? 'Waiting for crew…' : pick && !shared() ?
-    (board.stage === 'drop' ? 'Drop zone' : 'Route') + ' · ' + verb + ' A / B' : title[board.stage]
-  writeText('task', task)
-  if (shared() && $('turn').dataset.task !== title[board.stage]) $('turn').dataset.task = title[board.stage]
-  writeText('brief', 'Fuel ' + fuel + '/' + fuelGoal + ' · ' + (launch ? 'Lap complete' : 'Reach the rocket'))
-  stationHUD(seat, 0)
-  if (shared()) stationHUD(1, 1)
+  circuit.draw(party, seat, controls.device)
 }
+
 function resizeCanvas() {
   const ratio = Math.min(devicePixelRatio, 1.5)
   const width = Math.round(canvas.clientWidth * ratio)
@@ -592,6 +519,11 @@ function move(x, z, index = seat) {
   if (seat) room.send({ type: 'input', ...local })
 }
 
+// A slow response to a stop must never select the fork on the same space.
+function decision(index) {
+  return party.phase === 'board' ? [party.leg,party.board.stage,party.board.arrived[index]].join('/') : ''
+}
+
 function press(key, choice = -1, index = seat) {
   if (!active()) return
   const local = inputs[index]
@@ -602,7 +534,7 @@ function press(key, choice = -1, index = seat) {
   }
   local[key] = key === 'choice' ? choice : true
   if (seat) {
-    room.send({ type: 'input', ...local })
+    room.send({ type: 'input', decision: decision(index), ...local })
     local.action = local.alt = false
     local.choice = -1
   }

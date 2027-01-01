@@ -8,6 +8,7 @@
   <link rel="preload" href="./art/lilita.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./practice.css">
+  <link rel="stylesheet" href="./board.css">
   <script type="module" src="./main.js"></script>
 </head>
 <body>
@@ -15,7 +16,6 @@
     <div id="lobby">
       <h1><img alt="Chibinauts!" src="./art/title.svg"><span>Party Patrol</span></h1>
       <div id="choices">
-        <p id="pitch">One planet · 17 minigames · 1–8 players</p>
         <button id="solo" class="gold">
           <svg viewBox="0 0 24 24"><path d="M5 3Q5 1 7 2L22 11Q24 12 22 13L7 22Q5 23 5 21Z"/></svg>
           Play solo <small>vs 3 bots</small>
@@ -35,6 +35,7 @@
             Practice
           </button>
         </div>
+        <button id="openRules" aria-haspopup="dialog">Board rules <span id="modeName">Orbit · 17 turns</span></button>
       </div>
       <div id="online" hidden>
         <form id="joinForm">
@@ -70,8 +71,9 @@
       <div id="path" aria-label="Voyage progress">
         <span id="turn"></span>
         <span id="brief"></span>
-        <span id="rewards">Bolt +1 fuel · Team target +2 fuel · Lap +3 VIP</span>
+        <span id="rewards"></span>
       </div>
+      <button id="chartButton" hidden aria-haspopup="dialog" title="Map and standings (G)">Map</button>
       <output id="clock"></output>
     </header>
     <section id="board" aria-label="Planet board">
@@ -84,7 +86,10 @@
               <button data-choice="0"><b>A</b><span></span></button>
               <button data-choice="1"><b>B</b><span></span></button>
             </div>
-            <button id="roll" class="gold">Roll <small>Space</small></button>
+            <div class="moves">
+              <button class="gear" hidden><span></span><small></small></button>
+              <button id="roll" class="gold">Roll <small>Space</small></button>
+            </div>
             <output id="effect1"></output>
           </div>
           <div id="pilot2" class="station p1" hidden>
@@ -93,7 +98,10 @@
               <button data-choice2="0"><b>8</b><span></span></button>
               <button data-choice2="1"><b>9</b><span></span></button>
             </div>
-            <button id="roll2" class="gold">Roll <small>Enter</small></button>
+            <div class="moves">
+              <button class="gear" hidden><span></span><small></small></button>
+              <button id="roll2" class="gold">Roll <small>Enter</small></button>
+            </div>
             <output id="effect2"></output>
           </div>
         </div>
@@ -116,6 +124,7 @@
     <section id="intro">
       <h2 id="title"></h2>
       <p id="goal"></p>
+      <p id="stakes"></p>
       <p id="introHint" class="hint"></p>
       <output id="count"></output>
     </section>
@@ -130,5 +139,27 @@
       <p id="finishHint" class="hint"></p>
     </section>
   </main>
+  <dialog id="boardRules" aria-labelledby="ruleTitle">
+    <form method="dialog"><h2 id="ruleTitle">Board rules</h2><button class="paper">Back</button></form>
+    <p>1–8 players · Pick a tour for solo, shared play or the room you host.</p>
+    <div id="variants"></div>
+    <p><strong>Win Mission VIP</strong> by collecting the most solar cores ◆. Pass the gold diamond to buy one for 20 credits. It moves after each sale. Credits break ties, then points. Complete a lap and fill the fuel tank together.</p>
+    <p><strong>Gear</strong> cycles through your items before you roll. A Dial lets you pick a number. Twin adds a die. Guard blocks one raid or slip. Magnet takes credits. Tow boosts both wingmates. Visit striped shops to restock.</p>
+    <p><strong>Find Pip</strong> to challenge the crew. Win the next game to double your credit pads and buy two cores for three turns. The finder wins ties. Catch the carrier to take Pip.</p>
+    <p><strong>Final three turns</strong> bring 12-credit cores, half-price gear, double stakes on blue and red pads, and duels when rivals meet. Open Map during play to inspect any space.</p>
+  </dialog>
+  <dialog id="atlas" aria-labelledby="chartTitle">
+    <form method="dialog"><h2 id="chartTitle"></h2><button class="paper">Back</button></form>
+    <p id="chartCopy"></p>
+    <div class="chartColumns">
+      <div>
+        <svg id="chartMap" viewBox="0 0 368 238" aria-label="Select a space to inspect it"></svg>
+        <p id="spotInfo" aria-live="polite"></p>
+      </div>
+      <div id="chartList"></div>
+    </div>
+    <strong>Tap a space to inspect it · $ Shop · P Pip · ◆ Core</strong>
+    <p>The lit bridge pays 6 credits on the way through. Exclamation pads shift the next bridge. Blue and red sides compete for 3 extra credits on average score. Open the rules before a voyage for item effects.</p>
+  </dialog>
 </body>
 </html>

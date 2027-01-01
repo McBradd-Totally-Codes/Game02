@@ -1,0 +1,97 @@
+/* Solar Circuit */
+#choices #openRules {
+  order:-1;align-items:center;justify-content:space-between;min-height:36px;line-height:1.1;
+  padding:.47em .85em;background:#102156eb;color:white;box-shadow:0 3px #0c1339;
+  border:2px solid #81ddff;border-radius:2em;font-size:clamp(13px,2.3vmin,22px)
+}
+#modeName {color:#ffda51;text-transform:none}
+#openRules::after {content:"›";font-size:1.45em;line-height:.6}
+dialog {
+  width:min(94vw,40em);max-height:94dvh;padding:0 1em 1em;overscroll-behavior:contain;
+  border:3px solid #76ddff;border-radius:1.3em;background:#152864;color:white;
+  font-size:clamp(16px,2.4vmin,24px);line-height:1.25
+}
+dialog::backdrop {background:#090c29ca}
+dialog h2 {font-size:1.55em}
+dialog p {margin:.7em 0;text-shadow:none;text-wrap:pretty}
+dialog strong {font-weight:400;color:var(--sun)}
+dialog form {position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;
+  padding:.75em 0;background:#152864}
+dialog button {font-size:.95em;min-height:42px}
+#variants {display:grid;grid-template-columns:1fr 1fr;gap:.85em}
+#variants button {flex-direction:column;padding:.85em .55em}
+#variants button[aria-pressed=true] {background:var(--sun)}
+#variants small {font-size:.9em;text-wrap:balance;line-height:1.16;text-transform:none}
+#chartMap {display:block;width:100%;touch-action:manipulation;overflow:visible;cursor:pointer;
+  background:#0c1741;border-radius:1em;font:14px Lilita,system-ui}
+#chartMap .selected circle {stroke:var(--sun);stroke-width:4}
+.chartColumns {display:grid;grid-template-columns:3fr 2fr;align-items:start;gap:1em}
+#chartList {display:grid;gap:.36em;font-size:.9em}
+#chartList div {color:var(--player,var(--cream));white-space:pre-wrap}
+#spotInfo {color:var(--sun);min-height:2.6em}
+#party:has(#board:not([hidden])) header {align-items:flex-start}
+#chartButton {font-size:clamp(15px,2.2vmin,22px);min-height:40px;margin-left:auto}
+#chartButton + #clock {margin-left:.35em}
+#chartButton[hidden] + #clock {margin-left:auto}
+#party:has(#board:not([hidden])) #path {left:50%;pointer-events:none}
+#party:has(#board:not([hidden])) #rewards {display:block}
+#routes .moves {display:flex;justify-content:center;gap:.42em}
+.moves:has(.gold[hidden]) {display:none}
+#routes .gear {font-size:clamp(15px,2.6vmin,26px);min-width:7em}
+#routes .gear small {font-size:max(.62em,12px)}
+#routes .station .gold {padding-inline:.98em}
+#stakes {color:#ffe574;font-size:clamp(14px,2.3vmin,24px);max-width:95vw}
+#stakes:empty {display:none}
+#totals b {font-variant-numeric:tabular-nums}
+#party.circuitGame #totals {width:min(94vw,21em);font-size:clamp(15px,2.65vmin,24px)}
+#party.circuitGame #totals div {gap:.5em;align-items:center}
+#party.circuitGame #next {max-width:96vw;text-wrap:balance}
+#party.circuitGame #totals .mine {outline:2px solid white}
+@media (min-width:540px),(orientation:landscape) {
+  #party.circuitGame.largeCrew #totals {width:min(96vw,43em)}
+}
+@media (max-width:680px) {
+  #party:has(#board:not([hidden])) #path {top:0}
+  #party:has(#board:not([hidden])) #brief {margin-top:1.85em;background:var(--ink);border-radius:1em;padding:.18em .62em;font-size:14px}
+  #party:has(#board:not([hidden])) #rewards {margin-top:.2em;font-size:13px;border-radius:1em;padding:0 .5em}
+  #board.shared .moves {flex-wrap:wrap}
+  #routes .gear {min-width:0}
+  #party.circuitGame #totals {font-size:15px}
+  .chartColumns {grid-template-columns:1fr;gap:0}
+}
+@media (max-width:415px) {
+  #party:has(#board:not([hidden])) :is(#chartButton,#exit,#mute) {padding-inline:.39em;font-size:14px}
+  #party:has(#board:not([hidden])) #turn {font-size:14px}
+  #variants {grid-template-columns:1fr}
+}
+@media (max-width:480px) {
+  #board.shared .moves button {font-size:14px;padding-inline:.6em}
+  #board.shared .station p {max-width:42vw;text-wrap:balance}
+}
+@media (max-height:480px) and (orientation:landscape) {
+  #party:has(#board:not([hidden])) #rewards {font-size:12px;margin:0;padding:0 .36em}
+  #party:has(#board:not([hidden])) #brief {margin-top:.1em;font-size:13px;padding:0}
+  #party:has(#board:not([hidden])) #turn {font-size:15px}
+  #party:has(#board:not([hidden])) #turn::after {content:none}
+  #party:has(#board:not([hidden])) #path {top:0}
+  #party.circuitGame #podium {gap:4px}
+  #party.circuitGame #totals div {padding:.15em .42em}
+  #party.circuitGame #next {font-size:13px}
+  #board.shared .moves button {font-size:14px;padding-inline:.58em}
+  #board.shared #stations {width:100%}
+  #choices #openRules {min-height:30px;padding-block:.28em}
+}
+@media (max-height:385px) and (orientation:landscape) {
+  #board:not(.shared) #routes {gap:.65em}
+  #board:not(.shared) #task {max-width:7em;font-size:16px}
+  #party.circuitGame #totals {font-size:14px}
+  #party.circuitGame #result {font-size:25px}
+  #party.circuitGame #finish button {min-height:36px}
+  #party.circuitGame #finishHint {font-size:12px}
+}
+@media (max-width:545px) and (orientation:landscape) {
+  #party:has(#board:not([hidden])) #rewards {margin-top:.45em}
+  #party:has(#board:not([hidden])) #path {top:2px}
+  #party:has(#board:not([hidden])) :is(#chartButton,#exit,#mute) {padding-inline:.4em}
+  #board.shared .station p {font-size:13px;max-width:46vw}
+}

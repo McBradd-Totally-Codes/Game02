@@ -50,8 +50,9 @@ function buttonParts() {
   const center=new T.CircleGeometry(.623,36)
   center.rotateX(-Math.PI/2)
   center.translate(0,.229,0)
-  const stripe=rings([[.797,-.13,1,0],[.797,-.102,1,0]])
-  return {base,enamel,face,center,stripe}
+  const stripe=rings([[.801,-.19,1,0],[.801,-.145,1,0]])
+  const foot=rings([[.795,-.42,1,0],[.817,-.39,.77,.63],[.817,-.35,1,0],[.795,-.328,.67,.74]])
+  return {base,enamel,face,center,stripe,foot}
 }
 
 function stamp(points,bevel=.021) {
@@ -130,8 +131,13 @@ export function roads(root,{build,glow,satin,starGeometry}) {
   for(const geo of [...Object.values(parts),plinth,edging,track]) {
     if(!geo.attributes.uv)geo.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(geo.attributes.position.count*2),2))
   }
+  const shine=new T.Shape()
+  shine.moveTo(-.49,-.21)
+  shine.quadraticCurveTo(-.473,.298,-.03,.53)
+  shine.quadraticCurveTo(-.521,.427,-.49,-.21)
+  const glint=new T.ExtrudeGeometry(shine,{depth:.001,bevelEnabled:false,curveSegments:7})
   const material=satin.clone()
-  material.roughness=.38
+  material.roughness=.425
   build(root,({add})=>{
     for(const [index,n] of nodes.entries()) {
       const {x,y,z,type}=n
@@ -139,7 +145,7 @@ export function roads(root,{build,glow,satin,starGeometry}) {
         const end=nodes[j],dx=end.x-x,dz=end.z-z,dy=end.y-y
         const length=Math.hypot(dx,dz,dy), angle=Math.atan2(dx,dz)
         const pitch=-Math.asin(dy/length)
-        const paint=type==='fork'?routes[k]:0xffde92
+        const paint=type==='fork'?routes[k]:0xffcf7e
         const bridge=type!=='fork'&&(Math.abs(dx)>2.28||Math.abs(x)<1.66||Math.abs(z)<.91)
         const section=(g,c)=>add(g,c,x+dx/2,y+dy/2,z+dz/2,1,1,length,pitch,angle)
         section(plinth,0x553051)
@@ -157,12 +163,76 @@ export function roads(root,{build,glow,satin,starGeometry}) {
       const layer=(geo,color)=>add(geo,color,x,y,z,1,1,1)
       layer(parts.base,ink)
       layer(parts.stripe,gold)
+      layer(parts.foot,0x5364a1)
       layer(parts.enamel,pearl)
       layer(parts.face,colors[type])
       layer(parts.center,colors[type])
+      const tint=new T.Color(colors[type]).lerp(new T.Color(pearl),.41)
+      add(glint,tint,x,y+.231,z,1,1,1,-Math.PI/2)
       mark(add,n,icons)
     }
   },material)
   return s=>gateArrows.forEach((arrow,i)=>{arrow.visible=i!==s.circuit.sun})
 }
 
+// A thin chasing light and a step badge keep the pad symbol readable.
+// When two branches converge, label the earliest step and still light the
+// true final space when an exact roll takes the longer branch.
+export function trailLights(root) {
+  const rim=new T.TorusGeometry(.86,.043,6,40)
+  rim.rotateX(-Math.PI/2)
+  const colors=[0x62faff,0xff8a66,0xfff5c4]
+  const inks=colors.map(color=>new T.MeshBasicMaterial({color}))
+  const badges=new Map()
+  function label(step) {
+    if(!badges.has(step)){
+      const canvas=document.createElement('canvas')
+      canvas.width=canvas.height=96
+      const c=canvas.getContext('2d')
+      c.beginPath()
+      c.arc(48,48,44,0,Math.PI*2)
+      c.fillStyle='#101938'
+      c.fill()
+      c.strokeStyle='white'
+      c.lineWidth=8
+      c.stroke()
+      c.fillStyle='white'
+      c.font='bold '+(step>9?54:65)+'px system-ui'
+      c.textAlign='center'
+      c.fillText(step,48,step>9?67:71)
+      const map=new T.CanvasTexture(canvas)
+      map.colorSpace=T.SRGBColorSpace
+      badges.set(step,map)
+    }
+    return badges.get(step)
+  }
+  const pads=nodes.map(({x,y,z})=>{
+    const ring=new T.Mesh(rim,inks[0])
+    const pip=new T.Sprite(new T.SpriteMaterial({depthTest:false,depthWrite:false}))
+    ring.position.set(x,y+.19,z)
+    pip.position.set(x+.59,y+.25,z+.59)
+    pip.renderOrder=5
+    root.add(ring,pip)
+    return {ring,pip}
+  })
+  return (s,t,{routes,unit})=>{
+    const b=s.board
+    pads.forEach(({ring,pip},id)=>{
+      const first=routes[0].get(id),second=routes[1]?.get(id)
+      const step=first||second
+      ring.visible=!!step
+      pip.visible=!!step && b.stage==='roll' && !s.local && unit>=22
+      if(!step)return
+      const end=first?.end||second?.end
+      const index=first?(second?2:0):1
+      ring.material=inks[index]
+      const wave=Math.max(0,Math.sin(4*t-step.step*.92))**6
+      ring.scale.setScalar(1+.061*wave+(end?.055:0))
+      if(pip.visible){
+        pip.material.map=label(step.step)
+        pip.material.color.setHex(end?0xffde68:colors[index])
+        pip.scale.setScalar(Math.min(30,Math.max(18,unit*.47))/unit)
+      }
+    })
+  }
+}

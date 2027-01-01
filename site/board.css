@@ -156,3 +156,55 @@ dialog button {font-size:.95em;min-height:42px}
   #atlas #spotInfo {margin:.35em 0;font-size:14px}
   #atlas #chartList {grid-area:1/2;font-size:13px}
 }
+
+/* Keep fingers off the route and let the diorama run behind the HUD. */
+#party:has(#board:not([hidden])) #stage {touch-action:none;cursor:grab}
+#boardCamera {
+  position:absolute;right:max(var(--edge),env(safe-area-inset-right));top:50%;
+  transform:translateY(-50%);display:grid;gap:10px;z-index:1
+}
+#boardCamera button {
+  width:clamp(44px,6vmin,58px);aspect-ratio:1;min-height:0;padding:0;
+  border-radius:50%;background:var(--cream);color:var(--ink)
+}
+#boardCamera svg {width:57%;height:57%;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round}
+#boardCamera #follow {background:var(--cyan)}
+#boardCamera #follow.manual {background:var(--sun)}
+#board::before {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(to bottom,#090f32cf,transparent 23%,transparent 74%,#090f32e8)
+}
+#party:has(#board:not([hidden])) #path {filter:drop-shadow(0 1px 3px #091433ab)}
+#board #task,#board .station p,#board .station output {text-shadow:0 1px 2px var(--ink),0 0 5px var(--ink)}
+#board .station p,#board .station output {padding:.18em .68em;border-radius:1em;background:#101a43ed}
+@media(max-height:425px) {
+  #boardCamera {gap:7px;top:45%}
+  #boardCamera button {width:38px}
+  #board .station p,#board .station output {padding:.12em .35em}
+}
+@media(max-height:315px) {
+  #boardCamera {top:calc(50% - 5px);gap:6px}
+  #boardCamera button {width:33px;border-width:2px}
+}
+#greeting {
+  position:absolute;pointer-events:none;transform:translateX(-50%);padding:.28em .68em;
+  border-radius:1em;border:2px solid var(--ink);box-shadow:0 3px var(--ink);
+  font-size:clamp(15px,2.5vmin,22px);color:#a82c58;background:#fff3d4
+}
+@media(min-width:920px) and (min-height:530px) {
+  #party:has(#board:not([hidden])) #path {
+    display:flex;justify-content:center;flex-wrap:wrap;align-items:center;
+    gap:.35em .65em;max-width:calc(100vw - 310px)
+  }
+  #party:has(#board:not([hidden])) :is(#brief,#rewards) {margin:0}
+  #party:has(#board:not([hidden])) #race {margin:0;flex-basis:100%}
+  #board.shared #stations {width:100%}
+  #board:not(.shared) #routes {display:flex;align-items:center;justify-content:center;gap:1.2em}
+  #board:not(.shared) #stations {width:auto;max-width:56%}
+  #board:not(.shared) #task {max-width:42%;text-wrap:balance}
+  #party.largeCrew:has(#board:not([hidden])) #race {display:grid;grid-template-columns:repeat(4,auto);justify-content:center}
+  #party.largeCrew:has(#board:not([hidden])) #race span {justify-content:center}
+}
+@media(max-width:480px) {
+  #board.shared .station p {padding:.13em .21em}
+}

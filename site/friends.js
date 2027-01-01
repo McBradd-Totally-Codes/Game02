@@ -3,8 +3,10 @@ import { nodes } from './planet.js'
 
 const ink=0x271735, milk=0xfff8df, pink=0xff7a94, gold=0xffbd36, mint=0x36e8ac
 const sides=[-1,1]
+const bounceHeights=[.38,.26,.19,.46,.41,.32]
 const sphere=new T.SphereGeometry(1,16,12)
 const small=new T.SphereGeometry(1,10,8)
+const visor=new T.SphereGeometry(1,28,16)
 const cone=new T.ConeGeometry(1,1,9)
 const arch=new T.TorusGeometry(1,.23,6,10,Math.PI)
 const star=new T.Shape()
@@ -24,7 +26,7 @@ function parts({add}){
   const ball=(c,x,y,z,r,h=r,d=r,roll=0)=>add(r<.1?small:sphere,c,x,y,z,r,h,d,0,0,roll)
   const point=(c,x,y,z,r,h,roll=0)=>add(cone,c,x,y,z,r,h,r,0,0,roll)
   const charm=(c,x,y,z,r,roll=0)=>add(badge,c,x,y,z,r,r,r,0,0,roll)
-  return {ball,point,charm}
+  return {ball,point,charm,add}
 }
 
 function mango({ball,point}){
@@ -91,25 +93,25 @@ function sugar({ball}){
     ball(c,x,y,.36,.033,.064,.033,.56)
   }
 }
-function nova({ball,charm}){
+function nova({ball,charm,add}){
   for(const side of sides){
     ball(0xffc345,side*.459,.083,-.073,.109,.207,.12)
     ball(milk,side*.567,.193,-.139,.12,.241,.081,-side*.87)
   }
-  ball(0x255188,0,.006,.215,.479,.384,.264)
-  ball(0x115277,0,.006,.255,.45,.35,.243)
+  add(visor,0x255188,0,.006,.236,.479,.384,.252)
+  add(visor,0x115277,0,.006,.272,.449,.35,.23)
   ball(0x209da8,0,.558,-.022,.039,.281,.04,.16)
   charm(gold,-.052,.762,-.022,.162,.31)
 }
 
 const cast=[
   // Name, X, Z, ground, coat, feet, accessory, pose
-  ['Mango',-4.65,4.48,-.264,0xffdb48,0xf98128,mango,0],
+  ['Mango',-5.35,4.53,-.264,0xffdb48,0xf98128,mango,0],
   ['Coral',-7.52,2.8,-.264,0xff82a9,0xff4672,coral,1],
   ['Snow',-7.32,-2.78,.06,0xfff9ec,0xb1dffc,snow,2],
   ['Ember',3.99,-3.86,.055,0x8859cd,0x543797,ember,3],
   ['Sugar',6.18,3.92,-.15,0xffbcdb,0xf466a6,sugar,4],
-  ['Nova',-1.22,.03,.052,0x59ece6,0x2cb4bd,nova,5]
+  ['Nova',-1.43,.37,.052,0x59ece6,0x2cb4bd,nova,5]
 ]
 
 export function friends(root,{build,group,glow,satin}){
@@ -126,6 +128,7 @@ export function friends(root,{build,group,glow,satin}){
     const object=group(body)
     object.rotation.x=-.78
     const robot=index===5
+    const iris=robot?0x39aafa:index===0?0x926043:index===4?0xab427d:0x65447c
     const eyes=group(object,0,.054)
     const happy=group(object,0,.054)
     const wings=sides.map(side=>{
@@ -162,7 +165,7 @@ export function friends(root,{build,group,glow,satin}){
       for(const side of sides){
         const x=.202*side
         ball(robot?0x65ffff:ink,x,0,.45,.095,index===2?.113:.132,.049)
-        ball(robot?0x39aafa:index===0?0x926043:index===4?0xab427d:0x65447c,x,-.059,.485,.066,.048,.018)
+        ball(iris,x,-.059,.485,.066,.048,.018)
         ball(0xffffff,x-.021,.049,.496,.037,.044,.014)
         ball(milk,x+.03,-.023,.5,.017)
       }
@@ -196,9 +199,13 @@ export function friends(root,{build,group,glow,satin}){
       const phase=t*3+index*2
       const wave=age<1?Math.sin(Math.PI*age):0
       const jump=age<.65?Math.sin(Math.PI*age/.65):0
-      const bounce=[.38,.26,.19,.46,.41,.32][index]
+      const bounce=bounceHeights[index]
       body.position.y=.59+jump*bounce
+      // Sugar bounds twice, while Nova hovers between waves.
+      if(index===4 && age>.65 && age<1.14)body.position.y+=.24*Math.sin(Math.PI*(age-.65)/.49)
+      if(robot)body.position.y+=.052*(1+Math.sin(phase))
       body.rotation.z=.042*Math.sin(phase)+.14*wave*Math.sin(age*14)
+      object.rotation.z=(index===2?.107:.061)*Math.sin(phase*.64)+wave*.081*Math.sin(age*9)
       body.scale.y=1+.023*Math.sin(phase)+.044*jump
       body.scale.x=1-.023*Math.sin(phase)-.032*jump
       object.rotation.y+=(look-object.rotation.y)*Math.min(1,elapsed*9)
@@ -209,7 +216,9 @@ export function friends(root,{build,group,glow,satin}){
       wings.forEach((arm,i)=>{
         const side=sides[i]
         const amplitude=index===0||robot ? .36 : .16
-        arm.rotation.z=side*(amplitude*Math.sin(phase*1.6)+wave*(1.72+.45*Math.sin(age*20+i)))
+        const greeting=index===2 && i===0 ? .24 : 1.72
+        const flutter=index===0 ? 27 : 20
+        arm.rotation.z=side*(amplitude*Math.sin(phase*1.6)+wave*(greeting+.45*Math.sin(age*flutter+i)))
         const icon=hearts[i]
         const u=(age-i*.12)/1.2
         icon.visible=u>0 && u<1

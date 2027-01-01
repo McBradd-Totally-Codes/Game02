@@ -2,8 +2,10 @@ import * as T from './vendor/three.js'
 import { nodes } from './planet.js'
 
 const tau = 2*Math.PI
+const sparkleCount = 160
 const sea = -.43
 const count = 128
+const radiusX = 12.16, radiusZ = 10.18
 const mix = (a,b,t) => new T.Color(a).lerp(new T.Color(b),t)
 const clamp = t => Math.min(1,Math.max(0,t))
 
@@ -25,7 +27,7 @@ const regions = [
   },{
     center: [5.7,3.9], y: -.15,
     colors: [0xdf8ade,0xffb6d1,0xffc8bf,0xb865c7,0x71418f],
-    coast: [[2.31,1.79],[5.62,1.28],[7.42,.45],[9.1,.23],[10.55,1.28],[10.36,3.76],[8.24,6.22],[6.25,8.24],[4.6,8.36],[2.1,6.98],[.56,4.98],[1.34,3.04]]
+    coast: [[2.31,1.79],[5.62,1.28],[7.42,.45],[9.1,.23],[10.55,1.28],[10.36,3.76],[8.24,6.22],[6.55,8.66],[4.17,8.69],[2.1,6.98],[.56,4.98],[1.34,3.04]]
   }
 ]
 
@@ -48,12 +50,11 @@ function surface(root,material) {
     geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
     geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
     geometry.setIndex(indices)
-    geometry.computeVertexNormals()
     const mesh=new T.Mesh(geometry,material)
     root.add(mesh)
     return mesh
   }
-  return {point,join,finish,indices}
+  return {point,join,finish}
 }
 
 function shadow(x,z) {
@@ -69,7 +70,7 @@ function shadow(x,z) {
   return clamp(1-distance/.52)
 }
 
-function coast({coast,center:[cx,cz]}) {
+function coast({coast}) {
   const curve=new T.Shape()
   coast.forEach(([x,z],i)=>{
     const a=coast[(i+coast.length-1)%coast.length]
@@ -82,7 +83,7 @@ function coast({coast,center:[cx,cz]}) {
     const tangent=Math.atan2(b.y-a.y,b.x-a.x)
     const ripple=Math.sin(i*.39)+.6*Math.sin(i*.71)
     const nx=Math.sin(tangent), nz=-Math.cos(tangent)
-    return {x:x+nx*ripple*.047,z:z+nz*ripple*.047,nx,nz,cx,cz,ripple}
+    return {x:x+nx*ripple*.047,z:z+nz*ripple*.047,nx,nz,ripple}
   })
 }
 
@@ -111,6 +112,7 @@ function land(mesh,region,edge) {
     const ring=edge.map(({x,z,nx,nz,ripple})=>{
       const offset=width*(1+.21*ripple)
       const c=mix(color,deep,.15*clamp(.5-.45*ripple)+.42*shadow(x,z))
+      if(height<-.25)c.multiplyScalar(.8)
       return mesh.point(x+nx*offset,y+height,z+nz*offset,c)
     })
     mesh.join(prev,ring)
@@ -120,16 +122,17 @@ function land(mesh,region,edge) {
 
 function ocean(mesh,edges) {
   const points=edges.flat()
-  const center=mesh.point(0,sea,0,new T.Color(0x178ad2))
+  const center=mesh.point(0,sea,0,new T.Color(0x206bc2))
   let prev=edges[0].map(()=>center)
   for(let k=1;k<=29;k++){
     const ring=prev.map((_,i)=>{
       const a=i*tau/count, r=k/29
-      const x=12.23*r*Math.cos(a), z=9.56*r*Math.sin(a)
+      const x=radiusX*r*Math.cos(a), z=radiusZ*r*Math.sin(a)
       let d=3
       for(const p of points) d=Math.min(d,(x-p.x)**2+(z-p.z)**2)
       const lagoon=clamp(1-Math.sqrt(d)*.67)
-      const color=mix(0x1674cb,0x2bcde6,lagoon).lerp(new T.Color(0x73f5e8),lagoon**4)
+      const color=mix(0x206bc2,0x2bcde6,lagoon).lerp(new T.Color(0x73f5e8),lagoon**4)
+      color.lerp(new T.Color(0x2566b9),clamp((r-.92)*12))
       color.multiplyScalar(.93+.06*Math.sin(x*2+z*3)+.05*Math.cos(x-z*4))
       return mesh.point(x,sea,z,color)
     })
@@ -139,12 +142,12 @@ function ocean(mesh,edges) {
   for(const [r,y,color] of [
     [1.008,-.46,0x86f7f7],[1.013,-.53,0x42d8f9],[1.01,-.65,0x37a9f0],
     [1,-.76,0x326bcd],[.985,-.83,0x244da8],[.962,-.89,0x6eaafa],
-    [.953,-.96,0x375da8],[.91,-1.21,0x28347f],[.8,-1.78,0x1e2e65],
-    [.62,-2.31,0x222157],[.38,-2.72,0x151b49],[0,-2.88,0x151b49]
+    [.953,-.96,0x375da8],[.946,-1.21,0x28347f],[.905,-1.78,0x1e2e65],
+    [.78,-2.31,0x222157],[.38,-2.72,0x151b49],[0,-2.88,0x151b49]
   ]){
     const ring=prev.map((_,i)=>{
       const a=i*tau/count
-      return mesh.point(12.23*r*Math.cos(a),y,9.56*r*Math.sin(a),new T.Color(color))
+      return mesh.point(radiusX*r*Math.cos(a),y,radiusZ*r*Math.sin(a),new T.Color(color))
     })
     mesh.join(prev,ring)
     prev=ring
@@ -190,10 +193,15 @@ export function islands(root,{build,group,glow,satin}) {
     disk(0x23739d,0,.011,.814,1.92,.082)
     ring(0x8dffff,0,.059,.814,1.83,.055)
     ring(0x93d5ee,0,.058,.814,1.21,.026)
+    for(let i=0;i<16;i++){
+      const a=i*tau/16
+      add(stone,0x84fffe,1.91*Math.sin(a),-.052,.814+1.91*Math.cos(a),.076,.049,.076)
+    }
     edges.forEach((edge,k)=>{
       for(let i=2;i<count;i+=13){
         const {x,z,nx,nz}=edge[i]
-        const r=.11+.07*Math.sin(i*8+k)
+        if(Math.hypot((x+.66*nx)/radiusX,(z+.66*nz)/radiusZ)>.99)continue
+        const r=.14+.055*Math.sin(i*8+k)
         add(stone,regions[k].colors[3],x+.49*nx,sea+.015,z+.49*nz,r,r*.82,r*.74,0,i)
         add(stone,regions[k].colors[2],x+.65*nx,sea+.018,z+.65*nz,.067,.053,.08,0,i)
       }
@@ -202,18 +210,24 @@ export function islands(root,{build,group,glow,satin}) {
   const animate=surf(root,edges,glow)
   const gleams=group(root)
   const flash=new T.DodecahedronGeometry(1)
-  build(gleams,({add})=>{
-    for(let i=0;i<160;i++){
-      const a=2.4*i, r=.17+.816*Math.sqrt(i/160)
-      const x=12.23*r*Math.cos(a),z=9.56*r*Math.sin(a)
-      const size=.035+.032*Math.sin(i*1.52)
-      add(flash,0xb5faff,x,0,z,size,.006,.016)
+  const flecks=build(gleams,({add})=>{
+    for(let i=0;i<sparkleCount;i++){
+      const a=2.4*i, r=.17+.816*Math.sqrt(i/sparkleCount)
+      const x=radiusX*r*Math.cos(a),z=radiusZ*r*Math.sin(a)
+      const size=.055+.04*Math.sin(i*1.52)
+      add(flash,0xc8ffff,x,0,z,size,.006,.021)
     }
   },glow)
+  gleams.position.y=sea+.011
+  const colors=flecks.geometry.attributes.color
+  const perFlash=colors.count/sparkleCount
   return (s,t)=>{
     animate(t)
-    gleams.position.y=sea+.011
-    gleams.scale.y=.8+.2*Math.sin(t*2.2)
+    for(let i=0;i<sparkleCount;i++){
+      const brightness=.78+.22*Math.cos(i*3.14+t*2.7+Math.sin(i*2.4))
+      for(let j=0;j<perFlash;j++)colors.setXYZ(i*perFlash+j,brightness*.61,brightness,brightness)
+    }
+    colors.needsUpdate=true
   }
 }
 

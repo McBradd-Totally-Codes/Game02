@@ -1,6 +1,6 @@
 import { createParty, createPractice, stepParty, jumpCue } from './game.js'
 import { beatOpen } from './events.js'
-import { drawWorld, groundPoint } from './world.js'
+import { drawWorld, groundPoint, resetBoardCamera } from './world.js'
 import { actionLabel, bindings, createControls, motionHint, padCode, prompt, sharedPrompt } from './input.js'
 import { mountPractice } from './practice.js'
 import { openRoom } from './net.js'
@@ -254,6 +254,7 @@ $('joinForm').onsubmit = event => {
 }
 
 function start(state) {
+  resetBoardCamera(canvas)
   document.activeElement.blur()
   controls.reset()
   phase = null
@@ -443,7 +444,7 @@ function boardHUD() {
 }
 
 function resizeCanvas() {
-  const ratio = Math.min(devicePixelRatio, 1.5)
+  const ratio = Math.min(devicePixelRatio, party?.phase === 'board' ? 2 : 1.5)
   const width = Math.round(canvas.clientWidth * ratio)
   const height = Math.round(canvas.clientHeight * ratio)
   if (!width || !height) return

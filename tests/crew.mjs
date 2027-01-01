@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { onlineBrief } from './online-brief.mjs'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { games } from '../site/catalog.js'
@@ -213,6 +214,7 @@ export async function voyage(url, count, mode = 'orbit') {
         else await page.keyboard.press(String(choice + 1))
       }
     })
+    await onlineBrief(crew, leg)
     await phase('play', leg)
     const s = await state(host)
     if (mode === 'chart' && leg + 1 < s.lineup.length) {
@@ -1266,6 +1268,8 @@ export async function voyage(url, count, mode = 'orbit') {
     await everyone(page => page.click('#again'))
     await phase('board', 0)
     for (const next of await everyone(state)) {
+      assert.ok(next.voyageId && next.voyageId !== final.voyageId)
+      assert.ok(!('readySeats' in next))
       checkReset(next)
       checkWeatherReset(next)
       checkDockReset(next, undefined, 0)

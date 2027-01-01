@@ -1,3 +1,4 @@
+import { readyCrew } from './ready-crew.mjs'
 import assert from 'node:assert/strict'
 import { createParty, createPractice, stepParty } from '../site/game.js'
 import { games as catalog } from '../site/catalog.js'
@@ -316,6 +317,7 @@ function registeredRound(id, humans, mode, policy) {
     s.seed = 42
     const rolls = Array.from({ length: humans }, (_, i) => ({ choice: i % 2, action: true }))
     for (let i = 0; s.phase === 'board' && i < 1200; i++) stepParty(s, rolls, 1 / 60)
+    readyCrew(s)
   }
   assert.equal(s.phase, 'ready')
   assert.equal(s.id, id)

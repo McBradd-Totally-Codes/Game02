@@ -722,6 +722,14 @@ async function checkShared(page, game) {
   for (let i = 0; i < 40; i++) {
     const state = await page.evaluate(() => getParty())
     if (state.phase === 'play') break
+    if (state.phase === 'brief') {
+      assert.deepEqual(state.readySeats, [false, false, true, true])
+      await page.keyboard.press('Space')
+      assert.deepEqual(await page.evaluate(() => getParty().readySeats), [true, false, true, true])
+      await page.keyboard.press('Enter')
+      assert.equal(await page.evaluate(() => getParty().phase), 'ready')
+      continue
+    }
     const stage = state.board.stage
     if (state.phase === 'board' && ['drop', 'fork', 'stop', 'roll'].includes(stage)) {
       const keys = stage === 'roll' ? ['Space', 'Enter'] : ['a', '8']

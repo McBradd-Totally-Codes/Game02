@@ -145,6 +145,14 @@ try {
   const p=await page.evaluate(()=>read().players[0])
   assert.equal(p.credits,credits-8)
   assert.deepEqual(p.gear,['twin'])
+  // An idle solo pilot gets all 30 seconds in a real, unscaled browser.
+  await page.waitForFunction(()=>read().phase==='brief')
+  const opened=await page.evaluate(()=>({time:performance.now(),remaining:read().remaining}))
+  assert.ok(opened.remaining>29 && opened.remaining<=30)
+  await page.waitForFunction(()=>read().phase==='ready',null,{timeout:35000})
+  const elapsed=await page.evaluate(start=>performance.now()-start,opened.time)
+  assert.ok(elapsed>=opened.remaining*1000-100,'The briefing ended early at '+elapsed+' ms')
+  await page.waitForFunction(()=>read().phase==='play')
   await page.close()
   page=await openPage({hasTouch:true,isMobile:true})
   for (const [width,height] of [[320,568],[360,640],[480,275],[568,320],[810,1080]]) {
@@ -203,6 +211,11 @@ try {
   const {id:voted,title}=options[a===b?choices[captain]:Number(b>a)]
   assert.equal(await page.evaluate(()=>read().round),voted)
   assert.equal(await page.locator('#task').textContent(),'Next · '+title)
+  await page.waitForFunction(()=>read().phase==='brief')
+  assert.equal(await page.textContent('#briefTitle'),title)
+  assert.deepEqual(await page.evaluate(()=>read().readySeats),[false,true,true,true])
+  await capture('charted-guide')
+  await page.tap('#ready')
   await page.waitForFunction(()=>read().phase==='ready')
   await page.waitForFunction(()=>read().phase==='play')
   assert.equal(await page.evaluate(()=>read().round),voted)
@@ -223,7 +236,7 @@ try {
     let t=now(), prev=t
     performance.now=()=>{
       const n=now()
-      t+=(n-prev)*(read()?.phase==='board'?1:18)
+      t+=(n-prev)*(['board','brief','ready'].includes(read()?.phase)?1:18)
       prev=n
       return t
     }
@@ -245,6 +258,12 @@ try {
       decisions.add(key)
       await choose(0)
     }
+    await page.waitForFunction(n=>read().leg===n&&read().phase==='brief',leg)
+    const round=await page.evaluate(()=>read().round)
+    assert.equal(await page.textContent('#briefTitle'),games[round].title)
+    await page.tap('#ready')
+    await page.waitForFunction(()=>read().phase==='ready')
+    await page.waitForFunction(()=>read().phase==='play')
   }
   await page.locator('#finish:visible').waitFor()
   await capture('final')

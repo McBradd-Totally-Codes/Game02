@@ -6,7 +6,7 @@ const browser = await chromium.launch()
 const url = process.argv[2] || 'http://localhost:8000/'
 
 // Keep the real input handlers, host queue and simulations. Start at the
-// countdown, and control when a guest packet arrives relative to a 60 Hz tick.
+// briefing or countdown and deliver guest packets relative to a 60 Hz tick.
 async function pilot() {
   const page = await browser.newPage()
   const module = body => route => route.fulfill({ contentType: 'text/javascript', body })
@@ -23,13 +23,14 @@ async function pilot() {
       s.id = window.game[0]
       const moves = [{ action: true, choice: 0 }, { action: true, choice: 1 }]
       for (let i = 0; i < 3600 && s.phase === 'board'; i++) stepParty(s, moves, 1/60)
-      if (s.phase !== 'ready') throw Error('Board did not reach countdown')
+      if (s.phase !== 'brief') throw Error('Board did not reach briefing')
       return s
     }
   `))
   await page.route('**/net.js', module(`
     export function openRoom({ code, onCode, onRoster, onMessage }) {
       window.receive = packet => onMessage(packet, 1)
+      window.fromSeat = (packet, seat) => onMessage(packet, seat)
       window.packets = []
       if (!code) onCode('TEST')
       onRoster(2, Number(!!code))
@@ -77,8 +78,30 @@ try {
       document.querySelector('#joinForm').requestSubmit()
       receive({ type: 'start', state: s })
     }, initial)
+    if (Array.isArray(id)) {
+      assert.equal(initial.phase, 'brief')
+      assert.equal(initial.remaining, 30)
+      assert.deepEqual(initial.readySeats, [false, false, true, true])
+      return initial
+    }
     await advance(181)
     await sync()
+  }
+
+  // Keep the mixed timing cases below on their original Practice clock.
+  // A voyage starts with a real host/guest confirmation before that clock.
+  const receiveReady = packet => host.evaluate(packet => receive(packet), packet)
+  async function confirmation(s) {
+    await guest.keyboard.press('Space')
+    await guest.keyboard.press('Enter')
+    const sent = await guest.evaluate(() => {
+      const notices = packets.filter(p => p.type === 'briefReady')
+      for (const packet of notices) packets.splice(packets.indexOf(packet), 1)
+      return notices
+    })
+    assert.deepEqual(sent, [{ type: 'briefReady', voyageId: s.voyageId, leg: s.leg, id: s.id }])
+    assert.equal(await guest.evaluate(() => state().readySeats[1]), false, 'Wait for host acknowledgement')
+    return sent[0]
   }
 
   for (const [id, length] of [
@@ -154,7 +177,7 @@ try {
   await deliver()
   await advance(1)
   const moving = await host.evaluate(() => state().players[1])
-  assert.ok(moving.vx > 0 && !moving.cooldown && !moving.hit)
+  assert.ok(moving.vx > 0 && !moving.cooldown && !moving.hit, JSON.stringify(moving))
   await guest.keyboard.up('d')
   await deliver()
   await advance(1)
@@ -162,7 +185,13 @@ try {
 
   // A release can be lost during travel. Neither the last held direction
   // nor a delayed movement packet should let an idle skater collect a bead.
-  await start(['latch', 'suds'])
+  const latch = await start(['latch', 'suds'])
+  const oldReady = await confirmation(latch)
+  await host.keyboard.press('Space')
+  await receiveReady(oldReady)
+  assert.equal(await host.evaluate(() => state().phase), 'ready')
+  await advance(181)
+  await sync()
   await guest.keyboard.down('a')
   const oldMove = await guest.evaluate(() => packets.shift())
   await host.evaluate(packet => receive(packet), oldMove)
@@ -171,9 +200,19 @@ try {
   await guest.keyboard.up('a')
   await advance(840)
   await host.evaluate(() => {
-    for (let i = 0; i < 100 && state().phase !== 'play'; i++) advance(60)
+    for (let i = 0; i < 100 && state().phase !== 'brief'; i++) advance(60)
   })
-  assert.equal(await host.evaluate(() => state().id), 'suds')
+  const suds = await host.evaluate(() => state())
+  assert.equal(suds.phase, 'brief')
+  assert.equal(suds.id, 'suds')
+  await receiveReady(oldReady)
+  assert.deepEqual(await host.evaluate(() => state().readySeats), [false, false, true, true])
+  await sync()
+  const freshReady = await confirmation(suds)
+  await host.keyboard.press('Enter')
+  await receiveReady(freshReady)
+  await advance(181)
+  assert.equal(await host.evaluate(() => state().phase), 'play')
   await advance(90)
   const beads = () => host.evaluate(() => state().players[1].beads)
   assert.equal(await beads(), 0, 'A lost release cannot keep moving a guest')
@@ -645,6 +684,50 @@ try {
   await advance(1)
   assert.equal(await host.evaluate(() => state().players[1].anchor), -2, 'Early anchor stays early')
   await guest.keyboard.up('w')
+
+  const initial = await start(['signals'])
+  const expired = await confirmation(initial)
+  await host.keyboard.press('Space')
+  await advance(1799)
+  assert.deepEqual(await host.evaluate(() => state().readySeats), [true, false, true, true])
+  await advance(2)
+  const countdown = await host.evaluate(() => state())
+  assert.equal(countdown.phase, 'ready')
+  assert.ok(countdown.remaining > 2.95 && countdown.remaining <= 3)
+  await receiveReady(expired)
+  assert.deepEqual(await host.evaluate(() => state()), countdown, 'Late confirmation cannot restart countdown')
+  await advance(181)
+  await receiveReady(expired)
+  const started = await host.evaluate(() => state())
+  assert.equal(started.phase, 'play')
+  // Green lights invite both bots to act immediately. Neither human tapped.
+  assert.deepEqual(started.players.map(p => p.score), [0, 0, 1, 1])
+
+  const again = await start(['signals'])
+  assert.notEqual(again.voyageId, initial.voyageId)
+  const valid = await confirmation(again)
+  for (const bad of [expired, { ...valid, leg: 1 }, { ...valid, id: 'echo' }, { ...valid, seat: 0 },
+    { ...valid, action: true }, { ...valid, type: 'input' }, { ...valid, type: 'again' },
+    { type: 'briefReady', leg: 0, id: 'signals' }]) await receiveReady(bad)
+  await host.evaluate(packet => {
+    for (const seat of [0, -1, 2, 7, 1.5, '1', null]) fromSeat(packet, seat)
+  }, valid)
+  assert.deepEqual(await host.evaluate(() => state()), again, 'A stale or malformed notice cannot claim a seat')
+  await receiveReady(valid)
+  await receiveReady(valid)
+  await sync()
+  for (const page of [host, guest]) {
+    assert.deepEqual(await page.evaluate(() => state().readySeats), [false, true, true, true])
+  }
+  await advance(1798)
+  await host.keyboard.press('Space')
+  await receiveReady(valid)
+  assert.equal(await host.evaluate(() => state().remaining), 3)
+  await advance(179)
+  assert.equal(await host.evaluate(() => state().phase), 'ready')
+  await advance(2)
+  assert.equal(await host.evaluate(() => state().phase), 'play')
+  console.log('Missing, late, duplicate, forged, stale and last-second ready messages passed')
 
   // New local matches use the same press queue without the network.
   const local = async (id, solo = false) => {

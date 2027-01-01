@@ -1,3 +1,4 @@
+import { readyCrew } from './ready-crew.mjs'
 import assert from 'node:assert/strict'
 import { games as catalog } from '../site/catalog.js'
 import { createParty, createPractice, stepParty } from '../site/game.js'
@@ -76,6 +77,7 @@ for (const { id, targets } of games) {
         s.board.stage = 'land'
         s.remaining = 0
         stepParty(s, [], dt)
+        readyCrew(s)
       }
       assert.equal(s.id, id)
       assert.equal(s.players.length, Math.max(4, humans + (mode === 'pairs' ? humans % 2 : 0)))

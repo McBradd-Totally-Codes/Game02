@@ -1,6 +1,6 @@
 # Chibinauts! Party Patrol
 
-[Play](https://mcbradd-totally-codes.github.io/Game02/) · [Sprint 16](https://github.com/McBradd-Totally-Codes/Game02/milestone/16) · [Repair Docks](https://github.com/McBradd-Totally-Codes/Game02/issues/33) · [Backlog](https://github.com/McBradd-Totally-Codes/Game02/issues)
+[Play](https://mcbradd-totally-codes.github.io/Game02/) · [Sprint 17](https://github.com/McBradd-Totally-Codes/Game02/milestone/17) · [Flight School](https://github.com/McBradd-Totally-Codes/Game02/issues/35) · [Backlog](https://github.com/McBradd-Totally-Codes/Game02/issues)
 
 Explore one planet with up to eight people. Roll your own die, choose a path at each fork and play a different minigame after every turn. Work together to fuel the rocket while racing for Mission VIP.
 
@@ -12,7 +12,7 @@ Bots bring smaller groups up to four characters. Cat, Rabbit, Fox and Bear make 
 
 ## Practice
 
-Choose **Practice** from the main menu. Browse all 105 minigames in the grid or filter by **Brain**, **Flight**, **Crew**, **Clash**, **Survival**, **Sport**, **Puzzle**, **Rescue**, **Tactics**, **Racing**, **Partners**, **Showdown**, **Instinct**, **Fieldwork**, **Finals**, **Squads**, **Tremors**, **Trials**, **Outposts**, **Shipyard**, **Pursuit**, **Lifelines** or **Classics**. Swipe sideways on the filters to see more on small screens. Select a game to see its rules, scoring and controls. Choose **Play** for a 14-second round against three bots. Practice skips the board and keeps scores separate from your voyage. After the round, choose **Replay** to try again or **Practice** to return to the guide.
+Choose **Practice** from the main menu. Browse all 105 minigames in the grid or filter by **Brain**, **Flight**, **Crew**, **Clash**, **Survival**, **Sport**, **Puzzle**, **Rescue**, **Tactics**, **Racing**, **Partners**, **Showdown**, **Instinct**, **Fieldwork**, **Finals**, **Squads**, **Tremors**, **Trials**, **Outposts**, **Shipyard**, **Pursuit**, **Lifelines** or **Classics**. Swipe sideways on the filters to see more on small screens. Select any game to read its illustrated **Guide** at your own pace. Each guide shows the goal, a first move and the controls. Choose **Rules** for scoring and detailed instructions. Choose **Guide** to return to the illustration. Select **Play** to start the three-second countdown for a 14-second round against three bots. Practice skips the board and keeps scores separate from your voyage. After the round, choose **Replay** to try again or **Practice** to return to the guide.
 
 After a solo **Squads** or **Repair Docks** round, choose **Swap jobs** on the results screen to start a fresh round in the other role. In Pursuit this switches sides. In Pearl Chorus it switches your starting cylinder. **Replay** keeps your current job. To start in the original role, return to **Practice** and choose **Play**. In voyages, your seat determines your starting job. The solo role rotates between seats in Pursuit.
 
@@ -27,6 +27,11 @@ The camera follows your pilot and the paths within a roll. It adjusts for Dial, 
 ## How to play
 
 Choose a tour in **Board rules** before playing solo, sharing a keyboard or hosting. Guests use the host's tour. Each turn ends in a different 14-second minigame. Orbit, Charted and Wingmates run for 105 turns and use every minigame once. Flash picks five different games from the same lineup. The turn counter and fuel target adjust to your tour.
+
+After board travel, an illustrated guide shows the goal, your first move and the controls for your role. You have up to 30 seconds to read. The three-second countdown starts as soon as every human confirms **Ready** or the reading timer runs out. Bots are ready automatically.
+
+- **Solo or online**. Click or tap **Ready**, press Space or Enter, or press A on a gamepad. Online, check the crew list to see who is still reading.
+- **Same device**. Each player confirms separately. Cat presses Space and Rabbit presses Enter. You can also click or tap each pilot’s **Ready** button.
 
 | Tour | What changes |
 | --- | --- |
@@ -288,7 +293,7 @@ In **Fieldwork**, listen at two forks in Compass Choir and check that only one b
 
 Choose **Partners** in Practice and check that four games appear. In Fog Flutes, change your stroke before launch and compare the projected sum with the target. Check that helpers share the same score. In **Instinct**, try Nap Capsule and check that the clock and score tiles disappear during the count. Tap twice and compare your intervals when the lights come back on.
 
-Choose **Practice** and select Echo Code. Read the rules, then switch from mouse to keyboard and check that the controls change. Play a round and compare your score with the number of symbols you entered correctly. Choose **Replay** and check that the scores reset.
+Choose **Practice** and select Echo Code. Leave the guide open for more than 30 seconds and check that it stays open. Select **Rules**, switch from mouse to keyboard and check that the controls change. Return to **Guide** and select **Play**. Compare your score with the number of symbols you entered correctly. Choose **Replay** and check that the scores reset.
 
 On a phone, choose **Brain** in Practice and check that the grid shows four games. Select Nova Count and check that the rules and Play button are reachable. Tap Lower on the left or Higher on the right. Check that each correct answer adds one point. Return to Practice and choose **All** to check that all 105 games are available.
 
@@ -298,7 +303,9 @@ In Practice, check that **Rescue**, **Tactics** and **Racing** each show four ga
 
 Start solo and choose Palm Bay. Open Map and check the upcoming game's rules and controls. Close Map, roll, watch your pilot move, then play the first minigame. Check your points and the team's fuel on the standings screen. Confirm the next turn starts from your last landing. Try the same sequence on a phone.
 
-To test a shared keyboard, choose **Same device**. Press A for Cat and 9 for Rabbit. Check that they land at different drop zones. Press Space and Enter to roll their dice separately. When a pilot reaches a fork, choose a path with that pilot's keys.
+To test a shared keyboard, choose **Same device**. Press A for Cat and 9 for Rabbit. Check that they land at different drop zones. Press Space and Enter to roll their dice separately. When a pilot reaches a fork, choose a path with that pilot's keys. On the guide, press Space and check that Cat waits for Rabbit. Press Enter and check that the three-second countdown starts immediately.
+
+In an online room, have a guest tap **Ready** while the host keeps reading. Check that both devices show the guest as ready. Let the timer run out and check that both devices start the countdown. On the next turn, check that everyone needs to confirm again.
 
 To test **Flash**, check the five-turn counter and starting core. Play all five games, then compare the final standings and choose **Rematch**.
 
@@ -307,6 +314,12 @@ To test a full room, choose Orbit and invite seven guests. Wait for **8/8 player
 ## Development
 
 Run `python -m http.server 8000 --directory site` and open http://localhost:8000/. Use relative URLs so assets work under /Game02/.
+
+Run `node tests/lesson-data.mjs` to check the 105 illustrated guides, starting seats and solo jobs. Run `node tests/brief-input.mjs` to check Ready on keyboard, shared keyboard, mouse, touch and gamepad, including held inputs.
+
+Run `node tests/readiness.mjs` to check the reading timer, individual confirmations, guest status and fresh Ready prompts after a rematch.
+
+With Playwright and Chromium installed, run `node tests/tutorials.mjs http://localhost:8000/` to check the layout and role prompts for all 105 Practice guides and the solo, shared and online briefings.
 
 Run `node tests/games.mjs` to simulate all 105 games with one to eight people and a shared keyboard. Check bot fill, scoring, routes, timeouts and rematches.
 
@@ -344,7 +357,7 @@ Run `node tests/independent-payout.mjs` to check Dew Divers credits in all tours
 
 Run `node tests/private-votes.mjs` to check that hidden choices stay private until the reveal, including Tactics picks and Freight Falls routes.
 
-With Playwright and Chromium installed, run `node tests/board.mjs http://localhost:8000/` for desktop and touch checks across all tours, including map inspection, gear, forks, stops and a Flash replay.
+With Playwright and Chromium installed, run `node tests/board.mjs http://localhost:8000/` for desktop and touch checks across all tours, including map inspection, gear, forks, stops, the 30-second reading timeout and a Flash replay.
 
 With Playwright and Chromium installed, run `node tests/inputs.mjs http://localhost:8000/` to check practice filters, rules, input switching and layout on desktop, phone and tablet, including an emulated gamepad. Run `node tests/inputs.mjs http://localhost:8000/ events` to check just Survival, Sport and Puzzle. Run `node tests/inputs.mjs http://localhost:8000/ expeditions` to check just Rescue, Tactics and Racing on desktop, phone and tablet. Run `node tests/inputs.mjs http://localhost:8000/ partners` to check Partners, Showdown and Instinct.
 
@@ -364,7 +377,7 @@ Run `node tests/input-waves.mjs http://localhost:8000/` to check guest input tim
 
 Run `node tests/play.mjs http://localhost:8000/` to test Charted with a desktop host and a touch guest, including bot votes, tied ballots and rematch. Pass a deployed URL to check that build.
 
-Run `node tests/crew.mjs http://localhost:8000/ 8` to test a full online Orbit mission and rematch with eight browser players. Omit the final number for four players. PeerJS signaling requires internet access.
+Run `node tests/crew.mjs http://localhost:8000/ 8` to test a full online Orbit mission and rematch with eight browser players. Check the guide and Ready status for every pilot across devices. Omit the final number for four players. PeerJS signaling requires internet access.
 
 ## Sprint routine
 

@@ -1,0 +1,51 @@
+/* Still by default. A motion cycle ends on the same pose as the static lesson. */
+.lessonArt { container-type: inline-size }
+.lessonArt svg text {
+  font-family: Lilita, sans-serif;
+  letter-spacing: normal;
+  font-weight: 400;
+}
+@container (width < 210px) {
+  .lessonArt svg .lessonCaption { display: none }
+  .lessonArt svg text { font-size: 26px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lessonArt svg .lessonMotion {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: var(--demonstrate) 2.4s ease-in-out var(--beat) infinite both;
+  }
+  .lessonArt svg .lesson-move { --demonstrate: lessonTravel }
+  .lessonArt svg .lesson-pop { --demonstrate: lessonPayoff }
+  .lessonArt svg .lesson-pulse { --demonstrate: lessonSpotlight }
+  .lessonArt svg .lesson-blink { --demonstrate: lessonBlink }
+  .lessonArt svg .lesson-bob { --demonstrate: lessonBob }
+  .lessonArt svg .lesson-wiggle { --demonstrate: lessonWiggle }
+}
+@keyframes lessonTravel {
+  0%, 9% { transform: translate(var(--from-x), var(--from-y)) }
+  0%, 100% { opacity: .62 }
+  8%, 90% { opacity: 1 }
+  50%, 100% { transform: translate(0, 0) }
+}
+@keyframes lessonPayoff {
+  0%, 42%, 100% { opacity: .72; transform: scale(.96) }
+  55% { opacity: 1; transform: scale(1.12) }
+  63%, 91% { opacity: 1; transform: scale(1) }
+}
+@keyframes lessonSpotlight {
+  18%, 61% { transform: scale(1) }
+  40% { transform: scale(1.11) }
+}
+@keyframes lessonBlink {
+  0%, 12%, 88%, 100% { opacity: .33 }
+  26%, 75% { opacity: 1 }
+}
+@keyframes lessonBob {
+  50% { transform: translateY(-5px) }
+}
+@keyframes lessonWiggle {
+  15%, 55% { transform: rotate(0) }
+  25%, 45% { transform: rotate(-7deg) }
+  35% { transform: rotate(7deg) }
+}

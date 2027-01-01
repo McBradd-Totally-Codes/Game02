@@ -1,3 +1,4 @@
+import { readyCrew } from './ready-crew.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
@@ -34,6 +35,7 @@ function transfer(message) {
 
 function exercise(room, id) {
   const s = createParty(false, [], 'orbit', 8)
+  s.voyageId = Array(4).fill(0xffffffff).join('-')
   s.seed = 7
   s.id = id
   s.round = games.findIndex(g => g.id === id)
@@ -43,6 +45,11 @@ function exercise(room, id) {
   for (let t = 0; s.phase !== 'play'; t++) {
     assert.ok(t < 1500)
     stepParty(s, choices, 1 / 60)
+    if (s.phase === 'brief') {
+      room.sync(s)
+      readyCrew(s)
+      room.sync(s)
+    }
   }
   assert.equal(s.id, id)
   const timing = createTiming()

@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { setImmediate as flush } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
-import { createParty, createPractice, stepParty } from '../site/game.js'
+import { games } from '../site/catalog.js'
+import { lessonFor, lessonPrompt } from '../site/tutorials.js'
+import { createParty, createPractice, readyPilot, stepParty } from '../site/game.js'
 import { forecast, standings } from '../site/circuit.js'
 import { actionWave, challengeCue, challengeGames, controlsFor, familyFor, role } from '../site/challenges/index.js'
 import { spouts } from '../site/challenges/trials.js'
@@ -62,7 +64,7 @@ export async function join(humans, transfer = json) {
   connect(0)
   await flush()
   host.transfer = transfer
-  assert.equal(host.address, 'game02-party-v16-' + code)
+  assert.equal(host.address, 'game02-party-v17-' + code)
   for (let i = 1; i < humans; i++) connect(i)
   await flush()
   assert.deepEqual(roster, rooms.map((_, i) => [humans, i]))
@@ -106,6 +108,43 @@ function board(room, humans) {
       assert.deepEqual(guest.board, state.board)
       assert.deepEqual(standings(guest), standings(state))
       assert.deepEqual(forecast(guest, node, 0, 6, seat), forecast(state, node, 0, 6, seat))
+    })
+  }
+}
+
+// The host has already dealt hidden answers (including Echo's code and
+// Forge's part). Only public roles and readiness belong in a briefing.
+function briefings(room, humans) {
+  const only = (data, fields, id) => {
+    for (const key of Object.keys(data)) assert.ok(fields.includes(key), id + ' exposed ' + key)
+  }
+  for (const [round, game] of games.entries()) {
+    const state = createParty(false, [], 'orbit', humans)
+    state.voyageId = '1-2-3-4'
+    state.round = state.lineup[0] = round
+    state.board.stage = 'land'
+    state.remaining = 0
+    stepParty(state, [], 1 / 60)
+    assert.equal(state.phase, 'brief')
+    assert.equal(state.id, game.id)
+    assert.ok(readyPilot(state, humans - 1))
+    room.sync(state).forEach((guest, i) => {
+      const seat = i + 1
+      only(guest, ['id', 'round', 'leg', 'phase', 'voyageId', 'remaining', 'readySeats',
+        'humans', 'players', 'event', ...(game.id === 'tag' ? ['it'] : [])], game.id)
+      for (const key of ['id', 'round', 'leg', 'phase', 'voyageId', 'remaining', 'readySeats', 'humans']) {
+        assert.deepEqual(guest[key], state[key], game.id + ' ' + key)
+      }
+      only(guest.event, ['sentry', 'sleeper', 'solo', 'gardener', 'carrier', 'phase', 'teams'], game.id)
+      for (const team of guest.event.teams ?? []) only(team,
+        ['seats', 'owner', 'next', 'phase', 'wave', 'done'], game.id)
+      for (const player of guest.players) only(player,
+        ['role', 'partner', 'sender', 'drill', 'crew', 'flank', 'slot'], game.id)
+      const local = { party: state, seat }, remote = { party: guest, seat }
+      assert.deepEqual(lessonFor(game, remote), lessonFor(game, local), game.id + ' seat ' + seat)
+      for (const device of ['touch', 'keyboard', 'mouse', 'gamepad']) {
+        assert.equal(lessonPrompt(game, device, remote), lessonPrompt(game, device, local), game.id + ' ' + device)
+      }
     })
   }
 }
@@ -445,6 +484,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const room = await join(humans)
     try {
       board(room, humans)
+      briefings(room, humans)
       for (const id of [...revealsByWave, ...otherRounds, ...objectives, ...weather, ...docks]) play(room, humans, id)
       for (const id of ['whisker', 'spritz']) contest(room, humans, id)
       hiddenLift(room, humans)
@@ -456,5 +496,5 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       room.close()
     }
   }
-  console.log('Joined rooms, board previews, private choices, prompts and reveals passed with 2–8 humans')
+  console.log('Joined rooms, board previews, private briefings, choices, prompts and reveals passed with 2–8 humans')
 }

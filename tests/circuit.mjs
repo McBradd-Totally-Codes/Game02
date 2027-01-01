@@ -1,3 +1,4 @@
+import { readyCrew } from './ready-crew.mjs'
 import assert from 'node:assert/strict'
 import { createParty, stepParty } from '../site/game.js'
 import { games } from '../site/catalog.js'
@@ -11,6 +12,7 @@ function until(s,test,inputs=[],limit=1500) {
   for(let j=0;j<limit;j++) {
     if (test()) return
     tick(s,inputs)
+    if (s.phase==='brief') readyCrew(s)
   }
   assert.fail(s.mode + ' timed out at ' + s.phase + ' / ' + s.board.stage)
 }

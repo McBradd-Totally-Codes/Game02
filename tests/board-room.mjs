@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { onlineBrief } from './online-brief.mjs'
 import { createRequire } from 'node:module'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
@@ -55,12 +56,21 @@ async function sync(label) {
     delete s.circuit.secret
     delete s.remaining
     delete s.event?.private
-    if (s.id === 'bluff') delete s.event.picks
+    if (s.id === 'bluff') delete s.event?.picks
+    if (s.id === 'suds' && s.event) {
+      const coordinate = n => Math.round(n * 1e5) / 1e5 || 0
+      for (const p of s.players) p.trail = p.trail.map(([x, z, t]) => [coordinate(x), coordinate(z), t])
+    }
     for (const p of s.players) delete p.lapses
   }
   assert.equal(states[0].humans, 8)
   assert.equal(states[0].players.length, 8)
-  states.slice(1).forEach((s, i) => assert.deepEqual(s, states[0], label + ' pilot ' + (i + 2)))
+  states.slice(1).forEach((s, i) => {
+    const host = states[0]
+    const players = host.id === 'hem' && host.event
+      ? host.players.map((p, j) => j === i + 1 ? p : { ...p, seam: [] }) : host.players
+    assert.deepEqual(s, { ...host, players }, label + ' pilot ' + (i + 2))
+  })
   console.log(label, 'synchronized')
   return states[0]
 }
@@ -143,6 +153,8 @@ try {
   await stage('board', 0, 'move')
   await markers('move')
   // Let the online decision timers resolve any stops or forks.
+  await onlineBrief(crew, 0, true)
+  console.log('Seven confirmations and duplicate presses waited for the eighth pilot')
   await stage('play', 0)
   await everyone(async page => {
     await page.locator('#boardCamera').waitFor({ state: 'hidden' })

@@ -1,3 +1,4 @@
+import { readyCrew } from './ready-crew.mjs'
 import assert from 'node:assert/strict'
 import { games } from '../site/catalog.js'
 import { modes, settle } from '../site/circuit.js'
@@ -18,6 +19,7 @@ function start(mode, humans = 4, final = false) {
     s.board.stage = 'land'
     s.remaining = 0
     stepParty(s, [], tick)
+    readyCrew(s)
   }
   assert.equal(s.id, 'dewdrop')
   stepParty(s, [], 3)

@@ -121,7 +121,7 @@ function startWave(s, wave, random) {
           return tier[random(s) < .92 ? 0 : 1]
         })
       } else if (s.id === 'spore') {
-        // Protect a crop against habitual pickers. The only evidence is
+        // Push back against habitual pickers. The only evidence is
         // the last public reveal, never this plot's pending decisions.
         const partners = e.beds.find(group => group.includes(i)).filter(j => j !== i)
         const picked = wave && partners.some(j => last.shown[j] === 1)
@@ -210,7 +210,7 @@ function drillBot(e, p, bot) {
   if (e.elapsed < bot.wait + .55) return bot.side
   if (e.elapsed < 2.3) return 0
   if (p.drill) return bot.roll < .5 ? 0 : -bot.side
-  // Cover a visible trail or contest the middle. Never read nudges.
+  // Cover the original hill or contest the middle. Never read nudges.
   return bot.roll < .5 && e.elapsed < 2.8 ? -bot.side : 0
 }
 
@@ -304,23 +304,41 @@ export function step(s, inputs, dt, random = seeded) {
   e.reveal = Math.max(0, Math.min(1, (t - deadline) / (duration - deadline)))
 }
 
+const corners = ['Top left', 'Top right', 'Bottom left', 'Bottom right']
+
+function outcome(s, i) {
+  const e = s.event, p = s.players[i]
+  if (s.id === 'fault') return corners[e.fault]
+  if (e.shown[i] < 0) return s.id === 'burrow' ? 'Idle' : 'Skipped'
+  if (s.id === 'auction') {
+    if (e.shown[i]) return 'Passed'
+    const count = e.shown.filter(pick => pick === 0).length
+    return count === 1 ? 'Only bidder' : count + ' bidders'
+  }
+  if (s.id === 'spore') {
+    const group = e.beds.find(group => group.includes(i))
+    if (group.some(j => e.shown[j] < 0)) return 'Missing vote'
+    if (e.awards[i] === 2) return 'Shared crop'
+    if (e.awards[i] === 3) return 'You took the crop'
+    return group.some(j => e.awards[j]) ? 'Partner picked' : 'Crop spoiled'
+  }
+  if (p.drill) return e.awards[i] ? 'Escaped' : 'Caught'
+  return e.awards[i] ? 'Caught one' : 'Missed'
+}
+
 export function cue(s, seat, shared) {
   const e = s.event
   function prompt(i) {
     const p = s.players[i]
     if (e.phase === 'reveal') {
       const points = '+' + e.awards[i]
-      if (shared) return points
-      if (s.id === 'fault') return ['Top left', 'Top right', 'Bottom left', 'Bottom right'][e.fault] + ' · ' + points
-      if (s.id === 'auction') return (['Bid', 'Pass'][e.shown[i]] || 'Skipped') + ' · ' + points
-      if (s.id === 'spore') return (['Seed', 'Pick'][e.shown[i]] || 'Skipped') + ' · ' + points
-      if (!p.moved) return 'Steer next time!'
-      return (p.drill ? (e.awards[i] ? 'Escaped' : 'Caught') : (e.awards[i] ? 'Caught one' : 'Missed')) + ' · ' + points
+      return shared ? points : outcome(s, i) + ' · ' + points
     }
     if (e.locked[i]) return 'Locked'
     if (s.id === 'fault') {
       if (e.row < 0 || e.col < 0) return shared ? 'Scan' : p.scanned ? 'Watch the rails' : 'Scan a side pad'
       if (p.near === e.row * 2 + e.col) return 'Probe!'
+      if (!shared) return corners[e.row * 2 + e.col]
       return (e.row ? 'Low' : 'Top') + (e.col ? ' R' : ' L')
     }
     if (s.id === 'auction') {
@@ -331,9 +349,10 @@ export function cue(s, seat, shared) {
       const others = e.beds.find(group => group.includes(i)).filter(j => j !== i)
       return (shared ? 'with ' : 'Grow with ') + others.map(j => 'P' + (j + 1)).join('+')
     }
-    if (p.drill && e.dived) return p.moved ? '1 nudge' : 'Idle'
+    if (p.drill && e.dived) return p.moved ? 'Nudge once' : 'Idle'
     const role = p.drill ? 'Drill' : 'Cage'
-    return shared ? role : role + (p.moved ? ' · Hill ' + (p.hill + 1) : ' · Steer now!')
+    if (shared) return role + (p.moved ? ' ' + (p.hill + 1) : '')
+    return role + (p.moved ? ' · Hill ' + (p.hill + 1) : ' · Steer now!')
   }
   return shared ? 'P1 ' + prompt(0) + ' · P2 ' + prompt(1) : prompt(seat)
 }

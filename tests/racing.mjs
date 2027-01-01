@@ -91,6 +91,16 @@ function advance(s, frames, actions = []) {
 }
 
 {
+  const s = practice('sling')
+  s.players.forEach((p, i) => Object.assign(p, { x: i % 2 ? 3 : -3, z: i < 2 ? 3 : 1 }))
+  advance(s, 42)
+  advance(s, 1, [tap, tap])
+  advance(s, 797)
+  assert.deepEqual(scores(s), [2, 2, 0, 0])
+  assert.deepEqual(s.winners, [0, 1])
+}
+
+{
   const s = practice('quarry')
   const [p, follower, missed] = s.players
   const stair = s.event.ledges[0][0]
@@ -118,6 +128,18 @@ function advance(s, frames, actions = []) {
   assert.equal(stair.owner, -2)
   assert.equal(stair.progress, 1)
   assert.deepEqual(scores(s), [0, 0, 0, 0], 'an emergency stair never pays idle pilots')
+}
+
+{
+  const s = practice('quarry')
+  const [left, right] = s.event.ledges[0]
+  Object.assign(s.players[0], { x: left.x, z: left.z })
+  Object.assign(s.players[1], { x: right.x, z: right.z })
+  advance(s, 1)
+  advance(s, 1, [tap, tap])
+  advance(s, 838)
+  assert.deepEqual(scores(s), [1, 1, 0, 0])
+  assert.deepEqual(s.winners, [0, 1])
 }
 
 {

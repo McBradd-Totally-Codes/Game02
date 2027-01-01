@@ -62,7 +62,7 @@ export function setup(s, random = seeded) {
     })))
     s.players.forEach((p, i) => {
       Object.assign(p, { x: (i % 2 ? 1 : -1) * (.5 + Math.floor(i / 2)), z: 4.5,
-        level: 0, cut: false, near: -1, wait: .4 + random(s) * .7 })
+        level: 0, cut: false, near: -1, wait: .65 + random(s) * .7 })
     })
   }
   if (s.id === 'hitch') {
@@ -70,10 +70,11 @@ export function setup(s, random = seeded) {
     // Early exits at posts 2, 3 and 4 leave exactly enough heat for a
     // solo rider to make the bell. Other crews may instead force a vent.
     const early = s.humans === 1 && random(s) < .25
-    s.players.forEach((p, seat) => {
+    e.private = s.players.map((p, seat) => {
       const wild = seat === s.humans + 1
       const bail = early ? seat + 1 : wild && random(s) < .65 ? 3 : 7
-      Object.assign(p, { riding: true, leftAt: -1, wait: .28 + random(s) * .34, bail, risk: wild && bail === 7 })
+      Object.assign(p, { riding: true, leftAt: -1 })
+      return { wait: .28 + random(s) * .34, bail, risk: wild && bail === 7 }
     })
   }
 }
@@ -112,7 +113,7 @@ function freight(s, inputs, random) {
   for (const p of s.players) {
     if (p.choice < 0 || p.progress === 1) continue
     const duration = p.choice ? 1.8 : e.sunk ? 2.4 : 1.2
-    p.progress = Math.min(1, Math.max(0, e.age - 1 + 1e-8) / duration)
+    p.progress = e.age >= 1 + duration - 1e-8 ? 1 : Math.max(0, e.age - 1) / duration
     p.travel = Math.round((p.start + p.progress * duration) * 100) / 100
     if (p.progress === 1) award(p)
   }
@@ -200,7 +201,7 @@ function sling(s, inputs, dt, random) {
     back = Math.max(back, p.z)
   })
   for (const p of pilots) p.z = (p.z - (front + back) / 2) * Math.min(1, 6.8 / (back - front))
-  for (const p of pilots) {
+  for (const [seat, p] of pilots.entries()) {
     // Only pilots ahead at launch are eligible. Allow a pass on the
     // final burst tick to finish its confirmation after thrust ends.
     p.passes.forEach((hold, i) => {
@@ -219,7 +220,7 @@ function sling(s, inputs, dt, random) {
       p.burst = p.burst > dt + 1e-8 ? p.burst - dt : 0
     } else if (!p.stun && p.charge < 1) {
       p.charge = p.wake < 0 ? 0 : Math.min(1, p.charge + dt / .7 + 1e-10)
-      if (p.charge === 1 && pilots.indexOf(p) >= s.humans) p.wait = .32 + .63 * random(s)
+      if (p.charge === 1 && seat >= s.humans) p.wait = .32 + .63 * random(s)
     }
   }
 }
@@ -228,7 +229,7 @@ function quarryBot(p, row, dt) {
   p.wait -= dt
   if (p.wait > 0) return {}
   const seam = row[p.x < 0 ? 0 : 1]
-  return { x: clamp(seam.x - p.x, .85), z: -.75, action: p.near >= 0 && seam.owner < 0 && !p.cut }
+  return { x: clamp(seam.x - p.x, .85), z: -.75, action: p.near >= 0 && seam.owner === -1 && !p.cut }
 }
 
 function quarry(s, inputs, dt, random) {
@@ -289,9 +290,10 @@ function hitch(s, inputs) {
   const danger = e.heat + e.riders > e.limit
   s.players.forEach((p, i) => {
     if (!p.riding) return
+    const bot = e.private[i]
     const jump = i < s.humans ? inputs[i]?.action :
-      e.bell ? e.time >= 13 + p.wait * .7 :
-        e.progress >= p.wait && (danger && !p.risk || e.post >= p.bail)
+      e.bell ? e.time >= 13 + bot.wait * .7 :
+        e.progress >= bot.wait && (danger && !bot.risk || e.post >= bot.bail)
     if (!jump) return
     award(p, e.post + 1)
     p.shield = .6

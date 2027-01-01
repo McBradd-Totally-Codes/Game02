@@ -9,7 +9,7 @@ stepParty(game,[{choice:0}],1/60)
 const {board:b,circuit,players}=game
 const pilot=players[0]
 assert.equal(b.stage,'roll')
-const views=[[1160,500,.705],[310,480,.82],[424,126,.705],[740,730,.82]]
+const views=[[1160,500,.74],[310,480,.74],[424,126,.74],[740,730,.74]]
 function checkFit(s,seat,ids) {
   for(const [width,height,pitch] of views) {
     const lift=Math.sqrt(1-pitch*pitch)

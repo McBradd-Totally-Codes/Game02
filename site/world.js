@@ -294,7 +294,7 @@ function placeLabel(frame,m,x,y,z,w,h,feet,players=[],preferBelow=false) {
     return
   }
   const above=y*lift-z*sz*pitch+h/2
-  const below=feet===undefined?-Infinity:feet*lift-z*sz*pitch-.63-h/2
+  const below=feet===undefined?-Infinity:feet*lift-z*sz*pitch-(frame.routes?.32:.63)-h/2
   // When two rows overlap, put the pointer below the front pilot so the
   // other face stays visible. Check the HUD and any existing route signs.
   const blocked=level=>labels.some(o=>Math.abs(level-o.level)<(h+o.h)/2 && Math.abs(anchor-o.center)<(w+o.w)/2)
@@ -861,6 +861,7 @@ function boardScene(scene){
     if(second.visible)secondGuide(s,1,t,frame)
     for(const m of label)m.visible=false
     const positions=s.players.map(p=>p.node)
+    const poses=[]
     players.forEach(({rig,root:pawn,body,limbs,head,shadow,badge,gesture},i)=>{
       const p=s.players[i]
       const local=s.local?i<2:i===seat
@@ -921,13 +922,17 @@ function boardScene(scene){
       shadow.material.color.setHex(hue[i])
       shadow.material.opacity=.89
       shadow.scale.setScalar(scale*1.241)
-      if(local){
-        const m=label[s.local?i+1:0]
-        m.visible=true
-        const size=Math.max(23,Math.min(44,frame.unit*.76))/frame.unit
-        placeLabel(frame,m,x,feet+scale*2.15,z-.12,size*(s.local?1.52:1.86),size,feet)
-      }
+      poses.push({i,local,x,y:feet+scale-1,z,scale,feet})
     })
+    // Look at all the occupied spaces before placing signs. A neighbor on
+    // the next row can be directly behind a solo pilot at Palm Bay.
+    for(const {i,local,x,z,scale,feet} of poses){
+      if(!local)continue
+      const m=label[s.local?i+1:0]
+      m.visible=true
+      const size=Math.max(23,Math.min(44,frame.unit*.76))/frame.unit
+      placeLabel(frame,m,x,feet+scale*2.15,z-.12,size*(s.local?1.52:1.86),size,feet,poses)
+    }
   }}
 }
 

@@ -179,7 +179,7 @@ export function setup(s, random = seeded) {
     p.z = 3.45
     p.angle = p.shield = p.stun = 0
     if (i >= s.humans) {
-      const misses = s.id === 'maze' ? 1 : i === s.humans ? 1 : 2
+      const misses = s.id === 'maze' || i === s.humans ? 1 : 2
       p.lapses = shuffle(s, random, waves[s.id]).slice(0, misses)
     }
   })
@@ -240,20 +240,32 @@ export function step(s, inputs, dt, random = seeded) {
   const elapsed = 14 - s.remaining + 1e-8
   const wave = Math.min(waves[s.id] - 1, Math.floor(elapsed / duration))
   const changed = wave !== s.event.wave
+  if (s.id === 'maze') {
+    // Movement from this tick belongs to the maze still on screen.
+    const e = s.event, t = elapsed - duration * e.wave
+    e.progress = Math.min(1, t / duration)
+    e.timeLeft = 1 - e.progress
+    s.players.forEach((p, i) => {
+      for (const key of ['shield', 'dash', 'cooldown']) p[key] = Math.max(0, p[key] - dt)
+      run(e, p, i < s.humans ? inputs[i] || {} : steer(p, t), dt)
+    })
+    if (changed) startWave(s, random, wave)
+    return
+  }
+
   if (changed) startWave(s, random, wave)
   const e = s.event, t = elapsed - duration * wave
-  const play = s.id === 'maze' ? duration : duration - .65
+  const play = duration - .65
   e.progress = Math.min(1, t / duration)
   e.timeLeft = Math.max(0, 1 - t / play)
-  const resolve = s.id !== 'maze' && e.phase === 'play' && t >= play
+  const resolve = e.phase === 'play' && t >= play
   if (resolve) e.phase = 'reveal'
   if (e.phase === 'reveal') e.reveal = Math.min(1, (t - play) / .65)
 
   s.players.forEach((p, i) => {
-    for (const key of ['shield', 'stun', 'dash', 'cooldown']) p[key] = Math.max(0, p[key] - dt)
+    for (const key of ['shield', 'stun']) p[key] = Math.max(0, p[key] - dt)
     const human = i < s.humans
     const input = inputs[i] || {}
-    if (s.id === 'maze') return run(e, p, human ? input : steer(p, t), dt)
 
     // The closing tick still belongs to the visible puzzle. A tap made
     // during its reveal must not lock a guess on the next puzzle.
@@ -271,7 +283,10 @@ export function step(s, inputs, dt, random = seeded) {
 export function cue(s, seat, shared) {
   const e = s.event, p = s.players[seat]
   if (s.id === 'maze') {
-    if (shared) return 'Reach the star! ' + (e.wave + 1) + '/3'
+    if (shared && s.players.slice(0, 2).some(q => q.found)) {
+      const state = i => s.players[i].found ? 'In!' : 'Find star'
+      return 'P1 ' + state(0) + ' · P2 ' + state(1)
+    }
     return p.found ? 'Exit reached!' : 'Reach the star! ' + (e.wave + 1) + '/3'
   }
   const labels = s.id === 'mirror' ? ['Match', 'Odd'] : ['Left', 'Right']

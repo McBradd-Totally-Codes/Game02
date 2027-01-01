@@ -4,37 +4,24 @@ import { familyFor } from '../site/challenges/index.js'
 
 // Follow the moving target with the standard pad or an actual touch drag.
 // getParty returns a snapshot. Only controls can change the player's course.
-async function steer(page, touch) {
+async function steer(page, touch, target = challengeTarget) {
   const session = touch && await page.context().newCDPSession(page)
   const drag = (type, touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
   if (touch) await drag('touchStart', [{ x: 80, y: 320 }])
   try {
     const deadline = Date.now() + 8000
     while (Date.now() < deadline) {
-      const { x, z, arrived } = await page.evaluate(async () => {
+      const state = await page.evaluate(async () => {
         await poll()
-        const { id, event: e, players: [p] } = getParty()
-        let goal
-        switch (id) {
-          case 'cache': goal = e.pads[e.glints[0]]; break
-          case 'tracker': goal = e.orbs[e.target]; break
-          case 'bridge': goal = e.pads[0]; break
-          case 'rescue': goal = e.threats[0]; break
-          case 'crown': goal = e.halos[0]; break
-          case 'bank': {
-            const distance = a => Math.hypot(a.x - p.x, a.z - p.z)
-            goal = (e.cargo[0] ? e.banks : e.gems).reduce((a, b) => distance(a) <= distance(b) ? a : b)
-            break
-          }
-          case 'drift': goal = e.pads[0]; break
-          case 'tether': goal = { x: 0, z: -5.4 }; break
-        }
-        const dx = goal.x - p.x, dz = goal.z - p.z
-        const distance = Math.hypot(dx, dz)
-        const speed = Math.max(1.2, distance)
-        const arrived = ['tracker', 'tether', 'bank'].includes(id) ? p.score > 0 : distance < (id === 'crown' ? 1.45 : .7)
-        return { x: dx / speed, z: dz / speed, arrived }
+        return getParty()
       })
+      const p = state.players[0]
+      const goal = target(state)
+      const dx = goal.x - p.x, dz = goal.z - p.z
+      const distance = Math.hypot(dx, dz)
+      const speed = Math.max(goal.ease ?? 1.2, distance)
+      const arrived = goal.arrived ?? distance < .7
+      const x = dx / speed, z = dz / speed
       if (arrived) return
       if (touch) await drag('touchMove', [{ x: 80 + x * 34, y: 320 + z * 34 }])
       else await page.evaluate(axes => { testPad.axes = axes }, [x, z])
@@ -48,22 +35,32 @@ async function steer(page, touch) {
   }
 }
 
-async function playChallenge(page, touch, game, { press, mode, prompt }) {
-  const { id, control } = game
-  const act = async (alternate = false) => {
-    const device = touch ? 'touch' : control === 'move' || id === 'bluff' ? 'gamepad' :
-      id === 'census' || id === 'slingshot' ? 'mouse' : 'keyboard'
-    if (device === 'touch') await page.tap(alternate ? '#alt' : '#action')
-    if (device === 'gamepad') await press(page, Number(alternate))
-    if (device === 'mouse') await page.mouse.click(500, 340, { button: alternate ? 'right' : 'left' })
-    if (device === 'keyboard') await page.keyboard.press(alternate ? 'Enter' : 'Space')
-    await mode(page, device)
-    if (control === 'choice' && !touch) {
-      const keys = { mouse: ['Left click', 'Right click'], gamepad: ['A', 'B'], keyboard: ['Space', 'Enter'] }
-      assert.equal(await page.textContent('#action small'), keys[device][0])
-      assert.equal(await page.textContent('#alt small'), keys[device][1])
+function challengeTarget({ id, event: e, players: [p] }) {
+  let goal
+  switch (id) {
+    case 'cache': goal = e.pads[e.glints[0]]; break
+    case 'tracker': goal = e.orbs[e.target]; break
+    case 'bridge': goal = e.pads[0]; break
+    case 'rescue': goal = e.threats[0]; break
+    case 'crown': goal = e.halos[0]; break
+    case 'bank': {
+      const distance = a => Math.hypot(a.x - p.x, a.z - p.z)
+      goal = (e.cargo[0] ? e.banks : e.gems).reduce((a, b) => distance(a) <= distance(b) ? a : b)
+      break
     }
+    case 'drift': goal = e.pads[0]; break
+    case 'tether': goal = { x: 0, z: -5.4 }; break
   }
+  if (['tracker', 'tether', 'bank'].includes(id)) return { ...goal, arrived: p.score > 0 }
+  if (id === 'crown') return { ...goal, arrived: Math.hypot(goal.x - p.x, goal.z - p.z) < 1.45 }
+  return goal
+}
+
+async function playChallenge(page, touch, game, { action, mode, prompt }) {
+  const { id, control } = game
+  const device = control === 'move' || id === 'bluff' ? 'gamepad' :
+    id === 'census' || id === 'slingshot' ? 'mouse' : 'keyboard'
+  const act = alternate => action(device, alternate)
   if (control === 'move' || control === 'steer') {
     await steer(page, touch)
     await mode(page, touch ? 'touch' : 'gamepad')
@@ -103,25 +100,50 @@ async function playChallenge(page, touch, game, { press, mode, prompt }) {
     await act(true)
     await page.locator('#cue').filter({ hasText: /locked/i }).waitFor()
   } else assert.fail('Missing Practice check for ' + id)
+}
 
+async function checkScore(page, touch, game) {
+  const { id } = game
   await page.waitForFunction(() => {
     const score = getParty().players[0].score
     return score > 0 && document.querySelector('#scores b').textContent === String(score)
   })
   const score = Number(await page.locator('#scores b').first().textContent())
   if (id === 'decoder' || id === 'bluff') assert.equal(score, 2, game.title)
-  console.log(touch ? 'Touch' : 'Desktop', game.title, 'scored', score)
+  console.log(touch ? 'Touch ' + page.viewportSize().width : 'Desktop', game.title, 'scored', score)
 }
 
-export async function challenges(page, touch, helpers) {
+function actions(page, touch, { press, mode }) {
+  return async (device, alternate = false) => {
+    if (touch) device = 'touch'
+    // Hit the rendered button directly. The default click actionability checks
+    // can outlast a brief scoring window on a busy GPU.
+    if (device === 'touch') {
+      const box = await page.locator(alternate ? '#alt' : '#action').boundingBox()
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+    } else if (device === 'gamepad') await press(page, Number(alternate))
+    else if (device === 'mouse') await page.mouse.click(500, 340, { button: alternate ? 'right' : 'left' })
+    else if (device === 'keyboard') await page.keyboard.press(alternate ? 'Enter' : 'Space')
+    else assert.fail('Unknown device ' + device)
+    await mode(page, device)
+    const keys = { touch: ['Tap', 'Tap'], mouse: ['Left click', 'Right click'], gamepad: ['A', 'B'], keyboard: ['Space', 'Enter'] }
+    assert.equal(await page.textContent('#action small'), keys[device][0])
+    if (await page.isVisible('#alt')) assert.equal(await page.textContent('#alt small'), keys[device][1])
+  }
+}
+
+export async function challenges(page, touch, helpers, families = ['brain', 'flight', 'crew', 'clash'], play = playChallenge) {
   const pick = selector => touch ? page.tap(selector) : page.click(selector)
   await pick('#practice')
-  for (const family of ['classic', 'all', 'brain', 'flight', 'crew', 'clash']) {
+  const action = actions(page, touch, helpers)
+  for (const family of ['classic', 'all', ...families]) {
     const filter = '[data-practice-filter="' + family + '"]'
     await pick(filter)
     assert.equal(await page.getAttribute(filter, 'aria-pressed'), 'true')
     const list = games.filter(g => family === 'all' || (familyFor(g.id) || 'classic') === family)
-    const count = family === 'all' ? 33 : family === 'classic' ? 17 : 4
+    const count = family === 'all' ? games.length : family === 'classic' ? 17 : 4
+    assert.equal(list.length, count, family)
+    await helpers.fit(page, 'filter-' + family, filter + ',#practiceCount,#practiceStart')
     assert.equal(await page.textContent('#practiceCount'), count + ' games')
     assert.deepEqual(await page.locator('[data-practice-round]:visible').allTextContents(), list.map(g => g.title))
     if (count !== 4) continue
@@ -132,7 +154,17 @@ export async function challenges(page, touch, helpers) {
       await helpers.prompt(page, '#cue', /\w/)
       const controls = { move: ',#moveHint,#action', steer: ',#moveHint', tap: ',#action', choice: ',#action,#alt' }
       await helpers.fit(page, game.id, '#scores,#exit,#mute,#clock,#team,#cue' + controls[game.control])
-      await playChallenge(page, touch, game, helpers)
+      await play(page, touch, game, { ...helpers, action, steer })
+      await checkScore(page, touch, game)
+      if (game.id === 'mirror') {
+        await page.locator('#again').waitFor({ timeout: 20_000 })
+        await helpers.fit(page, 'results-' + game.id, '#result,#totals,#again,#home')
+        assert.equal(await page.textContent('#totals .mine b'), '1 pts')
+        assert.equal(await page.textContent('#again'), 'Replay')
+        await pick('#again')
+        await helpers.play(page, game.id)
+        assert.deepEqual(await page.locator('#scores b').allTextContents(), ['0', '0', '0', '0'])
+      }
       await pick('#exit')
       await page.locator('#practiceGuide').waitFor()
       assert.equal(await page.getAttribute(filter, 'aria-pressed'), 'true')

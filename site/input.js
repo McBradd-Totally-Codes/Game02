@@ -9,14 +9,25 @@ export const bindings = {
   gamepad: ['Stick or D-pad', 'A', 'B']
 }
 
+const horizontal = {
+  keyboard: 'A/D or left/right arrows',
+  mouse: 'Point left or right',
+  touch: 'Drag sideways on the left',
+  gamepad: 'Stick or D-pad left/right'
+}
+
+export const motionHint = (game, device) => game.horizontal ? horizontal[device] : bindings[device][0]
+
 export function prompt(game, device) {
-  const [move, primary, alternate] = bindings[device]
+  const [, primary, alternate] = bindings[device]
+  const move = motionHint(game, device)
+  if (game.id === 'putt') return primary + ' to aim, then again to putt'
   if (game.control === 'choice') return device === 'touch' ? 'Tap ' + game.primary + ' or ' + game.secondary :
     game.primary + ' · ' + primary + ' / ' + game.secondary + ' · ' + alternate
   if (game.control === 'echo') return 'Sun · ' + primary + ' / Moon · ' + alternate
   if (game.id === 'relay') return move + ' · ' + primary + ' to load or drop'
   if (game.control === 'alternate') return primary + ' → ' + alternate + ' → repeat'
-  if (game.control === 'steer') return device === 'mouse' ? 'Point to steer' : move
+  if (game.control === 'steer') return device === 'mouse' && !game.horizontal ? 'Point to steer' : move
   const action = primary + ' to ' + game.action.toLowerCase()
   return game.control === 'tap' ? action : move + ' · ' + action
 }

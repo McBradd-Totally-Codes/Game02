@@ -3,11 +3,14 @@ import { createRequire } from 'node:module'
 import { games } from '../site/catalog.js'
 import { familyFor } from '../site/challenges/index.js'
 import { challenges } from './challenges-inputs.mjs'
+import { playEvent } from './events-inputs.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 const url = process.argv[2] || 'http://localhost:8000/'
 const suite = process.argv[3] || 'all'
-assert.ok(['all', 'classic', 'challenges'].includes(suite), 'Expected all, classic or challenges')
+const events = ['survival', 'sport', 'puzzle']
+const suites = ['all', 'classic', 'challenges', 'events', ...events]
+assert.ok(suites.includes(suite), 'Expected one of ' + suites.join(', '))
 const args = process.platform === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : []
 const browser = await chromium.launch({ args })
 
@@ -120,16 +123,21 @@ async function practice(page, id, touch = false) {
   await pick(round(id))
   await mode(page, touch ? 'touch' : 'mouse')
   assert.equal(await page.textContent('#practiceTitle'), game.title)
-  assert.match(await page.innerText('#practiceRules'), /point/i)
+  const rules = await page.textContent('#practiceRules')
+  assert.match(rules, id === 'discus' ? /meters/i : /point/i)
+  if (game.rule) assert.equal(rules, game.rule)
   await prompt(page, '#practiceControls', touch ? /drag|button|tap/i : /point|click/i)
   if (game.control === 'choice') {
     const hints = (await page.innerText('#practiceControls')).toLowerCase()
     for (const label of [game.primary, game.secondary]) assert.ok(hints.includes(label.toLowerCase()), hints)
   }
-  await fit(page, 'guide-' + id, '#practiceTitle,#practiceRules,#practiceControls,#practiceBack,#practiceStart')
+  await fit(page, 'guide-' + id, round(id) + ',#practiceTitle,#practiceRules,#practiceControls,#practiceBack,#practiceStart')
   await pick('#practiceStart')
   await page.locator('#intro').waitFor()
   assert.equal(await page.textContent('#title'), game.title)
+  assert.equal(await page.textContent('#goal'), game.goal)
+  assert.equal(await page.textContent('#introHint'), await page.textContent('#practiceControls'))
+  await fit(page, 'intro-' + id, '#title,#goal,#introHint,#count')
   await prompt(page, '#introHint', touch ? /drag|button|tap/i : /point|click|mouse/i)
   await play(page, id)
   const steering = ['move', 'steer'].includes(game.control)
@@ -143,8 +151,8 @@ async function practice(page, id, touch = false) {
 }
 
 async function controller(page) {
-  // With 33 games shuffled, this seed rolls a six from Reef Cut via the fuel trail.
-  await page.evaluate(() => { Math.random = () => 1 / 16 })
+  // With 45 games shuffled, this seed rolls a six from Reef Cut via the fuel trail.
+  await page.evaluate(() => { Math.random = () => 17 / 64 })
   await mode(page, 'keyboard')
   await press(page, 13)
   await mode(page, 'gamepad')
@@ -335,17 +343,27 @@ async function desktop(page) {
 }
 
 try {
-  if (suite !== 'challenges') {
+  if (suite === 'all' || suite === 'classic') {
     await run('Controller', 1280, 720, false, controller)
     await run('Phone', 360, 640, true, phone)
     await run('Tablet', 1024, 768, true, hybrid)
     await run('Desktop', 1366, 768, false, desktop)
   }
-  if (suite !== 'classic') {
-    const check = (page, touch) => challenges(page, touch, { practice, fit, press, mode, prompt })
+  const helpers = { practice, fit, press, mode, prompt, play }
+  if (suite === 'all' || suite === 'challenges') {
+    const check = (page, touch) => challenges(page, touch, helpers)
     await Promise.all([
       run('Challenge desktop', 1366, 768, false, check),
       run('Challenge phone', 360, 640, true, check)
+    ])
+  }
+  if (suite === 'all' || suite === 'events' || events.includes(suite)) {
+    const families = events.includes(suite) ? [suite] : events
+    const check = (page, touch) => challenges(page, touch, helpers, families, playEvent)
+    await Promise.all([
+      run('Events desktop', 1366, 768, false, check),
+      run('Events phone', 360, 640, true, check),
+      run('Events tablet', 1024, 768, true, check)
     ])
   }
 } finally {

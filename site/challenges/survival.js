@@ -5,7 +5,7 @@ export const games = [
     id: 'tempest', title: 'Pulse Tide', goal: 'Be the last pilot standing in each heat!',
     action: 'Jump', control: 'tap', unit: 'points', lane: false, color: 0xff755a,
     targets: [27, 26, 25, 24, 30, 36, 42, 48],
-    rule: 'Jump over each expanding ring for one point. A hit knocks you out until the next heat. Outlast everyone else for two extra points. Most points across three heats wins.'
+    rule: 'Jump over each expanding ring for one point. A hit knocks you out until the next heat. Clear more rings than any rival in a heat for two extra points. Most points across three heats wins.'
   },
   {
     id: 'glacier', title: 'Glacier Run', goal: 'Slip through the ice gaps and reach the summit!',
@@ -110,8 +110,8 @@ function course(s, random) {
 }
 
 function ice(e, elapsed) {
-  e.scroll = elapsed * 5
-  e.finishZ = Math.min(2, e.scroll - 60)
+  e.scroll = Math.min(62, elapsed * 5)
+  e.finishZ = e.scroll - 60
   for (const g of e.gates) {
     g.z = e.scroll - 7 - g.index * 7
     g.x = g.side * (2.8 + .82 * Math.sin(elapsed * 1.9 + g.phase))
@@ -129,9 +129,10 @@ function climb(s, inputs, elapsed, dt) {
       const qualified = p.score >= 6
       const row = i / (s.players.length - 1)
       const z = qualified ? -1.8 + 2.8 * row : 2.7 + 1.5 * row
+      p.vx = dt ? clamp(((row - .5) * 8 - p.x) / dt, 6.5) : 0
+      p.x += p.vx * dt
       p.z += clamp(z - p.z, 4 * dt)
       p.angle = Math.PI
-      p.vx = 0
       if (!p.finished && qualified && e.finishZ >= p.z) {
         p.finished = true
         score(p, 2)
@@ -165,7 +166,7 @@ function shift(s, number, random) {
     p.x = row < 0 ? 0 : (row % 2 ? -1 : 1) * (row % 3 + 1)
     p.z = row < 0 ? -4.1 : .2 + row * 3.6 / (n - 2)
     p.angle = row < 0 ? 0 : Math.PI
-    p.covered = p.moved = false
+    p.covered = p.moved = p.hit = false
     p.vx = p.stun = p.shield = 0
     if (i >= s.humans) {
       p.wait = .2 + random(s) * .32
@@ -210,6 +211,7 @@ function sweep(s, inputs, elapsed, dt, random) {
     p.vx = 0
     if (p === gun) continue
     if (!p.covered && Math.abs(p.x - e.aim) <= e.width) {
+      p.hit = true
       p.stun = .3
       if (gun.moved) score(gun)
     } else if (p.moved) score(p)
@@ -354,7 +356,7 @@ export function cue(s, seat, shared) {
     }
     if (s.id === 'sentry') {
       if (i === e.sentry) return e.fired ? 'Fired!' : e.locked ? 'Locked' : 'Aim beam'
-      if (e.fired) return p.stun ? 'Hit!' : p.moved ? 'Safe!' : 'Move next'
+      if (e.fired) return p.hit ? 'Hit!' : p.moved ? 'Safe!' : 'Move next'
       if (!p.moved) return 'Dodge!'
       if (p.covered) return 'Covered'
       return Math.abs(e.aim - p.x) <= e.width ? 'Dodge!' : 'Clear'

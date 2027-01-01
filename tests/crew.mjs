@@ -68,6 +68,14 @@ export async function voyage(url, count) {
     assert.equal(result.done[result.round], true)
     const scores = result.players.map(p => p.score)
     assert.ok(scores.every(n => Number.isInteger(n) && n >= 0), before.id)
+    const totals = final ? result.players.map(p => p.points) : scores
+    assert.deepEqual(result.winners, totals.flatMap((n, i) => n === Math.max(...totals) ? [i] : []), before.id)
+    assert.equal(result.fuel - before.fuel, result.lit[result.round] ? 2 : 0, before.id + ' fuel')
+    if (result.event) {
+      const target = games[result.round].targets[count - 1]
+      assert.equal(result.targets[result.round], target)
+      assert.equal(result.lit[result.round], scores.reduce((a, b) => a + b, 0) >= target, before.id + ' target')
+    }
     result.players.forEach((p, i) => {
       const beaten = scores.filter(n => n < p.score).length
       assert.equal(p.points, before.players[i].points + beaten, before.id + ' VIP points')
@@ -231,7 +239,7 @@ export async function voyage(url, count) {
 
   // Steer through actual controls, reading the host's authoritative positions.
   // Some targets move, and guest key releases can take a few ticks to arrive.
-  async function approach(seat, target, done = (_, distance) => distance < .65) {
+  async function approach(seat, target, done = (_, distance) => distance < .65, tolerance = .36) {
     const keys = crew[seat].keyboard
     let held = []
     try {
@@ -243,8 +251,8 @@ export async function voyage(url, count) {
         const x = point.x - p.x, z = point.z - p.z
         if (done(s, Math.hypot(x, z))) return
         const next = []
-        if (Math.abs(x) > .36) next.push(x > 0 ? 'ArrowRight' : 'ArrowLeft')
-        if (Math.abs(z) > .36) next.push(z > 0 ? 'ArrowDown' : 'ArrowUp')
+        if (Math.abs(x) > tolerance) next.push(x > 0 ? 'ArrowRight' : 'ArrowLeft')
+        if (Math.abs(z) > tolerance) next.push(z > 0 ? 'ArrowDown' : 'ArrowUp')
         for (const key of held) if (!next.includes(key)) await keys.up(key)
         for (const key of next) if (!held.includes(key)) await keys.down(key)
         held = next
@@ -254,12 +262,35 @@ export async function voyage(url, count) {
     }
   }
 
+  // Find the shortest walk using only the visible walls and exit. Follow
+  // each corner with arrow keys so a diagonal can't cut through a wall.
+  function mazeRoute({ event: { grid, exit }, players: [p] }) {
+    const queue = [[{ x: Math.round(p.x), z: Math.round(p.z) }]]
+    const seen = new Set()
+    for (const path of queue) {
+      const { x, z } = path.at(-1)
+      if (x === exit.x && z === exit.z) return path.slice(1)
+      if (seen.has(x + ',' + z)) continue
+      seen.add(x + ',' + z)
+      for (const next of [{ x: x + 1, z }, { x: x - 1, z }, { x, z: z + 1 }, { x, z: z - 1 }]) {
+        if (grid[next.z + 4]?.[next.x + 4] === '.') queue.push([...path, next])
+      }
+    }
+    assert.fail('Maze exit unreachable')
+  }
+
   async function challenge(s) {
     const host = crew[0]
-    const scored = (seats = count) => host.waitForFunction(({ id, seats }) => {
-      const s = getParty()
-      return s.id === id && s.players.slice(0, seats).every(p => p.score > 0)
-    }, { id: s.id, seats })
+    async function scored(seats = count) {
+      const sample = await host.waitForFunction(({ id, seats }) => {
+        const s = getParty()
+        const scores = s.players.slice(0, seats).map(p => p.score)
+        if (s.id !== id || s.phase !== 'play' || scores.every(n => n > 0)) return { id: s.id, scores }
+      }, { id: s.id, seats })
+      const { id, scores } = await sample.jsonValue()
+      assert.equal(id, s.id)
+      assert.ok(scores.every(n => n > 0), id + ' expected positive scores, got ' + scores.join(', '))
+    }
     if (s.id === 'cache') {
       const glint = s.event.glints[0]
       await approach(0, () => s.event.pads[glint])
@@ -364,6 +395,131 @@ export async function voyage(url, count) {
       assert.ok(event.pucks.slice(0, count).every(p => p.fired))
       assert.ok(players.some(p => p.score === 3))
       assert.deepEqual(players.map(p => p.score), event.awards)
+      return
+    }
+    if (['conduit', 'orbitals', 'mirror'].includes(s.id)) {
+      // Deliberately split the room. Verify both choices stay private
+      // until the reveal, then compare exact awards on every device.
+      const e = s.event
+      // On the first Fusion Drop only one stack has the matching top.
+      const answer = s.id === 'conduit' ? Number((e.elbow + 1) % 4 === e.goal) :
+        s.id === 'orbitals' ? e.stacks.findIndex(stack => stack.at(-1) === e.piece) :
+          Number(e.left.some(i => !e.right.includes(i + 2 - 2 * (i % 3))))
+      assert.equal(answer, e.answer)
+      await everyone((page, i) => press(page, i, Boolean(answer ^ (i % 2))))
+      await everyone(async (page, i) => {
+        const locked = await page.waitForFunction(() => {
+          const { players, humans, event } = getParty()
+          if (players.slice(0, humans).every(p => p.choice !== -1)) return { players, event }
+        })
+        const { players, event } = await locked.jsonValue()
+        assert.notEqual(event.phase, 'reveal')
+        if (i) {
+          assert.ok(players.slice(0, count).every(p => p.choice === -2))
+          for (const field of ['answer', 'points', 'streak']) assert.ok(!Object.hasOwn(event, field))
+        }
+        const reveal = await page.waitForFunction(() => {
+          const s = getParty()
+          if (s.event.phase === 'reveal') return s
+        })
+        const shown = await reveal.jsonValue()
+        assert.equal(shown.event.wave, 0)
+        assert.equal(shown.event.answer, answer)
+        shown.players.slice(0, count).forEach((p, seat) => {
+          assert.equal(p.choice, answer ^ (seat % 2))
+          assert.equal(p.score, p.value)
+          assert.equal(p.score, seat % 2 ? 0 : 1)
+        })
+      })
+      return
+    }
+    if (s.id === 'maze') {
+      const path = mazeRoute(s)
+      await approach(0, ({ players: [p], event }) => {
+        assert.equal(event.wave, 0, 'Missed the first maze exit')
+        if (path.length > 1 && Math.hypot(path[0].x - p.x, path[0].z - p.z) < .2) path.shift()
+        return path[0]
+      }, s => s.players[0].found, .11)
+      assert.equal((await state(host)).players[0].score, 1)
+      return
+    }
+    if (s.id === 'tempest') {
+      // An off-center wave reaches each seat at a different time.
+      await everyone(async (page, i) => {
+        await page.waitForFunction(i => getParty().players[i].eta <= .42, i)
+        await press(page, i)
+      })
+      await scored()
+      assert.ok((await state(host)).players.slice(0, count).every(p => !p.out && p.next === 1))
+      return
+    }
+    if (s.id === 'glacier') {
+      // Track the moving opening until the first two pilots cross.
+      await Promise.all([0, 1].map(i => approach(i, s => ({
+        x: s.event.gates[0].x, z: s.players[i].z
+      }), s => s.players[i].next > 0)))
+      assert.deepEqual((await state(host)).players.slice(0, 2).map(p => p.score), [1, 1])
+      return
+    }
+    if (s.id === 'sentry') {
+      assert.equal(s.event.sentry, 0)
+      const direction = i => i ? 'ArrowRight' : 'ArrowLeft'
+      await everyone((page, i) => page.keyboard.down(direction(i)))
+      try {
+        const result = await host.waitForFunction(() => {
+          const s = getParty()
+          if (s.event.fired) return s
+        })
+        const { players, event } = await result.jsonValue()
+        assert.equal(event.sentry, 0)
+        assert.ok(event.aim < -3 && players[0].moved)
+        assert.ok(players.slice(1, count).every(p => p.moved && p.score === 1))
+      } finally {
+        await everyone((page, i) => page.keyboard.up(direction(i)))
+      }
+      return
+    }
+    if (s.id === 'lifeline') {
+      await approach(0, s => s.event.babies[0])
+      await press(host, 0)
+      await scored(1)
+      const baby = (await state(host)).event.babies[0]
+      assert.ok(baby.safe && baby.guarded && baby.helpers.includes(0))
+      return
+    }
+    if (s.id === 'keeper' || s.id === 'volley') {
+      await approach(0, ({ event, players: [p] }) =>
+        s.id === 'keeper' ? { x: event.target.x, z: p.z } : event.target)
+      if (s.id === 'keeper') {
+        await host.waitForFunction(() => getParty().event.eta <= .4)
+        await press(host, 0)
+      }
+      await scored(1)
+      const { players, event } = await state(host)
+      assert.equal(event.shot, 1)
+      assert.ok(players[0].last && players[0].score === 1)
+      return
+    }
+    if (s.id === 'discus') {
+      await host.waitForFunction(() => getParty().event.alignment > .91)
+      await action()
+      await scored()
+      const throws = (await state(host)).players.slice(0, count)
+      assert.ok(throws.every(p => p.score === p.meters && p.score >= 60))
+      return
+    }
+    if (s.id === 'putt') {
+      await host.waitForFunction(() => Math.abs(getParty().players[0].error) < .02)
+      await press(host, 0)
+      await host.waitForFunction(() => {
+        const p = getParty().players[0]
+        return p.locked && p.onTarget && Math.abs(p.power * p.range - Math.hypot(p.cup.x - p.x, p.cup.z - p.z)) < .25
+      })
+      await press(host, 0)
+      await scored(1)
+      const [p] = (await state(host)).players
+      assert.equal(p.score, 3)
+      assert.equal(p.hole, 1)
       return
     }
     assert.fail('No online gameplay check for ' + s.id)
@@ -483,9 +639,12 @@ export async function voyage(url, count) {
     console.log('Synchronized standings', final.players.map(p => p.points), 'fuel', final.fuel)
     await everyone(page => page.click('#again'))
     await phase('board', 0)
-    const next = await state(host)
-    assert.deepEqual(next.players.map(p => p.badge), final.players.map((_, i) => final.winners.includes(i)))
-    assert.equal(next.fuel, 0)
+    for (const next of await everyone(state)) {
+      assert.deepEqual(next.players.map(p => p.badge), final.players.map((_, i) => final.winners.includes(i)))
+      assert.ok(next.players.every(p => !p.score && !p.points && !p.laps && !p.bonus))
+      assert.equal(next.fuel, 0)
+      assert.ok(next.done.every(done => !done))
+    }
     await crew.at(-1).tap('#exit')
     await Promise.all(crew.slice(0, -1).map(page => page.locator('#error').waitFor()))
     assert.deepEqual(errors, [])

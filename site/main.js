@@ -1,7 +1,7 @@
 import { createParty, createPractice, stepParty, jumpCue } from './game.js'
 import { beatOpen } from './events.js'
 import { drawWorld, groundPoint } from './world.js'
-import { bindings, createControls, padCode, prompt } from './input.js'
+import { bindings, createControls, motionHint, padCode, prompt } from './input.js'
 import { mountPractice } from './practice.js'
 import { openRoom } from './net.js'
 import { games } from './catalog.js'
@@ -39,7 +39,7 @@ const controls = createControls({
     const target = groundPoint(canvas, x, y)
     if (!target) return
     const player = party.players[seat]
-    const dx = target.x - player.x, dz = target.z - player.z
+    const dx = target.x - player.x, dz = games[party.round].horizontal ? 0 : target.z - player.z
     if (Math.hypot(dx, dz) < .12) return { x: 0, z: 0 }
     return { x: dx * 2, z: dz * 2 }
   }
@@ -320,7 +320,7 @@ function hints(device = controls.device) {
   if (!$('practiceGuide').hidden) practice.setDevice(device)
   if (!party) return
   const game = games[party.round]
-  const [move, primary, alt] = bindings[shared() ? 'keyboard' : device]
+  const [, primary, alt] = bindings[shared() ? 'keyboard' : device]
   const tap = device === 'touch'
   const motion = ['move', 'steer'].includes(game.control)
   const alternating = game.control === 'alternate'
@@ -328,14 +328,15 @@ function hints(device = controls.device) {
   const action = echo ? 'Sun' : game.primary ?? (game.id === 'relay' ? 'Load' : game.action)
   const secondary = echo ? 'Moon' : game.secondary
   if (shared()) {
-    const pair = (direction, key, other) => secondary ? action + ' ' + key + '\n' + secondary + ' ' + other :
+    const pair = (direction, key, other) => secondary ? action + ' · ' + key + '\n' + secondary + ' · ' + other :
       [motion && direction, action && (alternating ? key + ' / ' + other : key)].filter(Boolean).join(' + ')
-    const p1 = pair('WASD', 'Space', 'F'), p2 = pair('Arrows', 'Enter', 'Shift')
+    const p1 = pair(game.horizontal ? 'A/D' : 'WASD', 'Space', 'F')
+    const p2 = pair(game.horizontal ? 'Left/Right' : 'Arrows', 'Enter', 'Shift')
     writeText('keys1', p1)
     writeText('keys2', p2)
-    writeText('introHint', 'P1 ' + p1.replace('\n', ' · ') + '\nP2 ' + p2.replace('\n', ' · '))
+    writeText('introHint', 'P1 ' + p1.replace('\n', ' / ') + '\nP2 ' + p2.replace('\n', ' / '))
   } else writeText('introHint', prompt(game, device))
-  writeText('moveHint', game.control === 'steer' ? prompt(game, device) : move)
+  writeText('moveHint', game.control === 'steer' ? prompt(game, device) : motionHint(game, device))
   $('action').firstElementChild.textContent = tap && alternating ? 'Right' : action
   $('alt').firstElementChild.textContent = secondary ?? (tap ? 'Left' : game.action)
   $('action').lastElementChild.textContent = tap ? 'Tap' : primary
@@ -480,7 +481,7 @@ function guide(player) {
   const alternating = control === 'alternate'
   const echo = control === 'echo'
   const canAct = echo ? !party.showing && player.next < party.code.length :
-    !player.cooldown && !player.stun && !player.out
+    !player.cooldown && !player.stun && !player.out && !(id === 'putt' && player.shot)
   const ready = p => !p.cooldown && !p.stun && (id !== 'dance' || beatOpen(party, p))
   const activeSide = playing && alternating && ready(player)
   const secondSide = shared() && playing && alternating && ready(party.players[1])
@@ -492,6 +493,15 @@ function guide(player) {
   if (id === 'relay') {
     const label = player.carry ? 'Drop' : 'Load'
     if ($('action').firstElementChild.textContent !== label) $('action').firstElementChild.textContent = label
+  }
+  if (id === 'putt') {
+    const shot = p => p.locked ? 'Putt' : 'Aim'
+    if (shared()) {
+      writeText('keys1', shot(player) + ' · Space')
+      writeText('keys2', shot(party.players[1]) + ' · Enter')
+    } else if ($('action').firstElementChild.textContent !== shot(player)) {
+      $('action').firstElementChild.textContent = shot(player)
+    }
   }
   const indicated = activeSide ? player.next : yourTurn ? (id === 'duet' ? 0 : player.part) : -1
   $('action').classList.toggle('next', indicated === 0)
@@ -598,6 +608,7 @@ window.addEventListener('resize', () => { if (party) paint() })
 function move(x, z, index = seat) {
   if (!active()) return
   const local = inputs[index]
+  if (games[party.round].horizontal) z = 0
   const scale = Math.max(1, Math.hypot(x, z))
   const nextX = Math.round(x / scale * 100) / 100
   const nextZ = Math.round(z / scale * 100) / 100

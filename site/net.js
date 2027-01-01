@@ -1,4 +1,5 @@
 let loading;
+const hiddenChoices = new Set(["conduit", "orbitals", "mirror"]);
 
 function loadPeer() {
   if (window.Peer) return Promise.resolve(window.Peer);
@@ -56,6 +57,12 @@ export function openRoom({ code = "", onCode, onRoster, onMessage, onClose }) {
     if (host && data.state?.id === "bluff" && data.state.event) {
       const { picks, ...event } = data.state.event;
       data = { ...data, state: { ...data.state, event } };
+    } else if (host && hiddenChoices.has(data.state?.id) && data.state.event?.phase === "play") {
+      const { answer, points, streak, ...event } = data.state.event;
+      const players = data.state.players.map(({ choice, lapses, ...player }) => ({
+        ...player, choice: choice === -1 ? -1 : -2
+      }));
+      data = { ...data, state: { ...data.state, event, players } };
     }
     let sent = false;
     for (const [wire, link] of links) {
@@ -150,7 +157,7 @@ export function openRoom({ code = "", onCode, onRoster, onMessage, onClose }) {
   function connect(Peer) {
     if (closed) return;
     if (host) code = randomCode();
-    const address = "game02-party-v9-" + code;
+    const address = "game02-party-v10-" + code;
     const current = host ? new Peer(address) : new Peer();
     peer = current;
     current.on("error", error => {

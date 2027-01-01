@@ -8,9 +8,26 @@ const mine=(s,i,seat)=>s.local?i<2:i===seat
 
 export function props(root,id,seats,kit){
   if(id==='tempest')return tide(root,seats,kit)
-  if(id==='glacier')return glacier(root,seats,kit)
-  if(id==='sentry')return sentry(root,seats,kit)
-  return tow(root,seats,kit)
+  if(id==='lifeline')return tow(root,seats,kit)
+  const animate=id==='glacier'?glacier(root,seats,kit):sentry(root,seats,kit)
+  const {build,glow,tau}=kit
+  const impacts=copies(root,seats,build(root,({box})=>{
+    for(let i=0;i<8;i++){
+      const a=i*tau/8+.16
+      box(i%2?gold:red,-.724*Math.sin(a),.724*Math.cos(a),0,.128,.345,.133,0,0,a)
+    }
+  },glow))
+  return (s,t,seat,frame)=>{
+    animate(s,t,seat,frame)
+    s.players.forEach((p,i)=>{
+      const flash=impacts[i]
+      flash.visible=p.stun>0
+      if(!flash.visible)return
+      flash.position.set(p.x,.711+3*frame.pitch,p.z+3*frame.lift)
+      flash.rotation.x=-Math.asin(frame.pitch)
+      flash.scale.setScalar(1.22-p.stun)
+    })
+  }
 }
 
 function copies(root,count,mesh){
@@ -204,7 +221,7 @@ function sentry(root,seats,kit){
   // The two shields occlude the strike. A protected strip stays readable
   // even if the cannon is aimed directly at a pilot in cover.
   const covers=copies(root,2,build(root,({box,add})=>{
-    box(0x047b72,0,.078,1.713,2,.045,6.423)
+    add(new T.BoxGeometry(),0x047b72,0,.083,1.713,2,.049,6.423)
     for(const s of sides){
       box(mint,s*.949,.125,1.713,.104,.059,6.436)
     }
@@ -234,7 +251,7 @@ function sentry(root,seats,kit){
   const rails=build(root,({box})=>{
     for(const s of sides){
       box(white,.97*s,.06,1.163,.054,.055,7.654)
-      for(let j=0;j<8;j++)box(white,s*.121,.078,j*.87-2.177,.277,.048,.079,0,s*.754)
+      for(let j=0;j<7;j++)box(white,s*.121,.078,j*.94-1.493,.277,.048,.079,0,s*.754)
     }
   },glow)
   const shot=build(root,({box,ball})=>{
@@ -301,6 +318,10 @@ function tow(root,seats,kit){
     ring(mint,0,0,0,.708,.055)
     for(const s of sides)ball(white,.706*s,0,0,.097)
   },glow))
+  const lost=copies(root,3,build(root,({ball,box})=>{
+    ball(dark,0,0,0,.393,.393,.063)
+    for(const s of sides)box(red,0,0,.079,.131,.558,.065,0,0,s*.785)
+  },glow))
   const targets=[0,1].map(()=>build(root,({box})=>{
     for(const s of sides)box(white,s*.113,0,0,.334,.123,.09,0,0,s*.759)
   },glow.clone()))
@@ -330,12 +351,20 @@ function tow(root,seats,kit){
       }
       chick.visible=!!baby&&!baby.dead
       shield.visible=chick.visible&&baby.guarded
+      lost[i].visible=!!baby?.dead
+      if(lost[i].visible){
+        lost[i].position.set(baby.x,.222,baby.z)
+        lost[i].rotation.x=-Math.asin(frame.pitch)
+      }
       if(!chick.visible)return
       const {x,z}=baby
-      chick.position.set(x,2.14*frame.pitch+.064*Math.cos(t*6+i),z+2.14*frame.lift+.178)
+      const depth=3.82
+      chick.position.set(x,depth*frame.pitch+.046*Math.cos(t*6+i),z+depth*frame.lift+.186)
       chick.rotation.set(-Math.asin(frame.pitch),0,.122*Math.cos(t*5+i))
+      chick.scale.setScalar(baby.safe?1.14:baby.guarded?.8:1)
       shield.position.copy(chick.position)
       shield.rotation.x=Math.PI/2-Math.asin(frame.pitch)
+      shield.scale.setScalar(baby.safe?1.08:.86)
       frame.labels.push({center:x,level:-z*frame.pitch,w:1.23,h:1.127})
     })
     s.players.forEach((p,i)=>{
@@ -352,7 +381,7 @@ function tow(root,seats,kit){
       if(!baby)return
       const x=baby.x+(s.local?(j?.335:-.335):0)
       const y=.75+.054*Math.sin(t*9)
-      target.position.set(x,2.7*frame.pitch+y*frame.lift,baby.z+2.7*frame.lift-y*frame.pitch)
+      target.position.set(x,4.1*frame.pitch+y*frame.lift,baby.z+4.1*frame.lift-y*frame.pitch)
       target.material.color.setHex(s.local?hue[index]:gold)
       target.rotation.x=-Math.asin(frame.pitch)
       frame.labels.push({center:x,level:y-baby.z*frame.pitch,w:.61,h:.353})

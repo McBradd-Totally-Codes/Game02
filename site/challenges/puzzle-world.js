@@ -40,10 +40,11 @@ function copies(parent,n,first){
   })
 }
 
-function deadline(panel,{build,glow,white}){
-  build(panel,({box})=>box(navy,0,-2,.44,7.48,.261,.12),glow)
-  const bar=build(panel,({box})=>box(white,.5,0,0,1,.133,.07),glow.clone())
-  bar.position.set(-3.61,-2,.54)
+function deadline(panel,{T,build,glow,white}){
+  const track=new T.RoundedBoxGeometry(7.48,.261,.12,2,.055)
+  build(panel,({add})=>add(track,navy,0,-2.09,.44,1,1,1),glow)
+  const bar=build(panel,({add})=>add(track,white,.5,0,0,1/7.48,.55,.6),glow.clone())
+  bar.position.set(-3.61,-2.09,.54)
   return e=>{
     bar.visible=e.timeLeft>0
     bar.scale.x=e.timeLeft*7.22
@@ -68,7 +69,7 @@ function ballots(root,seats,id,{group,build,glow,hue,white}){
   const fusion=id==='orbitals'
   const points=group(root)
   if(fusion){
-    for(let j=0;j<3;j++)build(points,({ball})=>ball(mint,0,0,.222,.094),glow)
+    copies(points,3,build(points,({ball})=>ball(mint,0,0,.222,.094),glow))
   }else build(points,({box})=>{
     box(mint,-.129,-.058,.22,.144,.31,.089,0,0,.79)
     box(mint,.078,.014,.22,.144,.508,.089,0,0,-.71)
@@ -153,8 +154,9 @@ function conduit(panel,{T,build,glow,white}){
     elbow.rotation.z=-quarter*(e.elbow+dir*turn*turn*(3-2*turn))
     light.visible=turn===1
     turns.forEach((m,i)=>{
-      m.material.color.setHex(reveal?i===e.answer?mint:0x43678d:white)
-      m.rotation.z=!reveal?0:i===e.answer?-dir*.22*Math.sin(Math.PI*turn):0
+      const correct=reveal&&i===e.answer
+      m.material.color.setHex(correct?mint:reveal?0x43678d:i?ice:gold)
+      m.rotation.z=correct?-dir*.22*Math.sin(Math.PI*turn):0
     })
   }
 }
@@ -192,7 +194,7 @@ function orbitals(panel,{T,build,glow,white}){
       box(0xff9bab,side*2.756,-1.569,.169,1.41,.17,.164)
       for(const a of [-1,1]){
         box(white,side*.685,-1.091+.098*a,.219,.126,.364,.097,0,0,a*.781)
-        box(0xdba1fe,side*1.658,.747+.19*a,.122,.212,.599,.149,0,0,a*side*.82)
+        box(side<0?gold:ice,side*1.658,.747+.19*a,.122,.212,.599,.149,0,0,a*side*.82)
         ball(white,side*3.739,a*.583,.032,.088)
       }
       box(0xaf60cf,side*3.744,0,-.125,.522,1.526,.371)
@@ -200,6 +202,7 @@ function orbitals(panel,{T,build,glow,white}){
     }
   })
   const chips=copies(panel,8,gems[0]).slice(1)
+  const chip=chips.pop()
   const pulse=build(panel,({add})=>add(new T.TorusGeometry(.535,.063,8,36),mint,0,0,0,1,1,1),glow)
   return (e,t)=>{
     const reveal=e.phase==='reveal'
@@ -211,12 +214,14 @@ function orbitals(panel,{T,build,glow,white}){
     const eaten=drop===1?Math.min(count,1+Math.floor(beat)):0
     const target=reveal?e.stacks[e.answer].length-1:0
     const merged=Math.min(2,e.piece+eaten)
-    const chip=chips[6]
     chip.visible=e.piece+eaten<3
     chip.geometry=gems[merged].geometry
     chip.scale.setScalar(1+.59*(1-drop)+.11*Math.sin(Math.PI*beat))
-    chip.position.set((e.answer?1:-1)*2.756*(1-(1-drop)**3),
-      .68+((target-1)*1.01-.68)*drop**2-Math.min(beat,Math.max(count-1,0))+(1-drop)*.058*Math.sin(6*t),.811)
+    const bob=(1-drop)*.058*Math.sin(6*t)
+    const sink=Math.min(beat,Math.max(count-1,0))*1.01
+    const x=(e.answer?1:-1)*2.756*(1-(1-drop)**3)
+    const y=.68+((target-1)*1.01-.68)*drop**2-sink+bob
+    chip.position.set(x,y,.811)
     pulse.visible=drop===1
     pulse.scale.setScalar(1+.335*(beat%1))
     pulse.position.copy(chip.position)
@@ -280,9 +285,9 @@ function mirror(panel,{T,build,glow,white}){
 
 function maze(root,{T,build,glow,white,hue}){
   build(root,({box,add})=>{
-    add(new T.BoxGeometry(1,1,1),0x141949,0,-.117,0,9.111,.273,9.111)
+    add(new T.BoxGeometry(1,1,1),0x141949,0,-.107,0,9.111,.273,9.111)
     for(let j=-4;j<=4;j++){
-      for(let k=-4;k<=4;k++)box(0x28365c,j,.008,k,.951,.029,.951)
+      for(let k=-4;k<=4;k++)box(0x28365c,j,.018,k,.951,.029,.951)
     }
   })
   const walls=copies(root,81,build(root,({box})=>{
@@ -314,13 +319,18 @@ function maze(root,{T,build,glow,white,hue}){
     walls.forEach((m,i)=>m.visible=e.grid[Math.floor(i/9)][i%9]==='#')
     portal.position.set(x,0,z)
     rays.position.set(x,-.065,z+.129)
-    rays.scale.setScalar(1+.105*Math.sin(t*9))
+    const arrival=players.reduce((high,p,i)=>p.found&&(local?i<2:i===seat)?Math.max(high,p.shield):high,0)
+    rays.scale.setScalar(1+.105*Math.sin(t*9)+.63*arrival)
+    portal.scale.setScalar(1+.37*arrival)
     frame.labels.push({center:x,level:-z*frame.pitch,w:1.075,h:1.075})
+    const close=local&&Math.hypot(players[0].x-players[1].x,players[0].z-players[1].z)<.65
     pointers.forEach((m,i)=>{
       const p=players[i?i-1:seat]
       m.visible=phase==='play'&&!p.found&&(local?i>0:i===0)
+      if(!m.visible)return
+      const side=close?(i===1?-.35:.35):0
       const level=.764+.034*Math.cos(8*t)
-      m.position.set(p.x,3.5*frame.pitch+level*frame.lift,p.z+3.5*frame.lift-level*frame.pitch)
+      m.position.set(p.x+side,3.5*frame.pitch+level*frame.lift,p.z+3.5*frame.lift-level*frame.pitch)
       m.rotation.x=-Math.asin(frame.pitch)
     })
   }

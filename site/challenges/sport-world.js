@@ -5,7 +5,7 @@ const sides=[-1,1]
 export function props(root,id,seats,kit){
   if(id==='putt')return green(root,seats,kit)
   if(id==='discus')return range(root,seats,kit)
-  return court(root,seats,id==='keeper',kit)
+  return court(root,id==='keeper',kit)
 }
 
 // A striped football pitch with a low net behind the pilots. Only the
@@ -93,7 +93,7 @@ function matchBall(root,keeper,{T,build,dark,white,tau}){
   })
 }
 
-function court(root,seats,keeper,kit){
+function court(root,keeper,kit){
   const {build,group,glow,dark,hue,white,tau}=kit
   const cannon=keeper?goal(root,kit):skyCourt(root,kit)
   const ball=matchBall(root,keeper,kit)
@@ -147,7 +147,7 @@ function court(root,seats,keeper,kit){
       const p=s.players[i||seat],mine=!i||s.local
       if(guard){
         guard.visible=mine&&p.guard>0
-        guard.position.set(p.x,p.y,3.64)
+        guard.position.set(p.x+kit.courtOffset(s,i||seat),p.y,3.64)
         guard.material.color.setHex(s.local?hue[i]:mint)
       }
       const f=e.age/.39,side=s.local?(i?1:-1):0
@@ -155,7 +155,7 @@ function court(root,seats,keeper,kit){
       if(bounce)bounce.visible=shock.visible&&p.last
       if(!shock.visible)return
       const hit=e.previous
-      shock.material.color.setHex(p.last?(s.local?hue[i]:mint):coral)
+      shock.material.color.setHex(p.last?mint:coral)
       shock.position.set(hit.x+side*.4,0,hit.z)
       shock.scale.setScalar(.29+f)
       if(!bounce||!p.last)return
@@ -189,9 +189,9 @@ function range(root,seats,{T,build,glow,white,dark,hue,tau}){
     }
   },glow)
   const needle=build(root,({box,disk})=>{
-    box(white,0,.174,-.742,.128,.073,2.14)
-    for(const sign of sides)box(white,.211*sign,.18,-1.825,.206,.092,.821,0,-sign*.622)
-    disk(white,0,.18,0,.262,.125)
+    box(white,0,.335,-.874,.128,.073,2.14)
+    for(const sign of sides)box(white,.211*sign,.335,-1.825,.206,.092,.821,0,sign*.622)
+    disk(white,0,.335,0,.262,.125)
   },glow.clone())
   const vanes=sides.map(sign=>{
     const arrows=build(root,({box})=>{
@@ -240,8 +240,15 @@ function range(root,seats,{T,build,glow,white,dark,hue,tau}){
       const p=s.players[i],shot=p.shot,mine=local(s,i,seat)
       best.visible=p.score>0
       best.position.set(p.x,0,3.8-.076*p.score)
-      disc.visible=shadow.visible=!!shot
+      const landed=mine&&!shot&&p.cooldown>0&&p.meters>0
+      disc.visible=landed||!!shot
+      shadow.visible=!!shot
       trail.visible=mine&&!!shot
+      if(landed){
+        disc.position.set(p.x,.395,p.z-.076*p.meters)
+        disc.rotation.set(0,p.cooldown*3,0)
+        disc.scale.setScalar(Math.min(.89,p.cooldown*4))
+      }
       if(!shot)return
       disc.position.set(shot.x,shot.y,shot.z)
       disc.scale.setScalar(mine?1:.69)
@@ -271,19 +278,22 @@ function green(root,seats,{T,build,group,glow,dark,white,hue,tau}){
     ball(white,0,0,0,.233)
     for(const sign of sides)ball(c,sign*.137,0,0,.088,.207,.207)
   }))
-  const guides=[0,1].map(i=>{
+  const guides=[0,1].map(()=>{
     const cup=group(root)
     build(cup,({ring,disk})=>{
       disk(dark,0,.091,0,1,.029)
       ring(white,0,.124,0,1,.09)
-      ring(hue[i],0,.127,0,.791,.067)
     },glow)
-    build(cup,({disk,ball})=>{
-      disk(white,0,.895,-.471,.066,1.637)
-      ball(gold,0,1.74,-.471,.112)
+    const rim=build(cup,({ring})=>{
+      ring(white,0,.127,0,.791,.067)
+    },glow.clone())
+    const pin=group(cup,0,0,-.471)
+    build(pin,({disk,ball})=>{
+      disk(white,0,.895,0,.066,1.637)
+      ball(gold,0,1.74,0,.112)
     })
-    const flag=build(cup,({box})=>{
-      box(white,.612,1.367,-.471,1.24,.587,.091)
+    const flag=build(pin,({box})=>{
+      box(white,.612,1.367,0,1.24,.587,.091)
     },glow.clone())
     const line=group(root)
     const sight=build(line,({add})=>{
@@ -298,7 +308,7 @@ function green(root,seats,{T,build,group,glow,dark,white,hue,tau}){
       ring(white,0,.316,0,.325,.067)
       for(const sign of sides)box(white,sign*.47,.282,0,.364,.063,.084)
     },glow)
-    return {cup,flag,line,sight,power,stop}
+    return {cup,rim,pin,flag,line,sight,power,stop}
   })
   return (s,t,seat)=>{
     balls.forEach((ball,i)=>{
@@ -307,18 +317,34 @@ function green(root,seats,{T,build,group,glow,dark,white,hue,tau}){
       ball.rotation.z=p.shot?4*p.shot.t*tau:0
       ball.scale.setScalar((mine?1:.62)*(p.shield>0?p.shield/.36:1))
     })
-    guides.forEach(({cup,flag,line,sight,power,stop},i)=>{
+    guides.forEach(({cup,rim,pin,flag,line,sight,power,stop},i)=>{
       cup.visible=!i||s.local
       if(!cup.visible){line.visible=false;return}
       const p=s.players[i||seat],color=s.local?hue[i]:gold
       const {x,z}=p.cup,r=s.event.radius
-      cup.position.set(x,0,z)
+      // Different holes can put both cups close together. Point flags
+      // away from each other and separate the two surfaces in depth.
+      const other=s.players[1-i].cup
+      const left=s.local&&(x<other.x||x===other.x&&!i)
+      const close=s.local&&Math.hypot(x-other.x,z-other.z)<2*r
+      pin.position.x=close?(left?-.54:.54):0
+      cup.position.set(x,i*.018,z)
       cup.scale.set(r,1,r)
+      rim.material.color.setHex(color)
       flag.material.color.setHex(s.local?color:coral)
-      flag.rotation.y=.17*Math.sin(t*6+i)
-      line.visible=!p.shot&&!p.cooldown
+      flag.rotation.y=(left?Math.PI:0)+.17*Math.sin(t*6+i)
+      line.visible=!p.cooldown
       if(!line.visible)return
-      line.position.set(p.x,0,p.z)
+      stop.visible=sight.visible=!p.shot
+      if(p.shot){
+        line.position.set(p.shot.x,i*.012,p.shot.z)
+        line.rotation.y=-p.aim
+        power.visible=true
+        power.material.color.setHex(color)
+        power.scale.z=Math.max(.001,Math.hypot(p.x-p.shot.x,p.z-p.shot.z))
+        return
+      }
+      line.position.set(p.x,i*.012,p.z)
       line.rotation.y=-p.aim
       const reach=Math.min(p.edge,p.range)
       const distance=p.locked?Math.min(p.edge,p.power*p.range):Math.min(reach,Math.hypot(x-p.x,z-p.z))

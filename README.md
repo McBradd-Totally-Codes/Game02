@@ -1,6 +1,6 @@
 # Chibinauts! Party Patrol
 
-[Play](https://mcbradd-totally-codes.github.io/Game02/) · [Sprint 09](https://github.com/McBradd-Totally-Codes/Game02/milestone/9) · [Backlog](https://github.com/McBradd-Totally-Codes/Game02/issues)
+[Play](https://mcbradd-totally-codes.github.io/Game02/) · [Sprint 10](https://github.com/McBradd-Totally-Codes/Game02/milestone/10) · [Backlog](https://github.com/McBradd-Totally-Codes/Game02/issues)
 
 Explore one planet with up to eight people. Roll your own die, choose a path at each fork and play a different minigame after every turn. Work together to fuel the rocket while racing for Mission VIP.
 
@@ -8,11 +8,11 @@ Explore one planet with up to eight people. Roll your own die, choose a path at 
 - **Same device** lets two people share one keyboard. Bots play the other two characters.
 - **Host** an online room and share its four-letter code with up to seven friends. Each friend chooses **Join** on their own device and enters the code. The host can press **Start** once the first guest joins. Wait for everyone you invited before starting because the room locks when the mission begins.
 
-Bots bring smaller groups up to four characters. Cat, Rabbit, Fox and Bear make up the first four seats. Frog, Panda, Wolf and Koala join as players five through eight arrive. After all 33 games, everyone can choose **Rematch** to play again in the same room. If someone leaves during a mission, host a new room.
+Bots bring smaller groups up to four characters. Cat, Rabbit, Fox and Bear make up the first four seats. Frog, Panda, Wolf and Koala join as players five through eight arrive. After all 45 games, everyone can choose **Rematch** to play again in the same room. If someone leaves during a mission, host a new room.
 
 ## Practice
 
-Choose **Practice** from the main menu. Browse all 33 minigames in the grid or filter by **Brain**, **Flight**, **Crew**, **Clash** or **Classics**. Select a game to see its rules, scoring and controls. Choose **Play** for a 14-second round against three bots. Practice skips the board and keeps scores separate from your voyage. After the round, choose **Replay** to try again or **Practice** to return to the guide.
+Choose **Practice** from the main menu. Browse all 45 minigames in the grid or filter by **Brain**, **Flight**, **Crew**, **Clash**, **Survival**, **Sport**, **Puzzle** or **Classics**. Select a game to see its rules, scoring and controls. Choose **Play** for a 14-second round against three bots. Practice skips the board and keeps scores separate from your voyage. After the round, choose **Replay** to try again or **Practice** to return to the guide.
 
 ## How to play
 
@@ -37,7 +37,7 @@ Solo and shared-keyboard games wait for your board decisions. Online, the game p
 
 ### Launch the rocket
 
-By the end of turn 33, get at least one pilot to the rocket and fill the team tank. The crew needs 60 fuel for one to four human players, plus six per extra person. Reach each minigame's team target for two fuel.
+By the end of turn 45, get at least one pilot to the rocket and fill the team tank. The crew needs 82 fuel for one to four human players. With five, six, seven or eight people, the target is 90, 98, 106 or 115 fuel respectively. Reach each minigame's team target for two fuel.
 
 - Land on a **lightning bolt** for one fuel.
 - Land on a **star** for one VIP point. The first pilot to reach that star as a final landing this turn claims it. Higher initiative breaks simultaneous arrivals. Equal rolls use rotating seat priority.
@@ -46,9 +46,9 @@ By the end of turn 33, get at least one pilot to the rocket and fill the team ta
 
 ### Win Mission VIP
 
-All 33 minigames appear once in shuffled order. Each lasts 14 seconds. You earn one VIP point for every rival you outscore. Tied players get the same points. Everyone tied for the highest positive score gets an extra step on the next roll. The highest total across the board and minigames earns Mission VIP. Tied leaders share the award and wear a badge on the next voyage.
+All 45 minigames appear once in shuffled order. Each lasts 14 seconds. The highest score wins the round. Tied leaders share the win. You earn one VIP point for every rival you outscore. Tied players get the same points. Everyone tied for the highest positive score gets an extra step on the next roll. The highest total across the board and minigames earns Mission VIP. Tied leaders share the award and wear a badge on the next voyage.
 
-Use the primary action for the first option and the alternate action for the second. On touchscreens, the four choice games put the first option on the left. Echo Code puts Sun on the right and Moon on the left.
+Use the primary action for the first option and the alternate action for the second. On touchscreens, choice games put the first option on the left. Echo Code puts Sun on the right and Moon on the left.
 
 | Minigame | Primary | Alternate |
 | --- | --- | --- |
@@ -57,6 +57,9 @@ Use the primary action for the first option and the alternate action for the sec
 | Signal Bloom | Up | Down |
 | Satellite Forge | Panel | Coil |
 | Split Signal | Bolt | Leaf |
+| Pipe Pivot | Left | Right |
+| Fusion Drop | Left | Right |
+| Star Twins | Match | Odd |
 
 Follow the prompts to alternate actions in Balloon Blast and Moon Groove. In Echo Code, the same symbol can appear twice in a row. Orbit Rally and Star Sketch move automatically. Steer toward the highlighted target. On a shared keyboard, cyan marks Cat's next target, coral marks Rabbit's and gold means both are aiming for the same spot.
 
@@ -97,29 +100,50 @@ Follow the prompts to alternate actions in Balloon Blast and Moon Groove. In Ech
 - **Split Signal** asks you to pick Bolt or Leaf before the reveal. Each pilot in the smaller group earns two points. An even split gives each voter one point. A unanimous vote scores zero.
 - **Glide Clash** gives you one puck per round. Launch at mid power to aim for the center or launch late to bump a rival. Once the pucks stop, score one point inside the ring and two extra points for the closest puck inside.
 
+- **Pulse Tide** gives you three heats. Tap Jump to clear each expanding ring for one point. A hit ends your heat. Clear more rings than every rival in a heat for two extra points.
+- **Glacier Run** asks you to steer left or right through eight moving gaps. Each gap earns one point. Clear at least six to reach the summit for two more points.
+- **Sentry Shift** gives each pilot one turn aiming the beam. Move left or right to score one point per rival you hit. On the crew, move out of the beam or into cover for one point. Standing still earns nothing.
+- **Tiny Tow** lets you protect baby bots from falling rocks. Move close and tap Guard before impact. Each pilot who guarded a bot earns one point when it arrives safely.
+
+- **Solar Saves** asks you to slide left or right to the mark. Tap Deflect just before impact. Your guard lasts half a second. Each save earns one point.
+- **Cloud Rally** lets you return the ball by moving into its landing ring. Score one point per return and one extra every third consecutive return. A miss resets your streak.
+- **Gale Disc** asks you to tap Throw when the disc points straight upfield. A tailwind adds distance. Your longest throw in meters wins.
+- **Pebble Putt** lets you tap once to lock your aim and again to set power. Stop the ball in the cup for three points in one stroke, two points in two strokes or one point in three or more.
+
+- **Pipe Pivot** gives you one quarter turn per bend. Choose Left or Right to connect both ends for one point.
+- **Fusion Drop** asks you to choose the left or right stack for the falling gem. Two matching circles merge into a diamond, two diamonds into a star and two stars vanish. Score one point for each merge in the chain.
+- **Star Twins** asks you to compare the two star patterns. Choose Match if the right pattern mirrors the left across the center line. Choose Odd if a star moved. Each correct choice earns one point.
+- **Gate Run** lets you steer through three mazes. Tap Dash on straight paths. Reach the glowing star at each exit for one point before the maze changes.
+
 ## Try it out
 
 Choose **Practice** and select Echo Code. Read the rules, then switch from mouse to keyboard and check that the controls change. Play a round and compare your score with the number of symbols you entered correctly. Choose **Replay** and check that the scores reset.
 
-On a phone, choose **Brain** in Practice and check that the grid shows four games. Select Nova Count and check that the rules and Play button are reachable. Tap Lower on the left or Higher on the right. Check that each correct answer adds one point. Return to Practice and choose **All** to browse the full grid.
+On a phone, choose **Brain** in Practice and check that the grid shows four games. Select Nova Count and check that the rules and Play button are reachable. Tap Lower on the left or Higher on the right. Check that each correct answer adds one point. Return to Practice and choose **All** to check that all 45 games are available.
+
+In Practice, check that **Survival**, **Sport** and **Puzzle** each show four games. In Pulse Tide, miss a jump and check that you return for the next heat. In Gale Disc, check that a shorter throw leaves your score unchanged. In Fusion Drop, choose the stack that starts a chain and count one point per merge. Replay each game and check that the score resets.
 
 Start solo and choose Palm Bay. Roll, watch your pilot move, then play the first minigame. Check your points and the team's fuel on the standings screen. Confirm the next turn starts from your last landing. Try the same sequence on a phone.
 
 To test a shared keyboard, choose **Same device**. Press A for Cat and 9 for Rabbit. Check that they land at different drop zones. Press Space and Enter to roll their dice separately. When a pilot reaches a fork, choose a path with that pilot's keys.
 
-To test a full room, invite seven guests. Wait for **8/8 players** before starting. Check eight independent rolls, play all 33 games and compare the final fuel and VIP standings across devices. Choose **Rematch** on all eight devices and confirm everyone returns to the drop zones together.
+To test a full room, invite seven guests. Wait for **8/8 players** before starting. Check eight independent rolls, play all 45 games and compare the final fuel and VIP standings across devices. Choose **Rematch** on all eight devices and confirm everyone returns to the drop zones together.
 
 ## Development
 
 Run `python -m http.server 8000 --directory site` and open http://localhost:8000/. Use relative URLs so assets work under /Game02/.
 
-Run `node tests/games.mjs` to simulate crew sizes, routes, timeouts, bot fill and voyage progress.
+Run `node tests/games.mjs` to simulate all 45 games with one to eight people and a shared keyboard. Check bot fill, scoring, routes, timeouts and rematches.
 
 Run `node tests/extras.mjs` to check Solar Shelter through Color Circuit.
 
 Run `node tests/brain.mjs` to check memory, tracking, counting and arrow choices.
 
-With Playwright and Chromium installed, run `node tests/inputs.mjs http://localhost:8000/` to check practice filters, rules, input switching and layout on desktop, phone and tablet, including an emulated gamepad. This also runs the challenge controls in `tests/challenges-inputs.mjs`.
+Run `node tests/flight.mjs`, `node tests/teamwork.mjs` and `node tests/clash.mjs` to check steering, cooperative scoring and head-to-head challenges.
+
+Run `node tests/survival.mjs`, `node tests/sport.mjs` and `node tests/puzzle.mjs` to check the twelve new games.
+
+With Playwright and Chromium installed, run `node tests/inputs.mjs http://localhost:8000/` to check practice filters, rules, input switching and layout on desktop, phone and tablet, including an emulated gamepad. Run `node tests/inputs.mjs http://localhost:8000/ events` to check just the twelve new games on desktop, phone and tablet.
 
 Run `node tests/play.mjs http://localhost:8000/` to test multiplayer in desktop and mobile browser contexts. Pass a deployed URL to check that build.
 

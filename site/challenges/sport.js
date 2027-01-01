@@ -3,27 +3,27 @@ import { random as seeded } from '../voyage.js'
 export const games = [
   {
     id: 'keeper', title: 'Solar Saves', goal: 'Slide to the mark and deflect!',
-    rule: 'Move left or right to cover the mark. Tap Deflect just before impact. Your guard lasts half a second. Each save earns 1 point. Most saves wins.',
+    rule: 'Move left or right to cover the mark. Tap Deflect just before impact. Your guard lasts half a second. Each save earns 1 point. Save the most to win.',
     control: 'move', horizontal: true, action: 'Deflect', unit: 'saves', lane: true,
     color: 0x2487bd, targets: [24, 23, 21, 20, 25, 30, 35, 40]
   },
   {
     id: 'volley', title: 'Cloud Rally', goal: 'Keep the ball in the air!',
-    rule: 'Stand in the ring as the ball lands. Each return earns 1 point, plus 1 extra every third return in a row. A miss resets your streak. Most points wins.',
+    rule: 'Stand in the ring as the ball lands. Each return earns 1 point, plus 1 extra every third return in a row. A miss resets your streak. Highest score wins.',
     control: 'steer', action: '', unit: 'points', lane: false,
     color: 0x6e6cd4, targets: [35, 30, 26, 22, 28, 33, 39, 44]
   },
   {
     id: 'discus', title: 'Gale Disc', goal: 'Throw upfield with a tailwind!',
-    rule: 'Tap Throw as your disc points straight up the field. A tailwind adds distance. Try again after each landing. Your longest throw in meters is your score. Farthest wins.',
+    rule: 'Tap Throw as the dial points upfield. A tailwind adds distance. Each throw takes two seconds to recharge. Your longest throw in meters is your score. Farthest wins.',
     control: 'tap', action: 'Throw', unit: 'meters', lane: true,
-    color: 0x11786b, targets: [273, 268, 260, 240, 300, 360, 420, 480]
+    color: 0x11786b, targets: [260, 255, 250, 240, 300, 360, 420, 480]
   },
   {
     id: 'putt', title: 'Pebble Putt', goal: 'Stop your ball in the cup!',
-    rule: 'Tap to lock your aim, then tap to set power. Stop inside the cup. Earn 3 points for a hole in one, 2 in two strokes or 1 in three or more. Most points wins.',
+    rule: 'Tap to lock your aim, then tap to set power. Stop inside the cup. Earn 3 points for a hole in one, 2 in two strokes or 1 in three or more. Highest score wins.',
     control: 'tap', action: 'Aim', unit: 'points', lane: false,
-    color: 0x4b914d, targets: [28, 23, 18, 12, 15, 18, 21, 24]
+    color: 0x4b914d, targets: [30, 24, 18, 12, 15, 18, 21, 24]
   }
 ]
 
@@ -151,15 +151,23 @@ function spin(e, time) {
   e.wind = Math.sin(time * turn / 5)
 }
 
-function throwDisc(e, p, input, dt) {
+// Throws and strokes released before the buzzer still count. Settle the
+// remaining travel on the final tick so results never change afterward.
+function shotProgress(s, shot, dt, duration) {
+  shot.t = s.remaining ? Math.min(1, shot.t + dt / duration) : 1
+  return shot.t
+}
+
+function throwDisc(s, p, input, dt) {
+  const e = s.event
   if (!p.shot && !p.cooldown && input.action) {
     const meters = Math.round(10 + e.alignment ** 2 * (72 + 18 * e.wind))
     p.shot = { x: p.x, t: 0, meters }
-    p.cooldown = 1.32
+    p.cooldown = 2.1
   }
   const shot = p.shot
   if (!shot) return
-  const t = shot.t = Math.min(1, shot.t + dt / (.48 + .006 * shot.meters))
+  const t = shotProgress(s, shot, dt, .48 + .006 * shot.meters)
   shot.z = p.z - 7.6 * t * shot.meters / 100
   shot.y = .4 + 6 * t * (1 - t)
   if (t < 1) return
@@ -193,7 +201,8 @@ function sight(p) {
   p.edge = Math.sqrt(Math.max(0, dot * dot + 4.6 ** 2 - p.x ** 2 - p.z ** 2)) - dot
 }
 
-function putt(e, p, input, dt) {
+function putt(s, p, input, dt) {
+  const e = s.event
   if (p.cooldown) return
   if (!p.shot) {
     if (!input.action) {
@@ -216,7 +225,7 @@ function putt(e, p, input, dt) {
     p.strokes++
   }
   const shot = p.shot
-  const t = shot.t = Math.min(1, shot.t + dt / (.24 + shot.length * .065))
+  const t = shotProgress(s, shot, dt, .24 + shot.length * .065)
   const run = shot.length * t * (2 - t)
   p.x = shot.x + run * Math.sin(p.aim)
   p.z = shot.z - run * Math.cos(p.aim)
@@ -243,7 +252,9 @@ function prepareBot(s, p, random) {
   if (s.id === 'discus') p.wait = .35 + random(s) * .5
   if (s.id === 'putt') {
     p.aimAt = .45 + random(s) * .52
-    p.powerAt = Math.min(.98, distance(p, p.cup) / p.range + .22 * (random(s) - .5))
+    // Bots judge a short recovery putt more accurately than a long drive.
+    const gap = distance(p, p.cup)
+    p.powerAt = Math.min(.98, gap / p.range + (gap < 2 ? .12 : .28) * (random(s) - .5))
   }
 }
 
@@ -256,7 +267,7 @@ function bot(s, p, dt, random) {
   if (s.id === 'discus') {
     p.wait -= dt
     if (p.wait > 0 || e.alignment < .68) return {}
-    p.wait = 1.9 + 1.3 * random(s)
+    p.wait = 2.2 + 1.05 * random(s)
     return { action: true }
   }
   const x = e.target.x - p.x, z = e.target.z - p.z
@@ -271,10 +282,10 @@ export function step(s, inputs, dt, random = seeded) {
     for (const key of ['cooldown', 'shield', 'stun']) p[key] = Math.max(0, p[key] - dt)
     const human = seat < s.humans
     const input = human ? inputs[seat] || {} : bot(s, p, dt, random)
-    if (s.id === 'discus') throwDisc(s.event, p, input, dt)
+    if (s.id === 'discus') throwDisc(s, p, input, dt)
     else if (s.id === 'putt') {
       const rolling = p.shot
-      putt(s.event, p, input, dt)
+      putt(s, p, input, dt)
       if (!human && rolling && !p.shot) prepareBot(s, p, random)
     } else {
       p.guard = Math.max(0, p.guard - dt)
@@ -293,7 +304,7 @@ export function cue(s, seat, shared) {
   if (s.id === 'volley') return shared ? 'Stand in the ring' : 'Rally ×' + s.players[seat].streak + ' · Follow the ring'
   if (s.id === 'discus') {
     if (!shared && s.players[seat].shot) return 'In flight'
-    if (!shared && s.players[seat].cooldown) return 'Get ready'
+    if (!shared && s.players[seat].cooldown) return s.players[seat].meters + ' m'
     if (e.alignment >= e.goodAim) return e.wind > e.tailwind ? 'Tailwind · Throw!' : 'Throw!'
     return e.wind > e.tailwind ? 'Tailwind' : e.wind < -e.tailwind ? 'Headwind' : 'Light wind'
   }

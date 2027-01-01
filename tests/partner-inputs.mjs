@@ -125,9 +125,14 @@ async function missPartner(page, touch, id, helpers) {
   const { action, steer } = helpers
   if (['jelly', 'eclipse', 'suds'].includes(id)) await aim(page, touch, steer, true)
   else if (id === 'flutes') {
-    await action('mouse')
+    // The other pilot alone cannot reach four. A late press after launch
+    // must not add a stroke or carry over into the next breath.
     await page.waitForFunction(() => getParty().event.phase === 'reveal')
     await helpers.prompt(page, '#cue', /miss/i)
+    assert.ok(await page.isDisabled('#action') && await page.isDisabled('#alt'))
+    await action('mouse', true)
+    await page.waitForFunction(() => getParty().event.wave === 1)
+    assert.equal(await page.evaluate(() => getParty().players[0].stroke), 0)
   } else if (id === 'circus' || id === 'latch') {
     await action('keyboard')
     await page.waitForFunction(() => getParty().players[0].stun > 0)

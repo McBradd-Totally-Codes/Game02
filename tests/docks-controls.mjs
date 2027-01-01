@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { createControls } from '../site/input.js'
+import { createControls, requiresNeutral } from '../site/input.js'
+import { familyFor } from '../site/challenges/index.js'
 import { createTiming } from '../site/challenges/timing.js'
 import { setup, step } from '../site/challenges/pursuit.js'
 import { games } from '../site/catalog.js'
@@ -65,11 +66,16 @@ function chase(fresh) {
 chase(false)
 chase(true)
 
-const docks = games.filter(g => g.jobs)
+const docks = games.filter(g => ['shipyard', 'pursuit', 'lifelines'].includes(familyFor(g.id)))
 assert.equal(docks.length, 12)
-for (const { id } of docks) {
+assert.ok(docks.every(g => g.jobs))
+const crater = games.filter(g => ['rimworks', 'prospectors', 'hollows'].includes(familyFor(g.id)))
+assert.equal(crater.length, 12)
+assert.deepEqual(crater.filter(g => g.jobs).map(g => g.id), ['bellows'])
+for (const game of [...docks, ...crater]) {
+  const { id } = game
   s = { id, phase: 'ready' }
-  controls.reset(true)
+  controls.reset(requiresNeutral(game))
   poll(0, 1)
   assert.deepEqual(inputs[0], zero, id)
   // Tilting through the opposite side without a neutral sample stays blocked.
@@ -127,4 +133,4 @@ key('KeyA')
 key('ArrowRight')
 poll(3090, 1)
 assert.deepEqual(inputs, [{ x: -1, z: 0 }, { x: 1, z: 0 }])
-console.log('Docks held stick, fresh pre-aim, Glimmer eligibility, D-pad, keyboard and touch passed')
+console.log('Docks and Crater held stick, fresh pre-aim, Glimmer eligibility, D-pad, keyboard and touch passed')

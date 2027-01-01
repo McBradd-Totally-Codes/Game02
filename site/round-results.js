@@ -2,6 +2,13 @@ import { role } from './challenges/index.js'
 
 const survival = new Set(['lodestone', 'molt', 'faultline', 'knuckle', 'gimbal', 'vane'])
 const duelRival = (s, seat) => s.players[seat ^ 1] ?? s.event.rival
+const best = s => Math.max(...s.players.map(p => p.score))
+const sunlight = score => (score / 10).toFixed(1) + 's'
+
+function dimpleTied(s, p) {
+  const rival = s.players[p.rival] ?? s.event.ghost
+  return rival.finish != null && Math.floor(p.finish / 24) === Math.floor(rival.finish / 24)
+}
 
 export function teamLabel(s, seat) {
   const team = s.players[seat].crew
@@ -19,6 +26,20 @@ export function jobLabel(s, seat) {
 export function roundDetail(s) {
   const e = s.event
   switch (s.id) {
+    case 'corkscrew': return 'Best spin · ' + best(s) * 90 + '°'
+    case 'bellows': return e.winner === 'held' ? 'Both stops held' :
+      e.winner === 'solo' ? 'Operator broke through' : 'Crew broke through'
+    case 'pumice': return 'Farthest · ' + best(s) + ' dm'
+    case 'dimple': return s.players.filter(p => p.finish != null).length + '/' + s.players.length + ' cleared both'
+    case 'scarline':
+    case 'geode':
+    case 'drumfoot': return s.players.filter(p => !p.out).length + '/' + s.players.length + ' survived'
+    case 'facet': return 'Best haul · ' + best(s)
+    case 'prismpress': return 'Best catch · ' + best(s)
+    case 'sipper': return 'Most sun · ' + sunlight(best(s))
+    case 'tessera': return e.first == null ? 'Most fitted · ' + best(s) + '/4' :
+      s.players.filter(p => p.finish).length + '/' + s.players.length + ' maps lit'
+    case 'capstan': return s.players.filter(p => p.finish).length + '/' + s.players.length + ' bells up'
     case 'wake':
     case 'glimmer':
     case 'reefway': return e.reason
@@ -43,6 +64,30 @@ export function pilotResult(s, seat) {
   const help = p.helped ? 'Helped' : 'No help'
   if (survival.has(s.id)) return p.out ? (p.score ? 'Last fall' : 'Out') : p.score ? 'Survived' : 'No win'
   switch (s.id) {
+    case 'corkscrew': return p.turns * 90 + '°'
+    case 'bellows': return jobLabel(s, seat) + ' · ' + p.strokes + (p.strokes === 1 ? ' pump' : ' pumps')
+    case 'pumice': return p.score + ' dm'
+    case 'dimple':
+      if (p.finish == null) return (2 * p.face + p.balls.filter(b => b.seat >= 0).length) + '/4 beads'
+      return dimpleTied(s, p) ? 'Duel tied' : p.score ? 'Duel won' : 'Too slow'
+    case 'scarline':
+    case 'geode': {
+      if (!p.out) return 'Survived'
+      const hit = s.event.trail.find(h => h.i === seat)
+      if (!hit) return 'Out'
+      if (s.id === 'geode') return hit.stone < 0 ? 'Missed lift' : 'Hollow stone'
+      return hit.cut ? 'Hit fault' : 'Missed cut'
+    }
+    case 'facet': {
+      const hit = s.event.trail[seat]
+      return hit.value === -2 ? 'Last ×2' : hit.value ? 'Last +' + hit.value : 'Last miss'
+    }
+    case 'prismpress': return p.seal < 0 ? 'No seal' : p.preview ? 'Caught' : 'Empty lens'
+    case 'sipper': return sunlight(p.score) + ' sun'
+    case 'drumfoot': return p.cause || 'Survived'
+    case 'tessera': return p.finish ? p.score === 6 ? 'First map' : 'Map lit' : p.fitted + '/4 fitted'
+    case 'capstan': return p.finish ? p.score === 5 ? 'First bell' : 'Bell up' :
+      Math.floor(p.wound * 100 / (6 * Math.PI)) + '% raised'
     case 'chime':
     case 'parcelwing':
     case 'rebound':
@@ -96,6 +141,17 @@ export function roundTitle(s, pilots, seat, shared) {
     return mine ? 'You’re VIP!' : pilots[first] + ' is VIP!'
   }
   if (!winners.length) return 'No score'
+  if (s.id === 'bellows') return s.event.winner === 'held' ? 'Both sides held!' :
+    s.event.winner === 'solo' ? 'Operator wins!' : 'Crew wins!'
+  if (s.id === 'dimple') {
+    if (dimpleTied(s, s.players[first]) && winners.every(i => (i >> 1) === (first >> 1))) return 'Duel tied!'
+    if (tied) return winners.length + ' pilots scored!'
+    return (mine ? 'You' : pilots[first]) + ' won a duel!'
+  }
+  if (['scarline', 'geode', 'drumfoot'].includes(s.id)) {
+    return tied ? winners.length + ' pilots survived!' : (mine ? 'You' : pilots[first]) + ' survived!'
+  }
+  if (s.id === 'tessera' && s.event.first == null) return tied ? 'Most fitted tied!' : 'Most fitted · ' + (mine ? 'You' : pilots[first])
   if (s.event?.winner === 'solo' || s.event?.winner === 'crew') {
     const crew = { wake: 'Pumps', glimmer: 'Scouts', reefway: 'Skiffs', sluice: 'Launchers' }[s.id]
     if (crew) return s.event.winner === 'solo' ? jobLabel(s, s.event.solo) + ' wins!' : crew + ' win!'

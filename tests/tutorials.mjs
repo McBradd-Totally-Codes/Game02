@@ -11,7 +11,7 @@ const layouts = [
   [768, 1024, 'gamepad'], [1024, 768, 'mouse', true], [1366, 768, 'keyboard']
 ]
 
-// Exercise actual assignment and guest serialization without waiting through 105 voyages.
+// Exercise actual assignment and guest serialization without waiting through a voyage per game.
 // Run travel, pinning only the shuffle and the next game. Do not fabricate event roles.
 async function fixtures() {
   const room = await join(8)

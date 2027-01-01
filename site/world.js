@@ -35,11 +35,14 @@ import { props as outposts } from './challenges/outposts-world.js'
 import { props as shipyard } from './challenges/shipyard-world.js'
 import { props as pursuit } from './challenges/pursuit-world.js'
 import { props as lifelines } from './challenges/lifelines-world.js'
+import { props as rimworks } from './challenges/rimworks-world.js'
+import { props as prospectors } from './challenges/prospectors-world.js'
+import { props as hollows } from './challenges/hollows-world.js'
 
 const challengeProps = {
   brain, flight, crew, clash, survival, sport, puzzle, rescue, tactics, racing,
   partners, showdown, instinct, fieldwork, finals, squads, tremors, trials, outposts,
-  shipyard, pursuit, lifelines
+  shipyard, pursuit, lifelines, rimworks, prospectors, hollows
 }
 const worlds = new WeakMap()
 const viewport = new T.Vector3()
@@ -55,7 +58,8 @@ const sharedTargets=new Set([
 ])
 const customStages=new Set([
   'racing','partners','showdown','instinct','fieldwork','finals','squads',
-  'tremors','trials','outposts','shipyard','pursuit','lifelines'
+  'tremors','trials','outposts','shipyard','pursuit','lifelines',
+  'rimworks','prospectors','hollows'
 ])
 const labelsBelow=new Set(['keeper','discus'])
 const arenaColors={
@@ -517,12 +521,12 @@ export function drawWorld(canvas,state,localIndex=0) {
     // orthographic camera. Its screen position stays anchored to its feet.
     const depth=pose?.depth??(crowded&&local?2:0)
     root.position.set(feetX,feetY+depth*frame.pitch,feetZ+depth*frame.lift)
-    root.rotation.y=Math.sin(p.angle)*.84
+    root.rotation.y=pose?.yaw??Math.sin(p.angle)*.84
     body.position.y=.025*Math.sin(t*5+i)+Math.abs(wave)*.111
     body.rotation.z=p.out?t*12:p.stun?.22*Math.sin(t*47):wave*.056
     if(pose?.lean!==undefined)body.rotation.z=-pose.lean*.22
     body.rotation.x=p.dash?.38:0
-    head.rotation.x=id==='maze'?-.92:-.49
+    head.rotation.x=pose?.headPitch??(id==='maze'?-.92:-.49)
     head.rotation.z=Math.sin(t*3+i)*.065
     let spread=jump>.1||p.out?2.45:p.stun?1.55:.2
     if(pose?.lean!==undefined)spread=.35+Math.abs(pose.lean)*.42

@@ -22,9 +22,15 @@ const docks = {
   wake: ['', 'Vent'], glimmer: ['Close', ''], reefway: ['Surge', ''], sluice: ['Stretch', 'Fire'],
   seedling: ['Free', 'Free'], relayreef: ['Pass', ''], mothrun: ['', ''], chorus: ['Lift', 'Lift']
 }
-const sharedGames = ['snail', 'ember', 'lung', 'copper', ...Object.keys(timed), ...Object.keys(docks)]
+const crater = {
+  corkscrew: ['steer'], bellows: ['steer'], pumice: ['move', 'Flex'], dimple: ['steer'],
+  scarline: ['move', 'Cut'], geode: ['move', 'Ride'], facet: ['move', 'Chip'], prismpress: ['tap', 'Seal'],
+  sipper: ['move', 'Rise'], drumfoot: ['steer'], tessera: ['move', 'Seat'], capstan: ['steer']
+}
+const sharedGames = ['snail', 'ember', 'lung', 'copper', ...Object.keys(timed), ...Object.keys(docks), ...Object.keys(crater)]
 const selected = id => !filter || filter === id || filter === 'timed' && id in timed ||
-  filter === 'objectives' && objectives.has(id) || filter === 'docks' && id in docks
+  filter === 'objectives' && objectives.has(id) || filter === 'docks' && id in docks ||
+  filter === 'crater' && id in crater
 
 function installPad() {
   window.testPad = {
@@ -92,9 +98,24 @@ function checkPrompts({ game, mode, objective, shared = false }) {
   const p = state.players[0]
   const team = e?.teams?.[p.crew]
   const dock = !!game.jobs
-  const timed = dock || ['tremors', 'trials', 'outposts'].includes(game.family)
-  const job = dock && controlsFor(state, 0)
-  const control = dock ? job.control : id === 'snail' || id === 'ember' || id === 'copper' && team.phase === 'pass'
+  const crater = ['rimworks', 'prospectors', 'hollows'].includes(game.family)
+  const timed = dock || crater || ['tremors', 'trials', 'outposts'].includes(game.family)
+  function prompts(i) {
+    const player = state.players[i]
+    if (!crater) return controlsFor(state, i)
+    // The displayed pulse lock precedes public settlement. Use the
+    // accepted host entry only for this local pilot's own test expectation.
+    const locked = e.private?.lanes?.[i]?.lock
+    if (e.phase !== 'live' || player.out || player.finish || locked ||
+        id === 'bellows' && e.winner ||
+        id === 'prismpress' && (player.seal >= 0 || player.tick >= 774) ||
+        id === 'pumice' && player.tick >= 720 || id === 'corkscrew' && player.tick >= 744) {
+      return { control: 'watch', action: '' }
+    }
+    return { control: game.control, action: id === 'sipper' && player.rising ? 'Hide' : game.action }
+  }
+  const job = (dock || crater) && prompts(0)
+  const control = job ? job.control : id === 'snail' || id === 'ember' || id === 'copper' && team.phase === 'pass'
     ? 'steer' : game.control
   const opening = id === 'choir' && p.samples >= 2 && (p.fork < 0 || p.fans.some(f => f.fork === p.fork))
   const [primary, secondary, direction] = {
@@ -182,9 +203,9 @@ function checkPrompts({ game, mode, objective, shared = false }) {
         lung: ['In · Space\nOut · F', 'In · Enter\nOut · Shift'],
         copper: team?.phase === 'pass' ? ['A/D', 'Left/Right\nPass · Enter'] : ['A/D\nShoot · Space', 'Left/Right']
       }[id]
-      if (dock) {
+      if (dock || crater) {
         expected = [0, 1].map(i => {
-          const { control, action } = controlsFor(state, i)
+          const { control, action } = prompts(i)
           const move = game.horizontal ? ['A/D', 'Left/Right'][i] : ['WASD', 'Arrows'][i]
           if (control === 'watch') return 'Watch'
           if (control === 'steer') return move
@@ -230,7 +251,14 @@ function checkPrompts({ game, mode, objective, shared = false }) {
       const enabled = id !== 'chorus' || e.phase === 'live' && e.private.presses[0] == null
       if (document.getElementById('action').disabled === enabled) issues.push('Wrong tool availability for ' + id)
     }
-    if (!dock && control !== 'steer') {
+    if (crater) {
+      const allowed = ['move', 'tap'].includes(control) &&
+        (id !== 'pumice' || p.tick >= 72 && p.air < 150 && p.used !== Math.floor(p.air / 30)) &&
+        (id !== 'sipper' || !p.stun && (p.lift === 0 || p.lift === 11)) &&
+        (id !== 'tessera' || !p.retry && !p.seating)
+      if (document.getElementById('action').disabled === allowed) issues.push('Wrong tool availability for ' + id)
+    }
+    if (!dock && !crater && control !== 'steer') {
       for (const button of control === 'choice' ? ['action', 'alt'] : ['action']) {
         if (document.getElementById(button).disabled === enabled) {
           issues.push(button + ' should be ' + (enabled ? 'enabled' : 'disabled') + ' at ' + (team ?? e).phase)
@@ -262,7 +290,7 @@ function checkPrompts({ game, mode, objective, shared = false }) {
     const role = state.event.sleeper === 0 ? /^(Watch|← Toy|Toy →|Aim|Throw!)$/ : /^(Wind!|Slide)$/
     if (!role.test(cue?.innerText)) issues.push('Unexpected role cue ' + cue?.innerText)
   }
-  const action = dock ? job.action : id === 'snore' ? (e.sleeper === 0 ? 'Throw' : 'Wind') :
+  const action = job ? job.action : id === 'snore' ? (e.sleeper === 0 ? 'Throw' : 'Wind') :
     id === 'copper' ? 'Shoot' : opening ? 'Open' : game.primary ?? game.action
   checkButton('action', !['steer', 'watch'].includes(control), primary, alternatingTouch ? 'Right' : action)
   checkButton('alt', dual, secondary, alternatingTouch ? 'Left' : alternate)
@@ -276,7 +304,8 @@ function checkPrompts({ game, mode, objective, shared = false }) {
   }
   if (timed && mode === 'mouse' && move) {
     const hint = { vane: 'Point from center', inlay: 'Point along the river', caliper: 'Point to slide',
-      spritz: 'Point to aim' }[id]
+      spritz: 'Point to aim', corkscrew: 'Point at the arrow', dimple: 'Point to tilt',
+      geode: 'Point at a stone', tessera: 'Point at a plug', capstan: 'Point along the strip' }[id]
     if (hint && move.innerText !== hint) issues.push('Expected ' + hint + ', got ' + move.innerText)
   }
   return issues
@@ -390,6 +419,140 @@ async function checkStages(page, game, mode, shared = false, actionMode = mode) 
     const issues = await page.evaluate(checkPrompts, { game, mode, objective: true, shared })
     assert.deepEqual(issues, [], id + ' ' + mode + ' ' + phase + ' at ' + time)
     return state
+  }
+  if (crater[id]) {
+    const count = shared ? 2 : 1
+    const pilots = state => state.players.slice(0, count)
+    const steer = async (keys, down) => {
+      for (const key of keys.slice(0, count)) await page.keyboard[down ? 'down' : 'up'](key)
+    }
+    const press = async () => {
+      if (shared) await page.keyboard.press('Enter')
+      await useAction(page, mode)
+    }
+    if (id === 'prismpress') {
+      if (shared) {
+        await page.keyboard.press('Space')
+        const sealed = await check('live', 1.6)
+        assert.ok(sealed.players[0].seal > 0 && sealed.players[1].seal < 0)
+        await check('live', 12.95)
+        await page.keyboard.press('Enter')
+        assert.ok((await check('live', 13.1)).players[1].seal < 0)
+      } else {
+        await check('live', 1.3)
+        mode = actionMode
+        await press()
+        const sealed = (await check('live')).players[0].seal
+        assert.ok(sealed > 0)
+        // A committed seal removes the touch/mouse target. Exercise the
+        // duplicate action through the keyboard instead of a hidden button.
+        if (mode === 'touch' || mode === 'mouse') mode = 'keyboard'
+        await press()
+        assert.equal((await check('live')).players[0].seal, sealed)
+      }
+      await check('transit', 13.5)
+      return
+    }
+    if (mode !== 'keyboard') {
+      mode = 'keyboard'
+      await switchInput(page, mode)
+    }
+    const initial = await check('live')
+    const left = ['a', 'ArrowLeft'], right = ['d', 'ArrowRight']
+    if (id === 'bellows') {
+      await steer(left, true)
+      assert.ok(pilots(await check('live', .8)).every(p => p.loaded))
+      await steer(left, false)
+      await steer(right, true)
+      assert.ok(pilots(await check('live', 1)).every(p => p.strokes === 1))
+      await steer(right, false)
+      assert.ok(pilots(await check('live', 1.3)).every(p => p.handle === 0))
+    }
+    if (id === 'corkscrew') {
+      const keys = [['w', 'ArrowUp'], right, ['s', 'ArrowDown'], left][initial.players[0].next]
+      await steer(keys, true)
+      assert.ok(pilots(await check('live', 1)).every(p => !p.turns))
+      await steer(keys, false)
+      await check('live', 1.15)
+      await steer(keys, true)
+      assert.ok(pilots(await check('live', 1.3)).every(p => p.turns === 1))
+      await steer(keys, false)
+      await check('live', 12.5)
+    }
+    if (id === 'pumice') {
+      const keys = initial.players[0].side < 0 ? left : right
+      await steer(keys, true)
+      await check('live', 1.45)
+      await press()
+      assert.ok(pilots(await check('live')).every(p => p.strokes === 1))
+      await steer(keys, false)
+      await check('live', 1.9)
+      await check('live', 12.1)
+    }
+    if (['scarline', 'geode', 'facet'].includes(id)) {
+      await steer(left, true)
+      await check('live', .9)
+      await steer(left, false)
+      if (shared) {
+        await page.keyboard.press('Enter')
+        await page.clock.fastForward(64)
+        await check('live')
+      }
+      await useAction(page, mode)
+      const locked = await check('live')
+      assert.ok(locked.event.private.lanes.slice(0, count).every(lane => lane.lock))
+      if (id === 'geode' && shared) {
+        assert.doesNotMatch(await page.textContent('#cue'), /Ride |Locked/)
+      }
+      await check('transit', 2.55)
+      const reveal = await check('reveal', 3.35)
+      if (!reveal.event.decided) {
+        const next = await check('live', 3.75)
+        assert.equal(next.event.wave, 1)
+        assert.ok(next.event.private.lanes.slice(0, count).every(lane => !lane.lock))
+      }
+    }
+    if (id === 'sipper') {
+      await press()
+      assert.ok(pilots(await check('live')).every(p => p.rising))
+      await check('live', 1.1)
+      await press()
+      assert.ok(pilots(await check('live')).every(p => !p.rising))
+      await check('live', 1.5)
+    }
+    if (id === 'tessera') {
+      await steer(right, true)
+      await check('live', .9)
+      await press()
+      assert.ok(pilots(await check('live')).every(p => p.seating || p.retry))
+      await check('live', 1.65)
+      assert.ok(pilots(await check('live')).every(p => p.arm === -1))
+      await steer(right, false)
+      await check('live', 1.8)
+      await steer(right, true)
+      assert.ok(pilots(await check('live', 2)).every(p => p.arm === 0))
+      await steer(right, false)
+    }
+    if (id === 'dimple' || id === 'capstan') {
+      await steer(['s', 'ArrowDown'], true)
+      const active = pilots(await check('live', 1))
+      assert.ok(active.every(p => id === 'dimple' ? p.tiltZ > 0 : p.wound > 0))
+      await steer(['s', 'ArrowDown'], false)
+      const stopped = pilots(await check('live', 1.25))
+      assert.ok(stopped.every(p => id === 'dimple' ? p.tiltZ === 0 : p.vx === 0 && p.vz === 0))
+    }
+    if (id === 'drumfoot') {
+      // A stationary pilot drifts off the ramp. Keep the other pilot active.
+      if (shared) {
+        await page.keyboard.down('ArrowRight')
+        await check('live', .9)
+        await page.keyboard.up('ArrowRight')
+      }
+      const result = await check('live', 2.3)
+      assert.ok(result.players[0].out)
+      if (shared) assert.ok(!result.players[1].out)
+    }
+    return
   }
   if (docks[id]) {
     const initial = await check('live')
@@ -756,14 +919,14 @@ async function run(name, width, height, touch, actionMode) {
   try {
     await openPractice(page)
     const rounds = [...games.entries()].filter(([, game]) => selected(game.id))
-    if (!filter) assert.equal(rounds.length, 105)
+    if (!filter) assert.equal(rounds.length, 117)
     // The default seed gives the local pilot a mouse. Replay with the sleeper.
     const snore = games.findIndex(game => game.id === 'snore')
     if (!filter || filter === 'snore') rounds.push([snore, games[snore], 1 / 16])
     for (const [round, [index, entry, seed]] of rounds.entries()) {
       const game = { ...entry, family: familyFor(entry.id) }
-      if (timed[game.id]) {
-        const [control, action = '', alternate] = timed[game.id]
+      if (timed[game.id] || crater[game.id]) {
+        const [control, action = '', alternate] = timed[game.id] ?? crater[game.id]
         assert.deepEqual([game.control, game.action, game.secondary], [control, action, alternate], game.id)
       }
       label = name + '-' + game.id
@@ -790,7 +953,7 @@ async function run(name, width, height, touch, actionMode) {
         label = name + '-' + game.id + '-availability'
         await checkExpedition(page, game, actionMode)
       }
-      if (objectives.has(game.id) || timed[game.id] || docks[game.id]) {
+      if (objectives.has(game.id) || timed[game.id] || docks[game.id] || crater[game.id]) {
         label = name + '-' + game.id + '-stages'
         await checkStages(page, game, modes.at(-1), false, actionMode)
       }

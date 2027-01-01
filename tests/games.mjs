@@ -1,7 +1,8 @@
 import { readyCrew } from './ready-crew.mjs'
 import assert from 'node:assert/strict'
 import { games } from '../site/catalog.js'
-import { actionWave, challengeCue, challengeGames, controlsFor, familyFor, jobIndex, role } from '../site/challenges/index.js'
+import { actionWave, challengeCue, challengeGames, controlsFor, familyFor, hasJobs, jobIndex, role } from '../site/challenges/index.js'
+import { privateRuns, pulses } from '../site/challenges/motion.js'
 import { beatOpen } from '../site/events.js'
 import { createParty, createPractice, jumpCue, replayPractice, stepParty } from '../site/game.js'
 import { drops, finish } from '../site/planet.js'
@@ -108,8 +109,8 @@ console.log('Eight event mechanics passed')
 assert.throws(() => createPractice('missing'), RangeError)
 assert.throws(() => createPractice('stars', 9), RangeError)
 assert.equal(new Set(games.map(g => g.id)).size, games.length)
-assert.equal(games.length, 105)
-assert.equal(challengeGames.length, 88)
+assert.equal(games.length, 117)
+assert.equal(challengeGames.length, 100)
 // Keep practice indices stable. The Crew game 'rescue' predates the Rescue family.
 const families = {
   brain: ['cache', 'tracker', 'census', 'decoder'],
@@ -133,11 +134,17 @@ const families = {
   outposts: ['gondola', 'vapor', 'tiller', 'warren'],
   shipyard: ['chime', 'bore', 'parcelwing', 'rebound'],
   pursuit: ['wake', 'glimmer', 'reefway', 'sluice'],
-  lifelines: ['seedling', 'relayreef', 'mothrun', 'chorus']
+  lifelines: ['seedling', 'relayreef', 'mothrun', 'chorus'],
+  rimworks: ['corkscrew', 'bellows', 'pumice', 'dimple'],
+  prospectors: ['scarline', 'geode', 'facet', 'prismpress'],
+  hollows: ['sipper', 'drumfoot', 'tessera', 'capstan']
 }
 const docks = [...families.shipyard, ...families.pursuit, ...families.lifelines]
+const crater = [...families.rimworks, ...families.prospectors, ...families.hollows]
+const jobs = [...families.squads, ...docks, 'bellows']
+assert.deepEqual(games.map(g => g.id).filter(hasJobs), jobs)
 const additions = [...families.fieldwork, ...families.finals, ...families.squads,
-  ...families.tremors, ...families.trials, ...families.outposts, ...docks]
+  ...families.tremors, ...families.trials, ...families.outposts, ...docks, ...crater]
 assert.deepEqual(games.slice(17).map(g => g.id), Object.values(families).flat())
 for (const [family, ids] of Object.entries(families)) {
   assert.deepEqual(games.filter(g => familyFor(g.id) === family).map(g => g.id), ids)
@@ -156,6 +163,14 @@ for (const [round, entry] of games.entries()) {
     assert.equal(s.players.length, Math.max(4, humans))
     assert.deepEqual(s.lineup, [round])
     assert.equal(s.phase, 'ready')
+    if (crater.includes(s.id)) {
+      assert.ok(!s.event.teams)
+      if (s.id === 'bellows') assert.equal(s.event.solo, 0)
+      if (s.id === 'dimple') {
+        assert.equal(Boolean(s.event.ghost), s.players.length % 2 === 1)
+        s.players.forEach((p, i) => assert.equal(p.rival, (i ^ 1) < s.players.length ? i ^ 1 : -1))
+      }
+    }
     assert.equal(s.remaining, 3)
     until(s, () => s.phase === 'play')
     assert.equal(s.remaining, 14)
@@ -172,19 +187,25 @@ for (const [round, entry] of games.entries()) {
         assert.equal(typeof cue, 'string', entry.id)
         assert.doesNotMatch(cue, /undefined|NaN/, entry.id)
         if (s.local) assert.doesNotMatch(challengeCue(s, 0, true), /undefined|NaN/, entry.id)
-        if (docks.includes(entry.id)) {
+        if (docks.includes(entry.id) || crater.includes(entry.id)) {
           const seat = humans - 1
           assert.equal(event.tick, f)
-          assert.ok(role(guest, seat), entry.id)
+          if (hasJobs(entry.id)) assert.ok(role(guest, seat), entry.id)
+          else assert.equal(role(guest, seat), '', entry.id)
           assert.ok(controlsFor(guest, seat).control, entry.id)
           const wave = actionWave(guest, seat)
           assert.ok(Number.isInteger(wave) && wave >= 0, entry.id)
+          if (crater.includes(entry.id)) assert.equal(wave, pulses[entry.id] ? event.wave : 0)
         }
       }
       play(s, Array.from({ length: humans }, (_, seat) => ({
         x: seat % 2 ? -1 : 1, z: 0, action: (f + seat) % 24 === 0, alt: (f + seat) % 24 === 12
       })))
       peak = Math.max(peak, s.players.reduce((total, p) => total + p.score, 0))
+      if (privateRuns.has(s.id) && f < 839) {
+        assert.equal(peak, 0, s.id + ' awarded reversible progress')
+        assert.equal(s.lit[round], false)
+      }
     }
     assert.equal(s.phase, 'final')
     assert.equal(s.fuel, 0)
@@ -200,7 +221,7 @@ for (const [round, entry] of games.entries()) {
     play(s, [{ action: true }])
     assert.equal(JSON.stringify(s), result)
     assert.deepEqual(JSON.parse(result), s)
-    if (humans === 1 && (docks.includes(entry.id) || families.squads.includes(entry.id))) {
+    if (humans === 1 && jobs.includes(entry.id)) {
       assert.equal(jobIndex(s), 0)
       const starts = []
       let previous = s
@@ -309,13 +330,14 @@ function mission(humans, shared = false) {
   assert.equal(s.board.initiative[s.board.captain], Math.max(...s.board.initiative))
   play(s, input)
   for (let i = 0; i < humans; i++) assert.equal(s.players[i].node, drops[i % 2])
-  let pursuits = 0
+  let pursuits = 0, boilers = 0
   for (let leg = 0; leg < games.length; leg++) {
     assert.equal(s.leg, leg)
     assert.equal(s.round, s.lineup[leg])
     assert.equal(s.done[s.round], false)
     assert.equal(s.phase, 'board')
     assert.equal(s.pursuitCount ?? 0, pursuits)
+    assert.equal(s.bellowsCount ?? 0, boilers)
     assert.equal(s.id, games[s.round].id)
     for (const key of ['stars', 'fish', 'gates', 'outline', 'zones', 'cells', 'docks', 'code', 'pads', 'event']) {
       assert.ok(!(key in s), 'Board retained ' + key)
@@ -338,6 +360,12 @@ function mission(humans, shared = false) {
       assert.equal(s.event.solo, (s.pursuitStart + pursuits) % count)
       pursuits++
     }
+    if (s.id === 'bellows') {
+      assert.equal(s.event.solo, s.bellowsStart)
+      assert.equal(role(s, s.event.solo), 'Operator')
+      boilers++
+    }
+    assert.equal(s.bellowsCount ?? 0, boilers)
     assert.equal(s.pursuitCount ?? 0, pursuits)
     if (challenge) {
       assert.ok(s.event && s.players.every(p => p.score === 0), s.id + ' should start fresh')
@@ -353,7 +381,12 @@ function mission(humans, shared = false) {
       frames++
     }
     assert.equal(frames, 840)
-    if (docks.includes(s.id)) {
+    if (crater.includes(s.id)) {
+      assert.equal(s.event.tick, 840)
+      assert.equal(s.event.phase, 'reveal')
+      assert.equal(s.players.length, count)
+    }
+    if (docks.includes(s.id) || s.id === 'bellows') {
       assert.equal(s.event.tick, 840)
       assert.ok(s.players.every(p => !p.score || p.helped), s.id)
     }
@@ -386,6 +419,7 @@ function mission(humans, shared = false) {
   }
   assert.equal(s.phase, 'final')
   assert.equal(pursuits, families.pursuit.length)
+  assert.equal(boilers, 1)
   assert.ok(s.done.every(Boolean) && s.winners.length)
   assert.equal(s.success, s.launch && s.fuel >= s.fuelGoal)
   const snapshot = JSON.stringify(s)
@@ -394,6 +428,8 @@ function mission(humans, shared = false) {
   const next = createParty(humans === 1, s.winners, 'orbit', humans)
   assert.equal(next.pursuitStart, undefined)
   assert.equal(next.pursuitCount, undefined)
+  assert.equal(next.bellowsStart, undefined)
+  assert.equal(next.bellowsCount, undefined)
   assert.deepEqual(next.players.map(p => p.badge), s.players.map((_, i) => s.winners.includes(i)))
   assert.equal(next.fuel, 0)
   assert.ok(next.players.every(p => !p.points && !p.laps))

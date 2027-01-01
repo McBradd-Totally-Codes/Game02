@@ -92,6 +92,7 @@ for (const game of games) {
         }
         if (device !== 'touch') continue
         assert.doesNotMatch(hint, /button|Space|Enter|click|arrows/, id)
+        if (id === 'sipper') assert.equal(hint, 'Drag sideways on the left · Tap Rise or Hide')
         if (id === 'lung') assert.equal(hint, role === 'Inlet' ? 'Tap In' : 'Tap Out')
         if (id === 'snore') assert.ok(hint.endsWith(role === 'Sleeper' ? 'Tap Throw' : 'Tap Wind'))
         if (id === 'spark') assert.match(hint, /Pass when holding the spark/)
@@ -114,6 +115,8 @@ for (const game of games) {
       }
       const hint = lessonPrompt(game, 'keyboard', pair)
       assert.match(hint, /^P1 · .+\nP2 · .+$/, id)
+      if (id === 'bellows') assert.equal(hint, 'P1 · A/D\nP2 · Left/Right')
+      if (id === 'sipper') assert.equal(hint, 'P1 · A/D / Rise/Hide · Space\nP2 · Left/Right / Rise/Hide · Enter')
       if (id === 'lung') assert.equal(hint, 'P1 · In · Space\nP2 · Out · Shift')
       assert.equal(hint, lessonPrompt(game, 'touch', pair))
     }

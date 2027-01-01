@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { games } from '../site/catalog.js'
-import { jobIndex, role } from '../site/challenges/index.js'
+import { familyFor, hasJobs, jobIndex, role } from '../site/challenges/index.js'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 const url = process.argv[2] || 'http://localhost:8000/'
 const docksOnly = process.argv[3] === 'docks'
+const craterOnly = process.argv[3] === 'crater'
 const args = process.platform === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : []
 const browser = await chromium.launch({ args })
 const page = await browser.newPage({ hasTouch: true })
@@ -44,6 +45,7 @@ async function preview(id, first, second) {
       assert.equal(labels.length, 2)
       const other = second + (id === 'chorus' ? ' pump' : '')
       assert.ok(labels[0].startsWith(initial + ' · ') && labels[1].startsWith(other + ' · '), hint)
+      if (id === 'bellows') assert.deepEqual(labels, ['Operator first · Push right', 'Crew · Push left'])
     }
     for (const selector of ['#practiceRules', '#practiceControls', '#practiceStart']) {
       assert.ok(await page.locator(selector).evaluate(el => el.scrollHeight <= el.clientHeight + 1 &&
@@ -190,15 +192,21 @@ try {
   const layouts = [
     ['touch', 320, 568], ['keyboard', 568, 320], ['gamepad', 1024, 768], ['mouse', 1366, 768]
   ]
-  const docks = games.filter(game => game.jobs)
+  const crater = games.filter(game => ['rimworks', 'prospectors', 'hollows'].includes(familyFor(game.id)))
+  assert.equal(crater.length, 12)
+  const docks = games.filter(game => game.jobs && game.id !== 'bellows')
+  const bellows = crater.find(game => game.id === 'bellows')
+  assert.deepEqual(crater.filter(game => hasJobs(game.id)).map(g => g.id), ['bellows'])
+  assert.deepEqual(bellows.jobs, ['Operator', 'Crew'])
   assert.equal(docks.length, 12)
   const cases = [
     ['snail', 'Driver', 'Sailor', 'touch', 320, 568],
     ['ember', 'Carrier', 'Escort', 'keyboard', 480, 275],
     ['lung', 'Inlet', 'Exhaust', 'gamepad', 1024, 768],
     ['copper', 'Striker', 'Feeder + Guard', 'mouse', 1366, 768],
-    ...docks.map((game, i) => [game.id, ...game.jobs, ...layouts[i % layouts.length]])
-  ].filter(([id]) => !docksOnly || docks.some(game => game.id === id))
+    ...docks.map((game, i) => [game.id, ...game.jobs, ...layouts[i % layouts.length]]),
+    ['bellows', ...bellows.jobs, 'gamepad', 320, 568]
+  ].filter(([id]) => craterOnly ? id === 'bellows' : !docksOnly || docks.some(game => game.id === id))
   for (const [width, height] of [[320, 568], [480, 275]]) {
     await page.setViewportSize({ width, height })
     for (const [id, first, second] of cases) await preview(id, first, second)
@@ -211,7 +219,7 @@ try {
     await finish()
     await swap(device)
     await fresh(id, true, second)
-    const dock = docks.some(game => game.id === id)
+    const dock = docks.some(game => game.id === id) || id === 'bellows'
     if (!dock) await contribute(id)
     await finish()
     if (!dock) assert.ok((await read()).players[0].score > 0)
@@ -231,6 +239,18 @@ try {
     console.log(id, device, width + 'x' + height, 'swap, replay and swap back passed')
   }
   if (!docksOnly) {
+    await page.setViewportSize({ width: 320, height: 568 })
+    for (const game of crater.filter(g => g.id !== 'bellows')) {
+      await preview(game.id)
+      assert.doesNotMatch(await page.textContent('#practiceControls'), /Swap jobs/)
+      if (game.id === 'sipper') assert.match(await page.textContent('#practiceControls'), /rise or hide/i)
+      await page.locator('#practiceStart').evaluate(el => el.click())
+      await finish(false)
+      await page.click('#home', { force: true })
+      assert.equal(await page.textContent('#practiceTitle'), game.title)
+    }
+  }
+  if (!docksOnly && !craterOnly) {
     await preview('flutes')
     await page.locator('#practiceStart').evaluate(el => el.click())
     await finish(false)

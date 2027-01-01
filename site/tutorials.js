@@ -9,6 +9,7 @@ import { lessons as partners } from './lessons/partners.js'
 import { lessons as objectives } from './lessons/objectives.js'
 import { lessons as weather } from './lessons/weather.js'
 import { lessons as docks } from './lessons/docks.js'
+import { lessons as crater } from './lessons/crater.js'
 import { art as classicArt } from './lessons/art-classic.js'
 import { art as firstArt } from './lessons/art-first.js'
 import { art as eventsArt } from './lessons/art-events.js'
@@ -17,12 +18,13 @@ import { art as partnersArt } from './lessons/art-partners.js'
 import { art as objectivesArt } from './lessons/art-objectives.js'
 import { art as weatherArt } from './lessons/art-weather.js'
 import { art as docksArt } from './lessons/art-docks.js'
+import { art as craterArt } from './lessons/art-crater.js'
 
 export const lessons = {
-  ...classic, ...first, ...events, ...expeditions, ...partners, ...objectives, ...weather, ...docks
+  ...classic, ...first, ...events, ...expeditions, ...partners, ...objectives, ...weather, ...docks, ...crater
 }
 export const art = {
-  ...classicArt, ...firstArt, ...eventsArt, ...expeditionsArt, ...partnersArt, ...objectivesArt, ...weatherArt, ...docksArt
+  ...classicArt, ...firstArt, ...eventsArt, ...expeditionsArt, ...partnersArt, ...objectivesArt, ...weatherArt, ...docksArt, ...craterArt
 }
 
 export const practiceJobs = {
@@ -77,7 +79,7 @@ export function lessonFor(game, { party, seat = 0, job = 0, shared = party?.loca
 // until a teammate passes, a shot loads or the next turn arrives.
 function tools(game, job) {
   if (game.id === 'spark') return { ...game, action: 'Pass when holding the spark' }
-  if (!practiceJobs[game.id]) return game
+  if (!practiceJobs[game.id] || game.control === 'steer') return game
   if (game.id === 'snail') return { ...game, control: job === 'Driver' ? 'steer' : 'tap' }
   if (game.id === 'ember') return { ...game, control: job === 'Carrier' ? 'steer' : 'move' }
   if (game.id === 'copper') {
@@ -93,7 +95,7 @@ function touchPrompt(game, event, seat) {
   if (game.control === 'choice' || game.control === 'steer') return prompt(game, 'touch', event, seat)
   if (game.control === 'echo') return 'Tap Sun or Moon'
   if (game.control === 'alternate') return 'Tap Right, then Left. Repeat'
-  const sequence = { relay: 'Load, then Drop', putt: 'Aim, then Putt', choir: 'Listen, then Open' }
+  const sequence = { relay: 'Load, then Drop', putt: 'Aim, then Putt', choir: 'Listen, then Open', sipper: 'Rise or Hide' }
   const label = sequence[game.id] ?? actionLabel(game, event, seat)
   const move = game.control === 'move' ? motionHint(game, 'touch') + ' · ' : ''
   return move + 'Tap ' + label
@@ -110,9 +112,9 @@ export function lessonPrompt(game, device, { party, seat = 0, job = 0, shared = 
       return device === 'touch' ? 'Tap ' + name : name + ' · ' + bindings[device][alt ? 2 : 1]
     }
     const controls = tools(game, duty)
-    // Practice needs both possible Snore War actions. Compass Choir
-    // always uses both tools over a full round.
-    const event = game.id === 'snore' ? party?.event : game.id === 'choir' ? undefined : {}
+    // Practice needs both possible Snore War actions. Compass Choir and
+    // Sun Sippers use both verbs over a full round.
+    const event = game.id === 'snore' ? party?.event : ['choir', 'sipper'].includes(game.id) ? undefined : {}
     if (shared) {
       const keys = sharedPrompt(controls, i, event).replace('\n', ' / ')
       return game.id === 'spark' ? keys + ' when holding the spark' : keys

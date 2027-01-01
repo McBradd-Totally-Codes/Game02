@@ -64,7 +64,7 @@ export async function join(humans, transfer = json) {
   connect(0)
   await flush()
   host.transfer = transfer
-  assert.equal(host.address, 'game02-party-v17-' + code)
+  assert.equal(host.address, 'game02-party-v18-' + code)
   for (let i = 1; i < humans; i++) connect(i)
   await flush()
   assert.deepEqual(roster, rooms.map((_, i) => [humans, i]))
@@ -146,6 +146,20 @@ function briefings(room, humans) {
         assert.equal(lessonPrompt(game, device, remote), lessonPrompt(game, device, local), game.id + ' ' + device)
       }
     })
+    if (!crater.includes(game.id)) continue
+    // The board has already drawn the hidden course. Finishing the lesson
+    // early or timing out must reveal the same public countdown.
+    const timeout = structuredClone(state)
+    const deal = structuredClone(state.event)
+    for (let seat = 0; seat < humans - 1; seat++) assert.ok(readyPilot(state, seat))
+    stepParty(timeout, [], 30)
+    assert.deepEqual(timeout, state)
+    for (const dt of [0, 3 - 1 / 60, 1 / 60]) {
+      if (dt) stepParty(state, [primary], dt)
+      assert.equal(state.phase, dt === 1 / 60 ? 'play' : 'ready')
+      assert.deepEqual(state.event, deal)
+      room.sync(state).forEach((guest, i) => check(state, guest, i + 1))
+    }
   }
 }
 
@@ -162,13 +176,16 @@ const weather = ['faultline', 'knuckle', 'gimbal', 'vane', 'inlay', 'caliper',
 export const docks = challengeGames.map(g => g.id).filter(id =>
   ['shipyard', 'pursuit', 'lifelines'].includes(familyFor(id)))
 assert.equal(docks.length, 12)
+export const crater = challengeGames.map(g => g.id).filter(id =>
+  ['rimworks', 'prospectors', 'hollows'].includes(familyFor(id)))
+assert.equal(crater.length, 12)
 const primary = { action: true }, alternate = { alt: true }
 
 function check(state, guest, seat) {
   const { id, event } = state
   const e = guest.event
   assert.ok(!('private' in e) && !('picks' in e), id)
-  if (docks.includes(id)) {
+  if (docks.includes(id) || crater.includes(id)) {
     assert.equal(role(guest, seat), role(state, seat), id)
     assert.deepEqual(controlsFor(guest, seat), controlsFor(state, seat), id)
     assert.equal(actionWave(guest, seat), actionWave(state, seat), id)
@@ -178,6 +195,7 @@ function check(state, guest, seat) {
   assert.equal(cue, lockedPuzzle ? 'Locked' : challengeCue(state, seat, false), id)
   const expected = json(state)
   delete expected.seed
+  if (expected.circuit) delete expected.circuit.secret
   delete expected.event.private
   delete expected.event.picks
   for (const p of expected.players) delete p.lapses
@@ -322,6 +340,44 @@ function hiddenLift(room, humans) {
         assert.equal(guest.event.last.presses[actor], center)
         assert.equal(bad[i].event.last.catch, 0)
         assert.equal(bad[i].event.last.presses[actor], null)
+      }
+    }
+  }
+}
+
+// A commitment, even its existence, stays private through the last transit
+// step. Compare the complete wire snapshots before and after settlement.
+function hiddenPulse(room, humans, id) {
+  const start = createPractice(id, humans)
+  start.local = false
+  stepParty(start, [], 3)
+  for (let t = 0; t < 60; t++) stepParty(start, [], 1 / 60)
+  for (const actor of id === 'geode' ? [0, humans - 1, null] : [0, humans - 1]) {
+    const a = structuredClone(start), b = structuredClone(start), waiting = structuredClone(start)
+    if (actor === null) b.event.private.hollow = (a.event.private.hollow + 1) % a.event.count
+    for (const s of [a, b]) {
+      const { wave, token } = s.event
+      const orders = Array.from({ length: humans }, (_, i) => {
+        const x = i === actor && s === b ? 1 : -1
+        return { action: true, wave, token, history: [[0, x, 0], [60, x, 0]], response: 1 }
+      })
+      stepParty(s, room.submit(orders), 1 / 60)
+    }
+    if (actor !== null) {
+      assert.notEqual(a.event.private.lanes[actor].lock.aim, b.event.private.lanes[actor].lock.aim)
+    }
+    for (const tick of [61, 144, 191, 192]) {
+      const [first, second, idle] = [a, b, waiting].map(state => {
+        for (let t = state.event.tick; t < tick; t++) stepParty(state, [], 1 / 60)
+        assert.equal(state.event.tick, tick)
+        const guests = room.sync(state)
+        guests.forEach((guest, i) => check(state, guest, i + 1))
+        return guests
+      })
+      if (tick === 192) assert.notDeepEqual(first, second, id + ' failed to reveal')
+      else {
+        assert.deepEqual(first, second, id + ' leaked a choice or core at tick ' + tick)
+        assert.deepEqual(first, idle, id + ' leaked commitment status at tick ' + tick)
       }
     }
   }
@@ -485,9 +541,10 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     try {
       board(room, humans)
       briefings(room, humans)
-      for (const id of [...revealsByWave, ...otherRounds, ...objectives, ...weather, ...docks]) play(room, humans, id)
+      for (const id of [...revealsByWave, ...otherRounds, ...objectives, ...weather, ...docks, ...crater]) play(room, humans, id)
       for (const id of ['whisker', 'spritz']) contest(room, humans, id)
       hiddenLift(room, humans)
+      for (const id of ['scarline', 'geode', 'facet']) hiddenPulse(room, humans, id)
       ownFans(room, humans)
       for (const id of ['copper', 'luggage']) hiddenAim(room, humans, id)
       nap(room, humans)

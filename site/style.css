@@ -266,40 +266,40 @@ body:not([data-input=touch]) #controls small {
 .roundTeams span {white-space:nowrap;margin-inline:.4em}
 .roundTeams .mine {color:var(--cyan)}
 .roundDecision {display:block;color:var(--cyan);margin-top:.14em}
-#party.repairDocks #result {font-size:clamp(28px,min(7vmin,8.2vw),84px);text-wrap:balance}
-#party.repairDocks #outcome {max-width:95vw;text-wrap:balance}
-#party.repairDocks:not(.circuitGame) #totals {width:min(94vw,26em);font-size:clamp(14px,2.5vmin,24px)}
-#party.repairDocks:not(.circuitGame) #totals div {text-align:left}
-#party.repairDocks #introHint {text-wrap:balance}
-#party.repairDocks #team {max-width:100%;white-space:normal;text-wrap:balance}
+#party.compactRound #result {font-size:clamp(28px,min(7vmin,8.2vw),84px);text-wrap:balance}
+#party.compactRound #outcome {max-width:95vw;text-wrap:balance}
+#party.compactRound:not(.circuitGame) #totals {width:min(94vw,26em);font-size:clamp(14px,2.5vmin,24px)}
+#party.compactRound:not(.circuitGame) #totals div {text-align:left}
+#party.compactRound #introHint {text-wrap:balance}
+#party.compactRound #team {max-width:100%;white-space:normal;text-wrap:balance}
 @media (max-width: 700px) {
-  #party.repairDocks #team {font-size:13px}
-  #party.repairDocks #introHint {font-size:14px}
-  #party.repairDocks #duo div {font-size:13px}
+  #party.compactRound #team {font-size:13px}
+  #party.compactRound #introHint {font-size:14px}
+  #party.compactRound #duo div {font-size:13px}
 }
 @media (max-width: 375px) {
-  #party.repairDocks #controls #cue {font-size:13px;padding-inline:.3em}
-  #party.repairDocks #title {font-size:28px}
-  #party.repairDocks #finish button {padding-inline:.45em}
-  #party.repairDocks.largeCrew #scores {font-size:12px}
-  #party.repairDocks #outcome,#party.repairDocks #next {font-size:14px}
+  #party.compactRound #controls #cue {font-size:13px;padding-inline:.3em}
+  #party.compactRound #title {font-size:28px}
+  #party.compactRound #finish button {padding-inline:.45em}
+  #party.compactRound.largeCrew #scores {font-size:12px}
+  #party.compactRound #outcome,#party.compactRound #next {font-size:14px}
 }
 @media (max-height: 390px) and (orientation: landscape) {
-  #party.repairDocks #podium {gap:4px}
-  #party.repairDocks #result {font-size:24px}
-  #party.repairDocks #totals div {padding:.13em .48em}
-  #party.repairDocks #podium p {font-size:13px}
-  #party.repairDocks #intro {gap:3px}
-  #party.repairDocks #count,#party.repairDocks #title {font-size:26px}
-  #party.repairDocks #introHint {font-size:13px}
-  #party.repairDocks #controls #cue {font-size:13px;white-space:pre-line}
-  #party.repairDocks #team {font-size:12px}
-  #party.repairDocks #scores {font-size:13px}
+  #party.compactRound #podium {gap:4px}
+  #party.compactRound #result {font-size:24px}
+  #party.compactRound #totals div {padding:.13em .48em}
+  #party.compactRound #podium p {font-size:13px}
+  #party.compactRound #intro {gap:3px}
+  #party.compactRound #count,#party.compactRound #title {font-size:26px}
+  #party.compactRound #introHint {font-size:13px}
+  #party.compactRound #controls #cue {font-size:13px;white-space:pre-line}
+  #party.compactRound #team {font-size:12px}
+  #party.compactRound #scores {font-size:13px}
 }
 @media (min-width: 560px) and (max-width: 740px) and (max-height: 480px) {
-  #party.repairDocks #team {max-width:45%}
-  #party.repairDocks #controls #cue {text-wrap:balance}
-  #party.repairDocks.largeCrew #scores {width:min(22em,100vw - 236px)}
+  #party.compactRound #team {max-width:45%}
+  #party.compactRound #controls #cue {text-wrap:balance}
+  #party.compactRound.largeCrew #scores {width:min(25em,100vw - 236px)}
 }
 .pilotRecap {display:flex;justify-content:center;flex-wrap:wrap;gap:.1em 1.2em;color:var(--sun);margin-top:.18em}
 #party:not(.circuitGame) #totals {width:min(92vw,19em)}
@@ -321,6 +321,7 @@ body:not([data-input=touch]) #controls small {
 #controls.spectator #steer {pointer-events:none}
 #controls button.next {outline:4px solid white;outline-offset:3px}
 #duo .next {outline:3px solid white;outline-offset:2px}
+#duo .cooling {background:var(--ink);color:var(--player);box-shadow:inset 0 0 0 2px var(--player)}
 #cue {
   align-self:start;max-width:calc(100% - max(250px,28vmin));margin-bottom:4px;text-wrap:balance;
   font-size:clamp(16px,3vmin,28px);color:var(--ink);background:#98ff98;padding:.36em .9em;border:3px solid var(--ink);border-radius:2em
@@ -361,6 +362,13 @@ body:not([data-input=touch]) #controls small {
     padding:.22em 0;line-height:1.1
   }
   .largeCrew #scores b {font-size:1.12em}
+  /* Seats two and six share the longest names. Keep room for 0/4 and
+     100% without moving the other tiles as the scores change. */
+  .compactRound.largeCrew #scores {
+    width:min(94vw,25em);
+    grid-template-columns:1fr 1.15fr 1fr 1fr
+  }
+  .compactRound.largeCrew #scores b {font-size:1em}
   .largeCrew #scores .qualified::after {
     top:-.62em;right:-.12em;border:1px solid;font-size:.86em
   }
@@ -399,6 +407,7 @@ body:not([data-input=touch]) #controls small {
   #duo span {padding-inline:.22em}
   #party:not(.largeCrew) #scores div {padding-inline:.35em}
   .largeCrew #scores {width:min(24em,100vw - 210px);font-size:12px;gap:4px}
+  #party.compactRound.largeCrew #scores {width:min(25em,100vw - 210px);font-size:clamp(11px,2.5vw,13px)}
 }
 /* Show choices in reading order, including on hybrid devices that switch mid-round. */
 #controls[data-control=choice] #action {right:auto;left:max(var(--side),env(safe-area-inset-left))}

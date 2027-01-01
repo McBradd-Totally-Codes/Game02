@@ -3,11 +3,14 @@ import { createRequire } from 'node:module'
 import { games } from '../site/catalog.js'
 import { familyFor } from '../site/challenges/index.js'
 import { challenges } from './challenges-inputs.mjs'
+import { playEvent } from './events-inputs.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 const url = process.argv[2] || 'http://localhost:8000/'
 const suite = process.argv[3] || 'all'
-assert.ok(['all', 'classic', 'challenges'].includes(suite), 'Expected all, classic or challenges')
+const events = ['survival', 'sport', 'puzzle']
+const suites = ['all', 'classic', 'challenges', 'events', ...events]
+assert.ok(suites.includes(suite), 'Expected one of ' + suites.join(', '))
 const args = process.platform === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : []
 const browser = await chromium.launch({ args })
 
@@ -120,16 +123,21 @@ async function practice(page, id, touch = false) {
   await pick(round(id))
   await mode(page, touch ? 'touch' : 'mouse')
   assert.equal(await page.textContent('#practiceTitle'), game.title)
-  assert.match(await page.innerText('#practiceRules'), /point/i)
+  const rules = await page.textContent('#practiceRules')
+  assert.match(rules, id === 'discus' ? /meters/i : /point/i)
+  if (game.rule) assert.equal(rules, game.rule)
   await prompt(page, '#practiceControls', touch ? /drag|button|tap/i : /point|click/i)
   if (game.control === 'choice') {
     const hints = (await page.innerText('#practiceControls')).toLowerCase()
     for (const label of [game.primary, game.secondary]) assert.ok(hints.includes(label.toLowerCase()), hints)
   }
-  await fit(page, 'guide-' + id, '#practiceTitle,#practiceRules,#practiceControls,#practiceBack,#practiceStart')
+  await fit(page, 'guide-' + id, round(id) + ',#practiceTitle,#practiceRules,#practiceControls,#practiceBack,#practiceStart')
   await pick('#practiceStart')
   await page.locator('#intro').waitFor()
   assert.equal(await page.textContent('#title'), game.title)
+  assert.equal(await page.textContent('#goal'), game.goal)
+  assert.equal(await page.textContent('#introHint'), await page.textContent('#practiceControls'))
+  await fit(page, 'intro-' + id, '#title,#goal,#introHint,#count')
   await prompt(page, '#introHint', touch ? /drag|button|tap/i : /point|click|mouse/i)
   await play(page, id)
   const steering = ['move', 'steer'].includes(game.control)
@@ -169,21 +177,27 @@ async function controller(page) {
   await press(page, 1)
   await prompt(page, '#roll', /\bA\b/i)
   assert.equal(await page.evaluate(() => getParty().board.votes[0]), 1)
-  for (let n=1;n<=6;n++) {
+  // Use the Dial to reach the contested Core dock. With this seed Rabbit
+  // wins the sale on initiative, leaving our credits for the next shop.
+  for (let n = 1; n <= 6; n++) {
     await press(page, 1)
-    await page.waitForFunction(n => getParty().board.gear[0] === n,n)
+    await page.waitForFunction(n => getParty().board.gear[0] === n, n)
   }
   await press(page, 0)
   await page.waitForFunction(() => getParty().board.die[0] === 6)
   await prompt(page, '[data-choice="0"]', /buy core/i)
   await press(page, 0)
   await page.waitForFunction(() => getParty().board.stage === 'fork')
+  assert.deepEqual(await page.evaluate(() => getParty().players.slice(0, 2).map(p => p.cores)), [0, 1])
   await prompt(page, '[data-choice="0"]', /fuel trail/i)
   await press(page, 0)
   await prompt(page, '[data-choice="0"]', /twin/i)
   await press(page, 1)
   await page.waitForFunction(() => getParty().board.stage === 'land')
-  assert.equal(await page.evaluate(() => getParty().players[0].node), 10)
+  const pilot = await page.evaluate(() => getParty().players[0])
+  assert.equal(pilot.node, 10)
+  assert.equal(pilot.credits, 20)
+  assert.deepEqual(pilot.gear, [])
   await press(page, 9)
   await page.locator('#solo').waitFor()
   await press(page, 12)
@@ -362,17 +376,27 @@ async function desktop(page) {
 }
 
 try {
-  if (suite !== 'challenges') {
+  if (suite === 'all' || suite === 'classic') {
     await run('Controller', 1280, 720, false, controller)
     await run('Phone', 360, 640, true, phone)
     await run('Tablet', 1024, 768, true, hybrid)
     await run('Desktop', 1366, 768, false, desktop)
   }
-  if (suite !== 'classic') {
-    const check = (page, touch) => challenges(page, touch, { practice, fit, press, mode, prompt })
+  const helpers = { practice, fit, press, mode, prompt, play }
+  if (suite === 'all' || suite === 'challenges') {
+    const check = (page, touch) => challenges(page, touch, helpers)
     await Promise.all([
       run('Challenge desktop', 1366, 768, false, check),
       run('Challenge phone', 360, 640, true, check)
+    ])
+  }
+  if (suite === 'all' || suite === 'events' || events.includes(suite)) {
+    const families = events.includes(suite) ? [suite] : events
+    const check = (page, touch) => challenges(page, touch, helpers, families, playEvent)
+    await Promise.all([
+      run('Events desktop', 1366, 768, false, check),
+      run('Events phone', 360, 640, true, check),
+      run('Events tablet', 1024, 768, true, check)
     ])
   }
 } finally {

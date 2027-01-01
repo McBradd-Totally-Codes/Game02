@@ -11,14 +11,20 @@ import { props as brain } from './challenges/brain-world.js'
 import { props as flight } from './challenges/flight-world.js'
 import { props as crew } from './challenges/crew-world.js'
 import { props as clash } from './challenges/clash-world.js'
+import { props as survival } from './challenges/survival-world.js'
+import { props as sport } from './challenges/sport-world.js'
+import { props as puzzle } from './challenges/puzzle-world.js'
 
-const challengeProps = { brain, flight, crew, clash }
+const challengeProps = { brain, flight, crew, clash, survival, sport, puzzle }
 const worlds = new WeakMap()
 const viewport = new T.Vector3()
 const tau = Math.PI * 2
 const hue = [0x37e1f5, 0xff635b, 0xffbd21, 0xb78aff, 0x65e058, 0xff83bf, 0x6186ff, 0xff9944]
 const dark = 0x162448, white = 0xfffdfa
 const laneGames=new Set(['signals','runner','balloon','dance','precision','echo'])
+// These events share a target. Smaller rivals leave the local pilot visible.
+const sharedTargets=new Set(['keeper','volley','putt','glacier','sentry','lifeline','maze'])
+const labelsBelow=new Set(['keeper','discus'])
 const arenaColors={
   fishing:0x7fffe7, tag:0xffacfc, runner:0xffb498, dance:0x9036c4, draw:0x574d96,
   laser:0xffc3ff, bumper:0xff9bb4, shelter:0xff9089, meteors:0x664aa0,
@@ -289,7 +295,7 @@ function framePlayfield(canvas,camera,state,id) {
   const lanes=laneGames.has(id)
   // A steeper view separates distant players in portrait. Lanes are mostly
   // viewed face-on so balloons, lights and jump height are easy to read.
-  const pitch=board?.74:lanes?.71:Math.max(.65,Math.min(.88,.55+.31*height/w))
+  const pitch=board?.74:id==='maze'?.95:lanes?.71:Math.max(.65,Math.min(.88,.55+.31*height/w))
   const lift=Math.sqrt(1-pitch*pitch)
   if(camera.position.y!==30*pitch){
     camera.position.set(0,30*pitch,30*lift)
@@ -303,11 +309,16 @@ function framePlayfield(canvas,camera,state,id) {
     span=24.45*sx
     north=5.12*sz+1.68
     south=6.11*sz+.94
+  }else if(id==='maze'){
+    // A square overhead view keeps all nine rows of corridors in reach.
+    span=10
+    north=south=5
   }else if(lanes){
     // Only the decorative rim may extend under the HUD on the lane stages.
     span=id==='signals'?12.45:id==='balloon'||id==='runner'?10.7:11.9
     north=id==='signals'?4.16:4.72
     south=id==='runner'?4.15:id==='balloon'?2.85:3.54
+    if(labelsBelow.has(id))south=4.27
   }else{
     const r=state.radius
     span=r*2+1.14
@@ -331,7 +342,7 @@ function framePlayfield(canvas,camera,state,id) {
 
 // The point of each label starts just above its pilot or destination. Keep
 // text readable at phone sizes and separate P1/P2 when they share a tile.
-function placeLabel(frame,m,x,y,z,w,h,feet,players=[]) {
+function placeLabel(frame,m,x,y,z,w,h,feet,players=[],preferBelow=false) {
   const {width,sx,sz,ceiling,pitch,lift,labels}=frame
   const limit=(width-w)/2
   const anchor=Math.max(-limit,Math.min(limit,x*sx))
@@ -341,7 +352,7 @@ function placeLabel(frame,m,x,y,z,w,h,feet,players=[]) {
   // other face stays visible. Check the HUD and any existing route signs.
   const blocked=level=>labels.some(o=>Math.abs(level-o.level)<(h+o.h)/2 && Math.abs(anchor-o.center)<(w+o.w)/2)
     ||players.some(p=>!p.out&&Math.abs(anchor-p.x)<w/2+.38&&Math.abs(level-((p.y+1)*lift-p.z*pitch))<.51+h/2)
-  const flip=below-h/2>=frame.floor && (above-h/2>ceiling || blocked(above)&&!blocked(below))
+  const flip=below-h/2>=frame.floor && (preferBelow || above-h/2>ceiling || blocked(above)&&!blocked(below))
   m.material.map=flip?m.userData.below:m.userData.above
   const level=flip?below:Math.min(ceiling-h/2,above)
   const neighbors=labels.filter(o=>Math.abs(level-o.level)<(h+o.h)/2)
@@ -352,6 +363,44 @@ function placeLabel(frame,m,x,y,z,w,h,feet,players=[]) {
   labels.push({center,level,w,h})
   m.position.set(center/sx,(level+z*sz*pitch)/lift,z)
   m.scale.set(w/sx,h,1)
+}
+
+// Only one event is active per canvas. Clones share pieces within an event,
+// while the pilot rigs, sprite geometry and kit materials outlive every round.
+function releaseEvent(container) {
+  container.removeFromParent()
+  const resources=new Set()
+  container.traverse(node=>{
+    if(node.isMesh)resources.add(node.geometry)
+    const m=node.material
+    if(!m||m===satin||m===glow)return
+    resources.add(m)
+    if(m.map)resources.add(m.map)
+    if(node.userData.above)resources.add(node.userData.above)
+    if(node.userData.below)resources.add(node.userData.below)
+  })
+  for(const resource of resources)resource.dispose()
+}
+
+// Two keepers can cover the same spot. Separate their models and gloves
+// without moving either hit test or changing anyone else's view.
+function courtOffset(state,i) {
+  if(!state.local||i>1)return 0
+  const [a,b]=state.players
+  const overlap=Math.max(0,.84-Math.abs(a.x-b.x))*Math.max(0,1-Math.abs(a.z-b.z))
+  return overlap*(a.x>b.x?.5:-.5)*(i?-1:1)
+}
+
+// Stand beside the ball and catch up as it slows. Label collision checks
+// use these same positions, so the labels follow the golfers, not the shots.
+function golfer(p,right) {
+  let x=p.x+(right?.81:-.81),z=p.z+.52
+  if(p.shot){
+    const lag=.6*(1-p.shot.t)
+    x+=(p.shot.x-p.x)*lag
+    z+=(p.shot.z-p.z)*lag
+  }
+  return {x,y:p.y,z}
 }
 
 export function drawWorld(canvas,state,localIndex=0) {
@@ -387,14 +436,15 @@ export function drawWorld(canvas,state,localIndex=0) {
     shadow.material.color.setHex(0x101634)
     shadow.material.opacity=.35
   }
-  if(!world.events)world.events=new Map()
   const key=id+':'+count
-  if(!world.events.has(key)){
+  if(world.event?.key!==key){
+    if(world.event)releaseEvent(world.event.container)
     const container=group(field)
-    world.events.set(key,{container,animate:missionProps(container,id,count)})
+    world.event={key,container,animate:missionProps(container,id,count)}
   }
-  for(const [name,event] of world.events)event.container.visible=name===key
-  world.events.get(key).animate(state,t,localIndex,frame)
+  world.event.animate(state,t,localIndex,frame)
+  const track=id==='glacier'||id==='sentry'
+  stage.visible=!track&&id!=='lifeline'
   stage.scale.set(state.radius/6,1,state.radius/6)
   const tint=id==='signals'?(state.green?0x9affbc:0xff7391):arenaColors[id]
   stage.children[0].material.color.setHex(tint||0xffffff)
@@ -411,23 +461,41 @@ export function drawWorld(canvas,state,localIndex=0) {
   const inLane=laneGames.has(id)
   // Keep the sleds inside their lanes and their markers above the raised track.
   const racing=id==='boost'
-  const footprint=racing?(count>6?.52:count>4?.62:.78):1
-  const scale=racing?footprint:inLane?Math.min(1,laneWidth(count)*.69):count>6?.89:1
-  const ground=racing?.09:0
+  const crowded=sharedTargets.has(id)
+  // Keep close partners in depth order. A label between their rows can
+  // otherwise look as if it belongs to the other pilot.
+  const positions=id==='putt'?state.players.map((p,i)=>golfer(p,state.local&&i===1)):state.players
+  const [first,second]=positions
+  const pair=(track||id==='putt')&&state.local&&Math.abs(first.x-second.x)<1.5
+  const baseScale=racing?(count>6?.52:count>4?.62:.78):inLane?Math.min(1,laneWidth(count)*.69):count>6?.89:1
+  const ground=racing?.09:id==='maze'?.035:0
   players.forEach(({rig,root,body,head,limbs,badge,shadow,fx},i)=>{
-    rig.visible=i<count
-    if(!rig.visible)return
-    root.scale.setScalar(scale)
     const p=state.players[i]
+    rig.visible=!!p && !(id==='tempest'&&p.out || id==='maze'&&p.found)
+    if(!rig.visible)return
+    const local=state.local?i<2:i===localIndex
+    let scale=baseScale
+    if(id==='maze')scale=local?.55:.43
+    else if(track)scale=(count>6?.64:.8)*(local?1:.85)
+    else if(crowded)scale=local?.75:.55
+    const footprint=racing||crowded?scale:1
+    root.scale.setScalar(scale)
     badge.visible=!!p.badge
     fx(p,t,id)
-    const run=Math.min(1,Math.hypot(p.vx,p.vz)/3)
+    const rolling=id==='putt'&&p.shot
+    const run=rolling?Math.min(1,p.shot.length):Math.min(1,Math.hypot(p.vx,p.vz)/3)
     const wave=Math.sin(t*16+i)*run
-    root.position.set(p.x,p.y,p.z)
+    let {x:feetX,z:feetZ}=positions[i]
+    if(id==='keeper'||id==='volley')feetX+=courtOffset(state,i)
+    // Prioritize local pilots in a crowd by moving the model toward the
+    // orthographic camera. Its screen position stays anchored to its feet.
+    const depth=crowded&&local?2:0
+    root.position.set(feetX,p.y+depth*frame.pitch,feetZ+depth*frame.lift)
     root.rotation.y=Math.sin(p.angle)*.84
     body.position.y=.025*Math.sin(t*5+i)+Math.abs(wave)*.111
     body.rotation.z=p.out?t*12:p.stun?.22*Math.sin(t*47):wave*.056
     body.rotation.x=p.dash?.38:0
+    head.rotation.x=id==='maze'?-.92:-.49
     head.rotation.z=Math.sin(t*3+i)*.065
     for(const {arm,leg,s} of limbs) {
       arm.rotation.x=s*wave*1.32
@@ -455,23 +523,25 @@ export function drawWorld(canvas,state,localIndex=0) {
       }
     }
     shadow.visible=!p.out
-    shadow.position.set(p.x,ground+.024,p.z)
+    shadow.position.set(feetX,ground+.024,feetZ)
     shadow.scale.setScalar(footprint*Math.max(.47,1-p.y*.22))
-    if (state.local ? i<2 : i===localIndex) {
+    if (local) {
       const {marker,beacon}=pointers[state.local?i+1:0]
       beacon.visible=!p.out
-      beacon.position.set(p.x,ground,p.z)
+      beacon.position.set(feetX,ground,feetZ)
       beacon.scale.set(footprint,1,footprint)
-      marker.visible=!p.out
+      marker.visible=!p.out && !(id==='maze'&&state.phase==='play')
       const size=Math.max(21/unit,Math.min(.87,46/unit))
-      let y=p.y+2.12*scale, z=p.z-.18
+      let y=p.y+2.12*scale, z=feetZ-.18
       if(id==='balloon'){
         z=p.z-1.19*laneWidth(count)/2
         y=3.61+1.94*(1-Math.exp(-p.score*.056))
       }
       if(id==='motor')y+=.262
-      if(marker.visible)placeLabel(frame,marker,p.x,y,z,size*(state.local?1.52:1.86),size,
-        inLane?undefined:p.y,state.players)
+      const below=labelsBelow.has(id)||pair&&i===(first.z>second.z?0:1)
+      const feet=below||!inLane&&!pair?p.y:undefined
+      if(marker.visible)placeLabel(frame,marker,feetX,y,z,size*(state.local?1.52:1.86),size,
+        feet,positions,below)
     }
   })
   renderer.render(scene,camera)
@@ -967,6 +1037,7 @@ function boardScene(scene){
       pawn.scale.set(scale/root.scale.x,scale,scale/root.scale.z)
       body.position.y=.05*Math.sin(4*t+i)
       body.rotation.set(0,0,.135*jump)
+      head.rotation.x=-.49
       head.rotation.z=.075*Math.cos(4*t+i)
       badge.visible=!!p.badge
       for(const {arm,leg,s} of limbs){
@@ -1147,7 +1218,7 @@ function missionProps(root,id,seats){
   }
   if(id==='motor'||id==='draw')return course(root,id,seats)
   const props=challengeProps[familyFor(id)]??extraProps
-  return props(root,id,seats,{T,build,group,marker,placeLabel,hue,dark,white,glow,tau})
+  return props(root,id,seats,{T,build,group,marker,placeLabel,courtOffset,hue,dark,white,glow,tau})
 }
 
 function course(root,id,seats){

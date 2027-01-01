@@ -106,7 +106,15 @@ console.log('Eight event mechanics passed')
 assert.throws(() => createPractice('missing'), RangeError)
 assert.throws(() => createPractice('stars', 9), RangeError)
 assert.equal(new Set(games.map(g => g.id)).size, games.length)
-assert.equal(challengeGames.length, 16)
+assert.equal(games.length, 45)
+assert.equal(challengeGames.length, 28)
+for (const [family, ids] of Object.entries({
+  survival: ['tempest', 'glacier', 'sentry', 'lifeline'],
+  sport: ['keeper', 'volley', 'discus', 'putt'],
+  puzzle: ['conduit', 'orbitals', 'mirror', 'maze']
+})) {
+  assert.deepEqual(new Set(games.filter(g => familyFor(g.id) === family).map(g => g.id)), new Set(ids))
+}
 assert.equal(games.length, 17 + challengeGames.length)
 assert.deepEqual(games.filter(g => familyFor(g.id)), challengeGames)
 for (const [round, entry] of games.entries()) {
@@ -125,12 +133,20 @@ for (const [round, entry] of games.entries()) {
     until(s, () => s.phase === 'play')
     assert.equal(s.remaining, 14)
     assert.equal(s.targets[round], entry.targets[humans - 1])
+    assert.ok(s.players.every(p => p.score === 0))
+    let peak = 0
     for (let f = 0; f < 840; f++) {
       assert.equal(s.phase, 'play')
-      play(s, [{ x: 1, z: 0, action: f % 24 === 0, alt: f % 24 === 12 }])
+      play(s, Array.from({ length: humans }, (_, seat) => ({
+        x: seat % 2 ? -1 : 1, z: 0, action: (f + seat) % 24 === 0, alt: (f + seat) % 24 === 12
+      })))
+      peak = Math.max(peak, s.players.reduce((total, p) => total + p.score, 0))
     }
     assert.equal(s.phase, 'final')
     assert.equal(s.fuel, 0)
+    // Knockouts can cost a point after a team has already met its goal.
+    assert.equal(s.lit[round], peak >= entry.targets[humans - 1], entry.id + ' practice target')
+    assert.ok(s.players.every(p => Number.isInteger(p.score) && p.score >= 0), entry.id)
     assert.equal(s.done.filter(Boolean).length, 1)
     assert.ok(s.done[round])
     assert.ok(s.players.every(p => !p.points && !p.bonus && !p.laps && !p.node))
@@ -204,8 +220,9 @@ for (const size of [4, 5, 6, 7, 8]) {
 }
 console.log('Jump cues, dash scoring, knockouts, simultaneous catches and nearest tags passed')
 
-function mission(humans) {
+function mission(humans, shared = false) {
   const s = createParty(humans === 1, [], 'orbit', humans)
+  s.local = shared
   s.seed = 53
   const input = Array.from({ length: humans }, (_, i) => ({ choice: i % 2, action: true }))
   const count = Math.max(4, humans)
@@ -260,6 +277,13 @@ function mission(humans) {
     assert.deepEqual(s.players.map(p => p.node), positions)
     assert.equal(s.fuel - fuel, s.lit[s.round] ? 2 : 0)
     assert.ok(s.done[s.round])
+    // Only the last leg uses board standings. Keep all ties through each tiebreak.
+    let leaders = s.players.map((_, i) => i)
+    for (const stat of s.phase === 'final' ? ['cores', 'credits', 'points'] : ['score']) {
+      const best = Math.max(...leaders.map(i => s.players[i][stat]))
+      leaders = leaders.filter(i => s.players[i][stat] === best)
+    }
+    assert.deepEqual(s.winners, leaders, s.id)
     s.players.forEach((p, i) => {
       assert.equal(p.points - points[i], s.players.filter(rival => rival.score < p.score).length)
       assert.equal(p.bonus, Number(p.score > 0 && p.score === Math.max(...s.players.map(q => q.score))))
@@ -298,7 +322,8 @@ for (let humans = 1; humans <= 8; humans++) {
   play(laser, input)
   for (let i = 0; i < humans; i++) assert.equal(laser.players[i].y > 0, i === humans - 1)
 }
-console.log('All ' + games.length + ' rounds, bot fill, rematches and scores passed for every crew size')
+mission(2, true)
+console.log('All ' + games.length + ' rounds, bot fill, rematches and scores passed for every crew size and shared play')
 
 function route(start, die) {
   const s = createParty(false, [], 'orbit', 4)

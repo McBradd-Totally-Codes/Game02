@@ -65,7 +65,9 @@ try {
     await sync()
   }
 
-  for (const [id, length] of [['census', 210], ['bluff', 168]]) {
+  for (const [id, length] of [
+    ['census', 210], ['bluff', 168], ['conduit', 168], ['orbitals', 140], ['mirror', 168]
+  ]) {
     await start(id)
     await advance(length - 2)
     await sync()
@@ -85,6 +87,33 @@ try {
     await host.keyboard.press('Space')
     await advance(2)
     assert.deepEqual(await locked(), [true, true], id + ' should accept both new votes')
+  }
+
+  // Send a guest tap just before the boundary, but deliver it just after.
+  // Even when a jump or dash is available again, it must require a fresh tap.
+  for (const [id, field, length] of [
+    ['tempest', 'heat', 280], ['keeper', 'shot', 97], ['lifeline', 'wave', 210], ['maze', 'wave', 280]
+  ]) {
+    await start(id)
+    await advance(length - 2)
+    await sync()
+    assert.equal(await guest.evaluate(key => state().event[key], field), 0, id)
+    await guest.keyboard.press('Space')
+    const reset = id === 'tempest' || id === 'maze'
+    if (reset) {
+      for (let i = 0; i < 5; i++) await host.keyboard.press('Space')
+    }
+    await advance(3)
+    assert.equal(await host.evaluate(key => state().event[key], field), 1, id)
+    await deliver()
+    await advance(19)
+    assert.equal(await host.evaluate(() => state().players[1].cooldown), 0, id + ' delayed tap')
+    if (reset) assert.equal(await host.evaluate(() => state().players[0].cooldown), 0, id + ' queued tap')
+    await sync()
+    await guest.keyboard.press('Space')
+    await deliver()
+    await advance(2)
+    assert.ok(await host.evaluate(() => state().players[1].cooldown > 0), id + ' fresh tap')
   }
 
   await start('forge')

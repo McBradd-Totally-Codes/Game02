@@ -1,4 +1,5 @@
 let loading;
+const hiddenChoices = new Set(["conduit", "orbitals", "mirror"]);
 
 function loadPeer() {
   if (window.Peer) return Promise.resolve(window.Peer);
@@ -74,6 +75,13 @@ export function openRoom({ code = "", onCode, onRoster, onMessage, onClose }) {
       data = { ...data, state: { ...state, event } };
     } else if (state?.event?.phase === "play" && (state.id === "census" || state.id === "decoder")) {
       question = privateQuestion(state);
+    } else if (state?.event?.phase === "play" && hiddenChoices.has(state.id)) {
+      // All guests see whether a pilot has locked in, without seeing the pick.
+      const { answer, points, streak, ...event } = state.event;
+      const players = state.players.map(({ choice, lapses, ...player }) => ({
+        ...player, choice: choice === -1 ? -1 : -2
+      }));
+      data = { ...data, state: { ...state, event, players } };
     }
     let sent = false;
     for (const [wire, link] of links) {
@@ -168,7 +176,7 @@ export function openRoom({ code = "", onCode, onRoster, onMessage, onClose }) {
   function connect(Peer) {
     if (closed) return;
     if (host) code = randomCode();
-    const address = "game02-party-v9-" + code;
+    const address = "game02-party-v10-" + code;
     const current = host ? new Peer(address) : new Peer();
     peer = current;
     current.on("error", error => {

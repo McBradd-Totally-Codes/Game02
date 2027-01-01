@@ -229,7 +229,7 @@ function mission(humans) {
     assert.equal(s.id, games[s.round].id)
     assert.deepEqual(s.board.bonus, bonus)
     assert.ok(s.board.die.every(n => n >= 1 && n <= 6))
-    assert.deepEqual(s.board.arrived, s.board.die.map((n, i) => n + bonus[i]))
+    assert.deepEqual(s.board.arrived, s.board.die.map((n, i) => n + bonus[i] + s.board.extra[i]))
     assert.ok(s.board.remaining.every(n => !n))
     assert.ok(s.players.every(p => s.board.seen[p.node]))
     const points = s.players.map(p => p.points)
@@ -304,9 +304,9 @@ function route(start, die) {
   assert.equal(s.board.stage, 'fork')
   play(s, [{ choice: 0 }, { choice: 1 }])
   until(s, () => s.phase === 'ready')
-  assert.deepEqual(s.players.map(p => p.node), [7, 5, 8, 2])
+  assert.deepEqual(s.players.map(p => p.node), [7, 26, 8, 2])
   assert.equal(s.fuel, 1)
-  assert.deepEqual(s.board.effects, ['Fuel +1', 'Setback', 'Boost', 'Setback'])
+  assert.deepEqual(s.board.effects, ['Fuel +1', '+6 cr', 'Boost', '-3 cr'])
 }
 {
   const s = route([3, 3, 2, 23], [1, 1, 2, 1])
@@ -328,9 +328,8 @@ function route(start, die) {
 {
   const s = createParty(false, [], 0, 8)
   s.seed = 42
-  // With eight idle pilots a different seat can need an eight-second fork
-  // timeout on each of the seven steps (six on the die plus a winner bonus).
-  const timeout = 8 + games.length * (5 + .7 + 7 * (8 + .27) + 1.5 + 3 + 14 + 3)
+  // Each step can have a core or shop stop followed by a fork for another pilot.
+  const timeout = 8 + games.length * (8 + .8 + 7 * (16 + .27) + 2 + 3 + 14 + 3)
   until(s, () => s.phase === 'final', [], Math.ceil(timeout / tick))
   assert.ok(s.done.every(Boolean))
   assert.equal(s.success, s.launch && s.fuel >= s.fuelGoal)

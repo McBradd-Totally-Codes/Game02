@@ -1,3 +1,4 @@
+import { prepare, settle, champions } from './circuit.js'
 import { games } from './catalog.js'
 import { board, travel, random } from './voyage.js'
 import { setupEvent, stepEvent } from './events.js'
@@ -52,17 +53,19 @@ function beginLeg(s) {
     for (const key of ['stars', 'fish', 'gates', 'outline', 'zones', 'cells', 'docks', 'code', 'pads']) {
       delete s[key]
     }
-    s.players = s.players.map(({ points, node, laps, bonus, badge, score }) =>
-      ({ points, node, laps, bonus, badge, score }))
+    s.players = s.players.map(({ points, node, laps, bonus, badge, score,
+        cores, credits, gear, guard, miles, assists, visits, wins, hits }) =>
+      ({ points, node, laps, bonus, badge, score,
+        cores, credits, gear, guard, miles, assists, visits, wins, hits }))
   }
   s.round = s.lineup[s.leg]
   s.id = games[s.round].id
   board(s)
 }
 
-export function createParty(solo, previousWinners = [], pack = 0, humanCount = solo ? 1 : 2) {
+export function createParty(solo, previousWinners = [], mode = 'orbit', humanCount = solo ? 1 : 2) {
   const humans = Number.isInteger(humanCount) ? Math.min(maxHumans, Math.max(1, humanCount)) : (solo ? 1 : 2)
-  return setupParty(humans, previousWinners)
+  return setupParty(humans, previousWinners, -1, mode)
 }
 
 export function createPractice(id, humanCount = 1) {
@@ -72,8 +75,9 @@ export function createPractice(id, humanCount = 1) {
   return setupParty(humanCount, [], round)
 }
 
-function setupParty(humans, previousWinners, practiceRound = -1) {
+function setupParty(humans, previousWinners, practiceRound = -1, mode = 'orbit') {
   const practice = practiceRound >= 0
+  const seats = Math.max(4, humans + (mode === 'pairs' ? humans % 2 : 0))
   const s = {
     humans, solo: humans === 1, practice, local: practice && humans === 2,
     leg: 0, seed: Math.floor(Math.random() * 4294967296),
@@ -82,7 +86,7 @@ function setupParty(humans, previousWinners, practiceRound = -1) {
     done: games.map(() => false), lit: games.map(() => false),
     targets: games.map(game => game.targets[humans - 1]),
     lineup: practice ? [practiceRound] : games.map((_, i) => i),
-    players: Array.from({ length: Math.max(4, humans) }, (_, i) => ({
+    players: Array.from({ length: seats }, (_, i) => ({
       points: 0, node: 0, laps: 0, bonus: 0, score: 0, badge: previousWinners.includes(i)
     }))
   }
@@ -90,6 +94,7 @@ function setupParty(humans, previousWinners, practiceRound = -1) {
     const j = Math.floor(random(s) * (i + 1))
     ;[s.lineup[i], s.lineup[j]] = [s.lineup[j], s.lineup[i]]
   }
+  if (!practice) prepare(s, mode)
   // Practice skips travel but keeps initiative and the same minigame setup.
   beginLeg(s)
   if (practice) reset(s)
@@ -284,12 +289,12 @@ function finish(s) {
       p.points += scores.filter(score => score < p.score).length
       p.bonus = p.score === best && best > 0 ? 1 : 0
     }
+    settle(s, final)
     if (final) s.success = s.launch && s.fuel >= s.fuelGoal
   }
   s.phase = final ? 'final' : 'break'
   s.remaining = final ? 0 : 3
-  const totals = final && !s.practice ? s.players.map(p => p.points) : scores
-  s.winners = totals.flatMap((score, i) => score === Math.max(...totals) ? [i] : [])
+  s.winners = final && !s.practice ? champions(s) : scores.flatMap((score, i) => score === best ? [i] : [])
 }
 
 export function stepParty(s, inputs, dt) {

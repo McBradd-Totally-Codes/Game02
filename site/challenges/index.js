@@ -15,10 +15,13 @@ import * as instinct from './instinct.js'
 import * as fieldwork from './fieldwork.js'
 import * as finals from './finals.js'
 import * as squads from './squads.js'
+import * as tremors from './tremors.js'
+import * as trials from './trials.js'
+import * as outposts from './outposts.js'
 
 const families = {
   brain, flight, crew, clash, survival, sport, puzzle, rescue, tactics, racing,
-  partners, showdown, instinct, fieldwork, finals, squads
+  partners, showdown, instinct, fieldwork, finals, squads, tremors, trials, outposts
 }
 const byId = new Map()
 export const challengeGames = []

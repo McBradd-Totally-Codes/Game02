@@ -18,7 +18,18 @@ const horizontal = {
   gamepad: bindings.gamepad[0] + ' left/right'
 }
 
-export const motionHint = (game, device) => game.horizontal ? horizontal[device] : bindings[device][0]
+const pointerHints = {
+  vane: 'Point from center',
+  inlay: 'Point along the river',
+  caliper: 'Point to slide',
+  spritz: 'Point to aim'
+}
+
+export function motionHint(game, device) {
+  if (game.horizontal) return horizontal[device]
+  if (device === 'mouse') return pointerHints[game.id] || (game.control === 'steer' ? 'Point to steer' : 'Point to move')
+  return bindings[device][0]
+}
 
 export const newFork = p => p.fork >= 0 && !p.fans.some(f => f.fork === p.fork)
 
@@ -48,7 +59,10 @@ export function sharedPrompt(game, index, event) {
     !event && game.id === 'choir' ? 'Listen/Open' : actionLabel(game, event, index)
   const second = game.control === 'echo' ? 'Moon' : game.secondary
   if (game.control === 'watch') return 'Watch'
-  if (game.id === 'snore' || game.control === 'move' && ['choir', 'dewdrop', 'luggage', 'lodestone', 'molt', 'snail', 'ember', 'copper'].includes(game.id)) {
+  if (game.id === 'snore' || game.control === 'move' && [
+    'choir', 'dewdrop', 'luggage', 'lodestone', 'molt', 'snail', 'ember', 'copper',
+    'knuckle', 'caliper', 'spritz', 'gondola', 'tiller', 'warren'
+  ].includes(game.id)) {
     return move + '\n' + first + ' · ' + primary
   }
   if (game.control === 'tap' && (game.id === 'crackle' || game.id === 'snail')) return first + ' · ' + primary
@@ -62,6 +76,7 @@ export function prompt(game, device, event, index) {
   const [, primary, alternate] = bindings[device]
   const move = motionHint(game, device)
   if (game.control === 'watch') return 'Watch for your turn'
+  if (game.id === 'caliper') return move + ' · ' + primary + ' for next dish'
   if (game.id === 'copper' && !event) return move + ' · ' + primary + ' to pass or shoot'
   if (game.id === 'choir' && !event) return move + ' · ' + primary + ' to listen or open'
   if (game.id === 'putt') return primary + ' to aim, then again to putt'
@@ -70,7 +85,7 @@ export function prompt(game, device, event, index) {
   if (game.control === 'echo') return 'Sun · ' + primary + ' / Moon · ' + alternate
   if (game.id === 'relay') return move + ' · ' + primary + ' to load or drop'
   if (game.control === 'alternate') return primary + ' → ' + alternate + ' → repeat'
-  if (game.control === 'steer') return device === 'mouse' && !game.horizontal ? 'Point to steer' : move
+  if (game.control === 'steer') return move
   const action = primary + ' to ' + actionLabel(game, event, index).toLowerCase()
   return game.control === 'tap' ? action : move + ' · ' + action
 }
@@ -162,7 +177,7 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
   let getPads = navigator.getGamepads?.bind(navigator)
   const active = () => state() && state().phase !== 'final'
   const arena = () => active() && ['ready', 'play'].includes(state().phase)
-  const steering = sample => !!sample.x || state()?.id === 'molt' && !!sample.z
+  const steering = sample => !!sample.x || state()?.id !== 'burrow' && !!sample.z
   const picking = () => state().phase === 'board' && ['drop', 'fork', 'stop', 'vote'].includes(state().board.stage)
   document.body.dataset.input = device
 
@@ -179,8 +194,8 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
 
   function use(next) {
     if (device === next) return
-    // A mouse click can trigger a dash while WASD continues to set its direction.
-    if (!held.size || next !== 'mouse' && next !== 'keyboard') reset()
+    // Keyboard and mouse can share an aim while the other fires.
+    if (!held.size && !mouse || next !== 'mouse' && next !== 'keyboard') reset()
     device = next
     if (next !== 'gamepad') fallback = next
     document.body.dataset.input = device
@@ -241,6 +256,7 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
     if (arena() && (direction[code] || /^Key[WASD]$/.test(code))) {
       event.preventDefault()
       if (!event.repeat) {
+        mouse = null
         held.add(code)
         keys()
       }
@@ -249,7 +265,7 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
     if (!['Space', 'Enter'].includes(code) && !(shared() && /^(KeyF|ShiftLeft|ShiftRight)$/.test(code))) return
     event.preventDefault()
     if (event.repeat) return
-    if (code === 'Space') press('action')
+    if (code === 'Space') fire('action')
     else if (shared()) press(code === 'Enter' ? 'action' : 'alt', -1, code === 'KeyF' ? 0 : 1)
     else if (arena() || state().phase === 'board') press('alt')
   })
@@ -263,6 +279,15 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
     if (!mouse || !arena()) return
     const target = point(mouse.x, mouse.y)
     if (target) move(target.x, target.z)
+  }
+  function fire(key) {
+    press(key)
+    // Switching dishes changes the pointer origin. Wait for fresh motion
+    // instead of sliding the new dish toward the old one's cursor.
+    if (mouse && state()?.id === 'caliper' && key === 'action') {
+      mouse = null
+      move(0, 0)
+    }
   }
   window.addEventListener('pointerdown', event => {
     const pointer = event.pointerType === 'mouse' ? 'mouse' : 'touch'
@@ -278,7 +303,7 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
     }
     if (button || pointer === 'mouse' && [0, 2].includes(event.button)) {
       event.preventDefault()
-      if (!button?.disabled) press(button?.id === 'alt' || event.button === 2 ? 'alt' : 'action')
+      if (!button?.disabled) fire(button?.id === 'alt' || event.button === 2 ? 'alt' : 'action')
     } else if (event.target === $('steer') && !stick) {
       event.preventDefault()
       $('steer').setPointerCapture(event.pointerId)
@@ -296,6 +321,9 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
       lastMouse = { x: event.clientX, y: event.clientY }
       use('mouse')
       pointMouse(event)
+      // Vane reads changes of direction, including a flick and release
+      // between frames. Its pointer origin stays fixed at screen center.
+      if (state()?.id === 'vane') aimMouse()
     } else if (stick?.id === event.pointerId) {
       const dx = event.clientX - stick.x, dz = event.clientY - stick.y
       const distance = Math.hypot(dx, dz)
@@ -321,9 +349,9 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
     if (device === 'gamepad') use(fallback)
   }
   window.addEventListener('gamepaddisconnected', event => disconnect(event.gamepad.index))
-  window.addEventListener('blur', () => { suspended = true; reset() })
+  window.addEventListener('blur', () => { suspended = true; reset(state()?.id === 'vane') })
   window.addEventListener('focus', () => { suspended = false })
-  document.addEventListener('visibilitychange', () => { if (document.hidden) reset() })
+  document.addEventListener('visibilitychange', () => { if (document.hidden) reset(state()?.id === 'vane') })
 
   function poll(now) {
     if (suspended || document.hidden) return
@@ -374,7 +402,7 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
         if (pressed(9)) return back()
         if (pressed(8)) $('mute').click()
         if (arena()) {
-          const wait = sample.waitForNeutral && (state().id === 'burrow' || state().id === 'molt')
+          const wait = sample.waitForNeutral && ['burrow', 'molt', 'vane'].includes(state().id)
           move(wait ? 0 : sample.x, wait ? 0 : sample.z)
         }
         if (state().phase === 'board' && pressed(12)) return $('chartButton').click()
@@ -397,7 +425,7 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
         else navigate(key)
       }
     }
-    aimMouse()
+    if (state()?.id !== 'vane') aimMouse()
   }
   return { poll, reset, get device() { return device } }
 }

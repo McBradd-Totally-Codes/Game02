@@ -44,6 +44,10 @@ function guestView({ seed, ...state }) {
   }
   const { private: plans, ...event } = state.event;
   state.event = event;
+  if (state.id === "spritz" && event.phase !== "reveal") {
+    // A locked nozzle would give away a rival's hit before the trial ends.
+    return ownBallot(state, state.players.map(p => ({ ...p, aim: { x: 0, z: 0 } })));
+  }
   if (state.id === "bluff") delete event.picks;
   if (state.id === "copper") {
     // The opposing shutter is public. Only the striker can see the puck's
@@ -225,7 +229,7 @@ export function openRoom({ code = "", onCode, onRoster, onMessage, onClose }) {
   function connect(Peer) {
     if (closed) return;
     if (host) code = randomCode();
-    const address = "game02-party-v13-" + code;
+    const address = "game02-party-v15-" + code;
     const current = host ? new Peer(address) : new Peer();
     peer = current;
     current.on("error", error => {

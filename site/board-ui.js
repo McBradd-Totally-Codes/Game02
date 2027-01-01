@@ -152,6 +152,13 @@ function station(s,i,slot,pilots,device) {
 }
 
 function previewGames(s,device) {
+  const navigation={
+    touch:'Tap a space to inspect it · Swipe up for game rules',
+    mouse:'Click a space to inspect it · Scroll for game rules',
+    gamepad:'D-pad ← / → Inspect · ↑ / ↓ Scroll · B Back',
+    keyboard:'← / → Inspect · ↑ / ↓ Scroll · Esc Back'
+  }
+  write($('mapHint'),navigation[device])
   const ballot=s.mode==='chart' && s.board.stage!=='land' && s.leg+1<s.lineup.length
   const rounds=ballot?s.lineup.slice(s.leg,s.leg+2):[s.round]
   $('chartGames').replaceChildren(...rounds.map((id,j)=>{
@@ -256,6 +263,7 @@ export function mountBoard(pilots,press) {
   const shortLandscape=matchMedia('(orientation:landscape) and (max-height:385px) and (max-width:550px)')
   const narrow=matchMedia('(max-width:450px)')
   write($('modeName'),'Orbit · '+games.length+' turns')
+  write($('tourGameCount'),games.length.toString())
   const rules=$('boardRules')
   const race=$('race')
   let lastRace=''

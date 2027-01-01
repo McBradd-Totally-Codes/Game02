@@ -303,7 +303,9 @@ export function settle(s, final) {
   c.round = ps.map((p,i) => {
     const won = p.score === best && best > 0
     if (won) p.wins++
-    const base = won ? 10 : 2 + Math.floor(5 * ps.filter(q => q.score < p.score).length / (ps.length-1))
+    // Dew Divers banks one credit per returned drop, regardless of rank.
+    const base = s.id === 'dewdrop' ? p.score
+      : won ? 10 : 2 + Math.floor(5 * ps.filter(q => q.score < p.score).length / (ps.length-1))
     const teamBonus = sideWin && c.sides[i] === Number(sideWin > 0) ? 3 : 0
     const pot = won ? c.paidPot : 0
     p.credits += base + teamBonus + pot

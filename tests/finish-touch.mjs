@@ -13,6 +13,17 @@ const read = () => page.evaluate(() => getParty())
 const errors = []
 page.on('pageerror', e => errors.push(e.message))
 
+// CDP can acknowledge a move before the compositor delivers it. Advance
+// the game only after the matching pointer position reached the page.
+async function steer(point) {
+  await touch('touchMove', point)
+  for (let n = 0; n < 50; n++) {
+    if (await page.evaluate(({ x, y }) => pointer.x === x && pointer.y === y, point)) return
+    await delay(8)
+  }
+  assert.fail('Steering gesture did not reach the page')
+}
+
 async function replay(width, height, hold) {
   const stick = { id: 1, x: 76, y: height / 2 }
   await advance(1550)
@@ -24,18 +35,21 @@ async function replay(width, height, hold) {
   let s = await read()
   while (s.phase === 'play' && s.event.time < 13.7) {
     const { x, z } = s.players[0]
-    await touch('touchMove', { ...stick, x: stick.x + axis(x), y: stick.y + axis(z) })
+    await steer({ ...stick, x: stick.x + axis(x), y: stick.y + axis(z) })
     await advance(100)
     s = await read()
   }
   assert.equal(s.event.phase, 'play')
   assert.ok(s.players[0].armed && !s.players[0].out)
   assert.ok(await page.isVisible('#stick'))
-  if (hold) await touch('touchMove', { ...stick, x: stick.x + 18 })
+  if (hold) await steer({ ...stick, x: stick.x + 18 })
   else await touch('touchEnd')
   await advance(350)
   assert.equal((await read()).phase, 'final')
   if (hold) {
+    // Hold still over the horn. A lift directly after the last CDP move
+    // would create a fling even though the simulation advanced 350 ms.
+    await delay(300)
     await touch('touchEnd')
   } else {
     // A new drag on the results screen can suppress the next native click
@@ -68,6 +82,9 @@ try {
   await page.goto(process.argv[2] || 'http://localhost:8000/')
   await page.evaluate(async () => {
     window.getParty = (await import('./main.js')).getParty
+    for (const type of ['pointerdown', 'pointermove']) {
+      window.addEventListener(type, e => { window.pointer = { x: e.clientX, y: e.clientY } })
+    }
     window.replayClicks = 0
     document.querySelector('#again').addEventListener('click', () => window.replayClicks++)
     Math.random = () => 3 / 16

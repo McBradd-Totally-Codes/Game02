@@ -303,6 +303,14 @@ function placeLabel(frame,m,x,y,z,w,h,feet,players=[],preferBelow=false) {
   m.material.map=flip?m.userData.below:m.userData.above
   const level=flip?below:Math.min(ceiling-h/2,above)
   const neighbors=labels.filter(o=>Math.abs(level-o.level)<(h+o.h)/2)
+  // In a tight group both rows can be occupied. Allow a small sideways
+  // adjustment that keeps the point over the helmet.
+  if(frame.routes&&!neighbors.length)for(const p of players){
+    if(Math.abs(level-((p.y+1)*lift-p.z*pitch))<.37+h/2 &&
+       Math.abs(anchor-p.x)<w/2+.33 && Math.abs(anchor-p.x)>=w/2-.14){
+      neighbors.push({center:p.x,w:.66})
+    }
+  }
   const candidates=[anchor]
   for(const o of neighbors)candidates.push(o.center-(w+o.w)/2,o.center+(w+o.w)/2)
   const center=candidates.sort((a,b)=>Math.abs(a-anchor)-Math.abs(b-anchor))
@@ -350,13 +358,12 @@ function golfer(p,right) {
   return {x,y:p.y,z}
 }
 
-export function drawWorld(canvas,state,localIndex=0,firstFrame=false) {
+export function drawWorld(canvas,state,localIndex=0) {
   const w=canvas.width,h=canvas.height
   if (!w||!h||!canvas.clientWidth||!canvas.clientHeight) return
   if (!worlds.has(canvas)) worlds.set(canvas,initialize(canvas))
   const world=worlds.get(canvas)
   const {scene,field,camera,renderer,stage,players,stars,beam,pointers,backdrop}=world
-  if(firstFrame)world.boardView?.clear()
   const count=state.players.length
   // Keep a whole pilot, including their FX and shadow, in one visibility group.
   while(players.length<count){

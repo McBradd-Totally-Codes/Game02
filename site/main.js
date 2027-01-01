@@ -254,6 +254,7 @@ $('joinForm').onsubmit = event => {
 }
 
 function start(state) {
+  canvas.dispatchEvent(new Event('voyagestart'))
   document.activeElement.blur()
   controls.reset()
   phase = null
@@ -582,7 +583,6 @@ function teamScore() {
 }
 
 function paint() {
-  const firstFrame = phase === null
   if (phase !== party.phase) changePhase()
   // During the silent count even a hidden, ticking output can announce the time.
   const counting = phase === 'play' && party.id === 'nap' && party.event.phase === 'play'
@@ -609,7 +609,7 @@ function paint() {
     if (score.textContent !== value) score.textContent = value
   }
   resizeCanvas()
-  drawWorld(canvas, party, seat, firstFrame)
+  drawWorld(canvas, party, seat)
 }
 
 // Only the host advances physics. Keep a hidden host tab in sync too.

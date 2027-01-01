@@ -205,6 +205,8 @@ export function boardCamera(canvas,residents) {
     if(!pointers.size)canvas.style.cursor=''
   }
   for(const name of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(name,release)
+  // A new voyage can begin on the same drop screen as the last one.
+  canvas.addEventListener('voyagestart',clear)
   window.addEventListener('blur',cancel)
 
   function frame(state,seat,{w,h,top,bottom,pitch,lift},t) {
@@ -253,5 +255,5 @@ export function boardCamera(canvas,residents) {
     return {unit,dieX:(bar.left+bar.width/2-cx)/unit+x,dieY:(cy-bar.top)/unit+y,left:x-cx/unit,top:y+cy/unit,ceiling:y+height/(2*unit),
       floor:y-height/(2*unit),routes:focus.routes}
   }
-  return {clear,frame,cancel}
+  return {frame,cancel}
 }

@@ -1,16 +1,19 @@
 import { createParty, createPractice, stepParty, jumpCue } from './game.js'
 import { beatOpen } from './events.js'
 import { drawWorld, groundPoint } from './world.js'
-import { actionLabel, bindings, createControls, motionHint, padCode, prompt, sharedPrompt } from './input.js'
-import { mountPractice } from './practice.js'
+import { actionLabel, bindings, createControls, motionHint, newFork, padCode, pilotGame, prompt, sharedPrompt } from './input.js'
+import { mountPractice, practiceJobs } from './practice.js'
 import { openRoom } from './net.js'
 import { games } from './catalog.js'
+import { random } from './random.js'
 import { challengeCue } from './challenges/index.js'
 import { saveShot } from './challenges/rescue.js'
 import { uncoupleNow } from './challenges/racing.js'
 import { canWind, throwNow } from './challenges/showdown.js'
+import { role, swapJobs, trimOpen, valveOpen } from './challenges/squads.js'
+import { nextGap } from './challenges/finals.js'
 import { mountBoard, results, stakes } from './board-ui.js'
-import { roundTitle, teamLabel } from './round-results.js'
+import { pilotResult, roundTitle, teamLabel } from './round-results.js'
 
 const $ = id => document.getElementById(id)
 const canvas = $('stage')
@@ -29,10 +32,23 @@ const tick = 1 / 60
 const active = () => party && party.phase !== 'final'
 export const getParty = () => structuredClone(party)
 
+const squad = new Set(['snail', 'ember', 'lung', 'copper'])
+const freshSteer = new Set(['luggage', 'snail', 'ember', 'copper'])
+const singlePress = new Set(['luggage', 'crackle', 'molt', 'springtail', ...squad])
+let submitted, presented, fin
+
 // A tap belongs to the question, heat or shot that was on screen when pressed.
 function challengeTurn(index) {
   if (party.phase !== 'play') return
-  const e = party.event
+  const e = party.event, p = party.players[index]
+  if (squad.has(party.id)) {
+    const team = e.teams[p.crew]
+    return [party.id, team.wave, team.phase, role(party, index)].join(':')
+  }
+  if (party.id === 'choir') return 'choir:' + p.attempt
+  if (party.id === 'dewdrop') return ['dewdrop', p.trip, p.diving, p.used.length].join(':')
+  if (party.id === 'lodestone') return 'lodestone:' + p.turn
+  if (party.id === 'springtail') return 'springtail:' + p.launch
   if (party.id === 'crater') return 'crater:' + e.wave + (e.cracked ? ':arm' : ':vent')
   if (party.id === 'burrow' && e.dived && party.players[index].drill) return 'burrow:' + e.wave + ':dive'
   if (party.id === 'sling') return 'sling:' + e.wave + ':' + party.players[index].bursts
@@ -44,11 +60,40 @@ function challengeTurn(index) {
   return turn == null ? party.id : party.id + ':' + turn
 }
 
-// A new drill or cage must start from neutral, even with a held stick or
-// a delayed movement packet from the previous assignment.
-const burrowWave = () => party.phase === 'play' && party.id === 'burrow' ? party.event.wave : null
-function resetBurrow(previousWave) {
-  if (burrowWave() == null || previousWave === burrowWave()) return
+// Clock the local cue after its first draw. Network receipt alone doesn't
+// raise the fin. A pre-cue press stays a false start even if delivered late.
+function recordPresentation() {
+  if (party.phase === 'play' && singlePress.has(party.id)) {
+    for (const i of shared() ? [0, 1] : [seat]) {
+      const team = party.event.teams?.[party.players[i].crew]
+      presented[i] = { turn: challengeTurn(i), phase: party.event.phase, age: team?.age }
+    }
+  }
+  const token = party.phase === 'play' && party.id === 'crackle' && party.event.phase === 'live' && party.event.token
+  if (!token) fin = null
+  else if (token !== fin?.token && !document.hidden) {
+    fin = { token, at: performance.now() }
+    crackleSound()
+  }
+}
+
+function timing(index, packet) {
+  if (party.id === 'snail' || party.id === 'lung') {
+    return { observedAge: packet ? packet.observedAge ?? null : presented[index].age }
+  }
+  if (party.id === 'molt') return { preview: packet ? packet.preview === true : presented[index].phase === 'preview' }
+  if (party.id !== 'crackle') return
+  if (packet) return { token: packet.token, response: packet.response }
+  return fin && fin.token === party.event.token
+    ? { token: fin.token, response: (performance.now() - fin.at) / 1000 }
+    : { token: null, response: null }
+}
+
+// Starting a new role or returning to the center of the reef requires a
+// fresh direction, even with a held stick or delayed movement packet.
+const resetWave = () => party.phase === 'play' && (party.id === 'burrow' || party.id === 'molt') ? party.event.wave : null
+function resetSteering(previousWave) {
+  if (resetWave() == null || previousWave === resetWave()) return
   controls.reset(true)
   for (const input of inputs) input.x = input.z = 0
 }
@@ -69,7 +114,7 @@ const controls = createControls({
     if (!target) return
     const player = party.players[seat]
     const dx = target.x - player.x, dz = games[party.round].horizontal ? 0 : target.z - player.z
-    if (Math.hypot(dx, dz) < .12) return { x: 0, z: 0 }
+    if (Math.hypot(dx, dz) < (squad.has(party.id) ? .8 : .12)) return { x: 0, z: 0 }
     return { x: dx * 2, z: dz * 2 }
   }
 })
@@ -102,6 +147,26 @@ function sweep(from, to, duration, type = 'sine') {
   osc.connect(gain).connect(audio.destination)
   osc.start()
   osc.stop(now + duration)
+}
+
+// Two brief bursts of radio static, triggered on the frame the fin appears.
+let crackleBuffer
+function crackleSound() {
+  if (muted || audio?.state !== 'running') return
+  if (!crackleBuffer) {
+    const rate = audio.sampleRate, noise = { seed: 17 }
+    crackleBuffer = audio.createBuffer(1, Math.ceil(rate * .13), rate)
+    const samples = crackleBuffer.getChannelData(0)
+    for (let i = 0; i < samples.length; i++) {
+      const t = i / rate
+      const age = t < .045 ? t : t - .045
+      samples[i] = (random(noise) - .5) * .38 * Math.exp(-age * 60)
+    }
+  }
+  const source = audio.createBufferSource()
+  source.buffer = crackleBuffer
+  source.connect(audio.destination)
+  source.start()
 }
 
 function sound(player) {
@@ -204,9 +269,9 @@ function connect(code = '') {
     onMessage(message, sender) {
       if (seat && message.type === 'start') start(message.state)
       else if (seat && active() && message.type === 'sync') {
-        const wave = burrowWave()
+        const wave = resetWave()
         party = message.state
-        resetBurrow(wave)
+        resetSteering(wave)
         if (!active()) paint()
       } else if (!seat && active() && message.type === 'input') {
         const remote = inputs[sender]
@@ -220,13 +285,13 @@ function connect(code = '') {
           return
         }
         const current = message.turn === challengeTurn(sender)
-        if (!current && party.id === 'burrow' && axis(message.x)) return
-        steerX(sender, axis(message.x))
-        remote.z = axis(message.z)
+        const x = axis(message.x), z = games[party.round].horizontal ? 0 : axis(message.z)
+        if (!current && (resetWave() != null || freshSteer.has(party.id)) && (x || z)) return
+        steer(sender, x, z)
         // Within the same game, movement and releases survive a late tap.
         if (current) {
-          if (message.action === true) press('action', -1, sender)
-          else if (message.alt === true) press('alt', -1, sender)
+          if (message.action === true) press('action', -1, sender, message)
+          else if (message.alt === true) press('alt', -1, sender, message)
         }
       } else if (party && !active()) {
         if (!seat && message.type === 'again') requestRematch(sender)
@@ -259,6 +324,9 @@ function start(state) {
   phase = null
   inputs = Array.from({ length: humans }, neutral)
   pending = inputs.map(() => [])
+  submitted = []
+  presented = []
+  fin = null
   rematch.clear()
   party = state ?? createParty(humans === 1, party?.winners, circuit.mode, humans)
   party.local = shared()
@@ -275,6 +343,7 @@ function start(state) {
     return menu('This game needs WebGL 2. Enable hardware acceleration or try another browser.')
   }
   $('again').disabled = false
+  show('swapJobs', false)
   $('again').textContent = room ? 'Rematch' : party.practice ? 'Replay' : 'Play again'
   $('home').textContent = party.practice ? 'Practice' : 'Main menu'
   $('totals').setAttribute('aria-label', party.practice ? 'Practice scores' : 'Mission standings')
@@ -309,8 +378,22 @@ function requestRematch(index) {
   room.send({ type: 'ready', count: rematch.size })
 }
 
+const soloSquad = () => party?.practice && party.humans === 1 && squad.has(party.id)
+const jobIndex = () => party.event.teams[0].seats.indexOf(seat)
+
+// The seat stays the same. Rebuild the entire round before assigning jobs
+// so neither partner carries a score, held item or spent attempt forward.
+function replayPractice(swap = false) {
+  const next = createPractice(party.id)
+  if (soloSquad() && Boolean(jobIndex()) !== swap) swapJobs(next)
+  start(next)
+}
+
+$('swapJobs').onclick = () => {
+  if (soloSquad() && party.phase === 'final') replayPractice(true)
+}
 $('again').onclick = () => {
-  if (party.practice) return start(createPractice(party.id))
+  if (party.practice) return replayPractice()
   if (!room) return start()
   $('again').disabled = true
   if (seat) room.send({ type: 'again' })
@@ -322,6 +405,7 @@ function podium(final) {
   $('result').textContent = roundTitle(party, pilots, seat, shared())
   show('finish', final)
   show('finishHint', final)
+  show('swapJobs', final && soloSquad())
   if (final && ['keyboard','gamepad'].includes(controls.device)) $('again').focus()
   if (party.practice) {
     const ranking = players.map((_,i) => i).sort((a,b) => players[b].score-players[a].score)
@@ -329,20 +413,33 @@ function podium(final) {
       const row = document.createElement('div')
       row.className = 'p' + i + (seat === i ? ' mine' : '')
       const team = teamLabel(party, i)
-      row.textContent = [pilots[i], seat === i && 'You', team].filter(Boolean).join(' · ')
+      row.textContent = [pilots[i], seat === i && 'You', team, pilotResult(party, i)].filter(Boolean).join(' · ')
       const score = document.createElement('b')
       score.textContent = players[i].score + ' pts'
       row.append(score)
       return row
     }))
     $('outcome').textContent = games[round].title + ' · Practice'
-    $('next').textContent = teamScore()
+    const jobs = soloSquad() && practiceJobs[party.id]
+    if (jobs) $('swapJobs').title = 'Play as ' + jobs[1 - jobIndex()]
+    $('next').textContent = (jobs ? jobs[jobIndex()] + ' · ' : '') + teamScore()
     return
   }
   const fuel = 'Fuel ' + party.fuel + '/' + party.fuelGoal
   const outcome = party.launch ? 'Lap complete' : 'Reach the rocket'
   $('outcome').textContent = final ? (party.success ? 'Mission complete!' : 'Mission incomplete') + ' · ' + fuel :
     (party.lit[round] ? '+2 fuel' : 'Target missed') + ' · ' + fuel + ' · ' + outcome
+  if (pilotResult(party, seat)) {
+    const recap = document.createElement('span')
+    recap.className = 'pilotRecap'
+    const unit = party.id === 'dewdrop' ? ' base cr' : ' pts'
+    for (const i of shared() ? [0, 1] : [seat]) {
+      const line = document.createElement('span')
+      line.textContent = (shared() ? 'P' + (i + 1) : 'You') + ' · ' + pilotResult(party, i) + ' · ' + players[i].score + unit
+      recap.append(line)
+    }
+    $('outcome').append(recap)
+  }
   if (!final && party.event?.teams) {
     const teams = document.createElement('span')
     teams.className = 'roundTeams'
@@ -355,6 +452,12 @@ function podium(final) {
     $('outcome').append(teams)
   }
   $('next').textContent = results(party, pilots, seat, final)
+}
+
+let displayedPrompts
+function pilotPrompts() {
+  const game = games[party.round]
+  return [pilotGame(game, party, seat), shared() && pilotGame(game, party, 1)]
 }
 
 function hints(device = controls.device) {
@@ -370,7 +473,15 @@ function hints(device = controls.device) {
   writeText('finishHint', device === 'keyboard' ? 'Arrows · Enter Select · Esc Back' : tip)
   if (!$('practiceGuide').hidden) practice.setDevice(device)
   if (!party) return
-  const game = games[party.round]
+  displayedPrompts = pilotPrompts()
+  const [game, second] = displayedPrompts
+  const { control } = game
+  const steering = control === 'move' || control === 'steer'
+  show('moveHint', steering && !shared())
+  show('steer', steering && !shared())
+  show('alt', ['alternate', 'echo', 'choice'].includes(control) && !shared())
+  show('action', control !== 'steer' && control !== 'watch' && !shared())
+  $('controls').dataset.control = control
   const [, primary, alt] = bindings[shared() ? 'keyboard' : device]
   const tap = device === 'touch'
   const alternating = game.control === 'alternate'
@@ -379,12 +490,15 @@ function hints(device = controls.device) {
   const secondary = echo ? 'Moon' : game.secondary
   if (shared()) {
     const p1 = sharedPrompt(game, 0, party.event)
-    const p2 = sharedPrompt(game, 1, party.event)
+    const p2 = sharedPrompt(second, 1, party.event)
     writeText('keys1', p1)
     writeText('keys2', p2)
     writeText('introHint', 'P1 ' + p1.replace('\n', ' / ') + '\nP2 ' + p2.replace('\n', ' / '))
-  } else writeText('introHint', prompt(game, device, party.event, seat))
-  writeText('moveHint', game.control === 'steer' ? prompt(game, device) : motionHint(game, device))
+  } else {
+    const job = soloSquad() ? practiceJobs[party.id][jobIndex()] + ' · ' : ''
+    writeText('introHint', job + prompt(game, device, party.event, seat))
+  }
+  writeText('moveHint', game.control === 'steer' ? prompt(game, device, party.event, seat) : motionHint(game, device))
   $('action').firstElementChild.textContent = tap && alternating ? 'Right' : action
   $('alt').firstElementChild.textContent = secondary ?? (tap ? 'Left' : game.action)
   $('action').lastElementChild.textContent = tap ? 'Tap' : primary
@@ -418,15 +532,8 @@ function changePhase() {
   show('podium', scores)
   show('exit', !final)
   if (scores) podium(final)
-  const {title, goal, control} = games[party.round]
-  const dual = ['alternate', 'echo', 'choice'].includes(control)
-  const steering = control === 'move' || control === 'steer'
+  const {title, goal} = games[party.round]
   show('duo', shared())
-  show('moveHint', steering && !shared())
-  show('steer', steering && !shared())
-  show('alt', dual && !shared())
-  show('action', control !== 'steer' && !shared())
-  $('controls').dataset.control = control
   $('cue').textContent = ''
   $('title').textContent = title
   $('goal').textContent = goal
@@ -457,7 +564,24 @@ function resizeCanvas() {
 // is spent, and separately highlight a good time or position to use it.
 function attemptOpen(index, key) {
   const p = party.players[index], e = party.event
+  if (submitted[index] && submitted[index] === challengeTurn(index)) return false
+  if (squad.has(party.id)) {
+    const t = e.teams[p.crew], duty = role(party, index)
+    if (party.id === 'lung') return t.phase === 'seal' && duty !== 'next' && !t[duty]
+    if (key !== 'action') return false
+    if (duty === 'sail') return t.phase === 'trim' && !t.trim
+    if (duty === 'escort') return t.phase === 'cross' && !t.locked
+    if (duty === 'feeder') return t.phase === 'pass' && !t.passed
+    return duty === 'striker' && t.phase === 'shoot' && t.puck != null && !t.fired
+  }
   switch (party.id) {
+    case 'choir': return key === 'action' && !p.found && !p.stun
+    case 'dewdrop': return key === 'action' && !p.stun
+    case 'luggage': return key === 'action' && e.phase === 'play' && !p.locked
+    case 'lodestone': return key === 'action' && e.phase === 'play' && !p.out && !p.cooldown && p.partner === -1
+    case 'crackle': return key === 'action' && p.claim === -2 && e.phase !== 'reveal'
+    case 'molt': return key === 'action' && !p.out && p.anchor === -1 && ['preview', 'latched'].includes(e.phase)
+    case 'springtail': return p.queued === -1 && p.finish < 0 && nextGap(e, p) !== undefined
     case 'forge': return p.ready
     case 'crater': return !e.failed && !p.used
     case 'spark': return p.sender && !p.used
@@ -489,6 +613,15 @@ function highlight(index) {
   const p = party.players[index], e = party.event
   if (!attemptOpen(index, 'action')) return false
   switch (party.id) {
+    case 'choir': return newFork(p) || p.samples >= 2 && p.near >= 0
+    case 'dewdrop': return p.near >= 0
+    case 'luggage': return p.aim >= 0
+    case 'lodestone': return p.target >= 0
+    case 'molt': return e.phase === 'latched' && e.shells[p.near]?.emblem === e.emblem
+    case 'crackle': return e.phase === 'live' && !claimExpired()
+    case 'snail': return trimOpen(e.teams[p.crew])
+    case 'ember': return e.teams[p.crew].plate === e.teams[p.crew].hail
+    case 'lung': return valveOpen(e.teams[p.crew], role(party, index))
     case 'crater': return p.ready && !saveShot(party, index)
     case 'spark': return p.ready
     case 'lasso': return p.ready && e.progress >= .4
@@ -505,14 +638,27 @@ function highlight(index) {
   }
 }
 
+// A guest's second begins on their own screen. A host may still be receiving
+// a valid claim after its own button has gone quiet.
+function claimExpired() {
+  return fin && fin.token === party.event.token && performance.now() - fin.at > 1000
+}
+
 function guide(player) {
   const { id, green, it } = party
-  const { control } = games[party.round]
+  if (id === 'choir' || squad.has(id)) {
+    const changed = pilotPrompts().some((game, i) => game &&
+      (game.control !== displayedPrompts[i].control || game.action !== displayedPrompts[i].action))
+    if (changed) hints()
+  }
+  const { control } = displayedPrompts[0]
   const playing = phase === 'play'
   const alternating = control === 'alternate'
   const echo = control === 'echo'
+  const expired = id === 'crackle' && claimExpired()
   const canAct = echo ? !party.showing && player.next < party.code.length :
-    !player.cooldown && (!player.stun || id === 'gobble') && !player.out && !(id === 'putt' && player.shot)
+    !player.cooldown && (!player.stun || id === 'gobble' || id === 'springtail') &&
+    !player.out && !(id === 'putt' && player.shot) && !expired
   const ready = p => !p.cooldown && !p.stun && (id !== 'dance' || beatOpen(party, p))
   const activeSide = playing && alternating && ready(player)
   const secondSide = shared() && playing && alternating && ready(party.players[1])
@@ -536,8 +682,9 @@ function guide(player) {
   }
   const indicated = activeSide ? player.next : yourTurn ? (id === 'duet' ? 0 : player.part) : -1
   const timely = playing && highlight(seat)
-  $('action').classList.toggle('next', indicated === 0 || timely)
-  $('alt').classList.toggle('next', indicated === 1)
+  const exhaust = timely && id === 'lung' && role(party, seat) === 'out'
+  $('action').classList.toggle('next', indicated === 0 || timely && !exhaust)
+  $('alt').classList.toggle('next', indicated === 1 || exhaust)
   if (shared()) {
     $('keys1').classList.toggle('next', yourTurn || timely)
     $('keys2').classList.toggle('next', theirTurn || playing && highlight(1))
@@ -549,6 +696,7 @@ function guide(player) {
   let cue = ''
   if (playing) {
     cue = challengeCue(party, seat, shared())
+    if (expired) cue = cue.replaceAll('Claim!', 'Miss')
     if (id === 'tag') cue = it === seat && !shared() ? 'You’re it!' : pilots[it] + ' is it!'
     const [, primary, alt] = bindings[controls.device]
     if (id === 'signals') cue = green ? (shared() || controls.device === 'touch' ? 'Tap' : primary) + ' to run!' : 'Stop!'
@@ -564,8 +712,12 @@ function guide(player) {
   if (shared() && compactPrompts.matches) cue = cue.replace(' · P2 ', '\nP2 ')
   writeText('cue', cue)
   const coast = id === 'boost' && !shared() && (player.warning || player.stun)
-  $('cue').classList.toggle('stop', id === 'signals' && !green || !!coast)
-  $('cue').classList.toggle('wait', alternating && !activeSide && !secondSide || partnerTurn && !yourTurn && !theirTurn)
+  $('cue').classList.toggle('stop', id === 'signals' && !green || !!coast || id === 'crackle' && cue === 'Miss')
+  const spectator = !shared() && (id === 'lodestone' || id === 'molt') && !!player.out
+  $('controls').classList.toggle('spectator', spectator)
+  const waiting = control === 'watch' || id === 'crackle' && party.event.phase === 'cold' ||
+    id === 'molt' && party.event.phase === 'preview' || spectator
+  $('cue').classList.toggle('wait', waiting || alternating && !activeSide && !secondSide || partnerTurn && !yourTurn && !theirTurn)
   show('path', !party.practice && !cue)
 }
 
@@ -604,11 +756,13 @@ function paint() {
   for (let i = 0; !counting && i < party.players.length; i++) {
     const score = $('scores').children[i].firstElementChild
     score.parentElement.classList.toggle('hollow', party.players[i].helped === false)
+    score.parentElement.classList.toggle('qualified', !!(party.players[i].fitted || party.players[i].reunited))
     const value = String(party.players[i].score)
     if (score.textContent !== value) score.textContent = value
   }
   resizeCanvas()
   drawWorld(canvas, party, seat)
+  recordPresentation()
 }
 
 // Only the host advances physics. Keep a hidden host tab in sync too.
@@ -620,16 +774,22 @@ function update() {
   while (elapsed >= tick && active()) {
     elapsed -= tick
     sinceSync += tick
+    let samples = inputs
     for (let i = 0; i < inputs.length; i++) {
       if (party.phase !== 'play' && !canRoll(i)) pending[i].length = 0
       if (pending[i].length) {
-        const { key, value = true } = pending[i].shift()
-        inputs[i][key] = value
+        const { key, value = true, sample } = pending[i].shift()
+        if (sample) {
+          // A release arriving in the same tick must not alter the aim or
+          // timing of this press. Resume the actual held axes next tick.
+          if (samples === inputs) samples = inputs.slice()
+          samples[i] = { ...inputs[i], ...sample, [key]: value }
+        } else inputs[i][key] = value
       }
     }
-    const wave = burrowWave()
-    stepParty(party, inputs, tick)
-    resetBurrow(wave)
+    const wave = resetWave()
+    stepParty(party, samples, tick)
+    resetSteering(wave)
     // Flush before a fresh tap for the next wave can join the old queue.
     for (let i = 0; i < pending.length; i++) {
       const queue = pending[i]
@@ -637,6 +797,8 @@ function update() {
     }
     for (const input of inputs) {
       input.action = input.alt = false
+      input.released = false
+      input.flick = 0
       input.choice = -1
       // A guest's release may arrive during the board, or never arrive.
       if (party.phase !== 'play' && party.phase !== 'ready') input.x = input.z = 0
@@ -661,9 +823,18 @@ requestAnimationFrame(frame)
 setInterval(() => { if (document.hidden && room) update() }, 100)
 window.addEventListener('resize', () => { if (party) paint() })
 
-// Once underground, steering becomes a single discrete nudge. Preserve
-// a press and release that arrive together, just like a pair of taps.
-function steerX(index, x) {
+// Keep both edges of a flick that fits between simulation ticks. A center
+// catch needs the deflection, while a repeated side needs the release.
+function steer(index, x, z) {
+  const input = inputs[index]
+  if (!seat && party.phase === 'play' && freshSteer.has(party.id)) {
+    if (!x && !z && (input.x || input.z)) input.released = true
+    if (squad.has(party.id) && Math.abs(x) >= .25 && (Math.abs(input.x) < .25 || x * input.x < 0)) {
+      input.flick = Math.sign(x)
+    }
+  }
+  input.z = z
+  // Once underground, steering becomes a single discrete nudge.
   if (!seat && party.id === 'burrow' && party.phase === 'play' && party.event.dived && party.players[index].drill) {
     const queue = pending[index]
     const direction = value => Math.abs(value) > .2 ? Math.sign(value) : 0
@@ -681,8 +852,7 @@ function move(x, z, index = seat) {
   const nextX = Math.round(x / scale * 100) / 100
   const nextZ = Math.round(z / scale * 100) / 100
   if (local.x === nextX && local.z === nextZ && !pending[index].length) return
-  steerX(index, nextX)
-  local.z = nextZ
+  steer(index, nextX, nextZ)
   if (seat) room.send({ type: 'input', decision: decision(index), turn: challengeTurn(index), ...local })
 }
 
@@ -697,8 +867,9 @@ function canRoll(index) {
   return party.phase === 'board' && party.board.stage === 'roll' && !party.board.die[index]
 }
 
-function press(key, choice = -1, index = seat) {
+function press(key, choice = -1, index = seat, packet) {
   if (!active()) return
+  if (party.phase !== 'board' && party.phase !== 'play') return
   if (party.phase === 'play' && games[party.round].control === 'steer') return
   // Check both when the guest presses and when the host receives the tap.
   if (party.phase === 'play' && !attemptOpen(index, key)) return
@@ -708,15 +879,28 @@ function press(key, choice = -1, index = seat) {
       if (local.choice !== -1 || !['drop', 'fork', 'stop', 'vote'].includes(party.board.stage)) return
     } else if (!canRoll(index)) return
   }
+  const turn = challengeTurn(index)
+  if (turn && singlePress.has(party.id)) {
+    if (!packet && presented[index]?.turn !== turn) return
+    // The guest can still be waiting for the previous tap's acknowledgement.
+    submitted[index] = turn
+    if (index === seat && !shared()) {
+      $('action').disabled = true
+      $('alt').disabled = true
+    }
+  }
+  const report = turn && timing(index, packet)
   // Preserve the order of short taps arriving together between host ticks.
   if (!seat && (party.phase === 'play' || canRoll(index)) && key !== 'choice') {
+    const aimed = turn && (freshSteer.has(party.id) || party.id === 'lodestone')
+    const sample = aimed ? { x: local.x, z: local.z, released: local.released, flick: local.flick, ...report } : report
     // A pack can contain three six-face Dials, followed by the roll.
-    if (pending[index].length < (party.phase === 'play' ? 5 : 19)) pending[index].push({ key, turn: challengeTurn(index) })
+    if (pending[index].length < (party.phase === 'play' ? 5 : 19)) pending[index].push({ key, turn, sample })
     return
   }
   local[key] = key === 'choice' ? choice : true
   if (seat) {
-    room.send({ type: 'input', decision: decision(index), turn: challengeTurn(index), ...local })
+    room.send({ type: 'input', decision: decision(index), turn, ...local, ...report })
     local.action = local.alt = false
     local.choice = -1
   }

@@ -2,6 +2,11 @@ import { games } from './catalog.js'
 import { familyFor } from './challenges/index.js'
 import { bindings, prompt } from './input.js'
 
+export const practiceJobs = {
+  snail: ['Driver', 'Sailor'], ember: ['Carrier', 'Escort'],
+  lung: ['Inlet', 'Exhaust'], copper: ['Striker', 'Feeder + Guard']
+}
+
 const groups = {
   all: ['All', 'M2 2h9v9H2zM13 2h9v9h-9zM2 13h9v9H2zM13 13h9v9h-9z'],
   brain: ['Brain', 'M3 5h6a3.2 3.2 0 1 1 6 0h6v6a3.2 3.2 0 1 0 0 6v5H3v-6a3.2 3.2 0 1 0 0-6Z'],
@@ -108,7 +113,11 @@ export function mountPractice({ start, back }) {
 
   function setDevice(next) {
     device = bindings[next] ? next : 'keyboard'
-    hints.textContent = prompt(games[selected], device)
+    const game = games[selected], jobs = practiceJobs[game.id]
+    // The category line is hidden on small screens. Keep the starting
+    // assignment with the controls, which stay visible beside Play.
+    const first = game.id === 'snail' || game.id === 'ember' ? { ...game, control: 'steer' } : game
+    hints.textContent = (jobs ? jobs[0] + ' first · Swap jobs after play. ' : '') + prompt(first, device)
   }
 
   function select(round) {

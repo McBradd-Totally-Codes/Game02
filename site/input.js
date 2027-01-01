@@ -1,3 +1,5 @@
+import { controlsFor } from './challenges/squads.js'
+
 const $ = id => document.getElementById(id)
 const direction = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
 const gamepadButtons = [0, 1, 8, 9, 12, 13, 14, 15]
@@ -18,6 +20,20 @@ const horizontal = {
 
 export const motionHint = (game, device) => game.horizontal ? horizontal[device] : bindings[device][0]
 
+export const newFork = p => p.fork >= 0 && !p.fans.some(f => f.fork === p.fork)
+
+// Keep the catalog intact for Practice and the map. During a round each
+// pilot sees only the controls for their current job or tool.
+export function pilotGame(game, s, seat) {
+  if (!s.event) return game
+  if (s.id === 'choir') {
+    const p = s.players[seat]
+    if (p.samples >= 2 && !newFork(p)) return { ...game, action: 'Open' }
+  }
+  if (['snail', 'ember', 'lung', 'copper'].includes(s.id)) return { ...game, ...controlsFor(s, seat) }
+  return game
+}
+
 // The map previews both jobs. Once roles are assigned, show each pilot's job.
 export function actionLabel(game, event, index) {
   if (game.id === 'snore' && event) return event.sleeper === index ? 'Throw' : 'Wind'
@@ -28,9 +44,14 @@ export function actionLabel(game, event, index) {
 export function sharedPrompt(game, index, event) {
   const [move, primary, alternate] = index ? [game.horizontal ? 'Left/Right' : 'Arrows', 'Enter', 'Shift'] :
     [game.horizontal ? 'A/D' : 'WASD', 'Space', 'F']
-  const first = actionLabel(game, event, index)
+  const first = !event && game.id === 'copper' ? 'Pass/Shoot' :
+    !event && game.id === 'choir' ? 'Listen/Open' : actionLabel(game, event, index)
   const second = game.control === 'echo' ? 'Moon' : game.secondary
-  if (game.id === 'snore') return move + '\n' + first + ' · ' + primary
+  if (game.control === 'watch') return 'Watch'
+  if (game.id === 'snore' || game.control === 'move' && ['choir', 'dewdrop', 'luggage', 'lodestone', 'molt', 'snail', 'ember', 'copper'].includes(game.id)) {
+    return move + '\n' + first + ' · ' + primary
+  }
+  if (game.control === 'tap' && (game.id === 'crackle' || game.id === 'snail')) return first + ' · ' + primary
   if (second) return first + ' · ' + primary + '\n' + second + ' · ' + alternate
   if (game.control === 'alternate') return primary + ' / ' + alternate
   if (game.control === 'steer') return move
@@ -40,6 +61,9 @@ export function sharedPrompt(game, index, event) {
 export function prompt(game, device, event, index) {
   const [, primary, alternate] = bindings[device]
   const move = motionHint(game, device)
+  if (game.control === 'watch') return 'Watch for your turn'
+  if (game.id === 'copper' && !event) return move + ' · ' + primary + ' to pass or shoot'
+  if (game.id === 'choir' && !event) return move + ' · ' + primary + ' to listen or open'
   if (game.id === 'putt') return primary + ' to aim, then again to putt'
   if (game.control === 'choice') return device === 'touch' ? 'Tap ' + game.primary + ' or ' + game.secondary :
     game.primary + ' · ' + primary + ' / ' + game.secondary + ' · ' + alternate
@@ -138,6 +162,7 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
   let getPads = navigator.getGamepads?.bind(navigator)
   const active = () => state() && state().phase !== 'final'
   const arena = () => active() && ['ready', 'play'].includes(state().phase)
+  const steering = sample => !!sample.x || state()?.id === 'molt' && !!sample.z
   const picking = () => state().phase === 'board' && ['drop', 'fork', 'stop', 'vote'].includes(state().board.stage)
   document.body.dataset.input = device
 
@@ -145,7 +170,7 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
     held.clear()
     stick = mouse = null
     if (requireNeutral) {
-      for (const sample of pads.values()) sample.waitForNeutral = !!sample.x
+      for (const sample of pads.values()) sample.waitForNeutral = steering(sample)
     }
     $('stick').hidden = true
     move(0, 0)
@@ -228,6 +253,11 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
     if (!arena() || shared() || held.size || event.target.closest('button')) return
     mouse = { x: event.clientX, y: event.clientY }
   }
+  function aimMouse() {
+    if (!mouse || !arena()) return
+    const target = point(mouse.x, mouse.y)
+    if (target) move(target.x, target.z)
+  }
   window.addEventListener('pointerdown', event => {
     const pointer = event.pointerType === 'mouse' ? 'mouse' : 'touch'
     if (pointer === 'mouse') lastMouse = { x: event.clientX, y: event.clientY }
@@ -235,7 +265,11 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
     if (!arena() || shared()) return
     const button = event.target.closest('button')
     if (button && button.id !== 'action' && button.id !== 'alt') return
-    if (pointer === 'mouse') pointMouse(event)
+    if (pointer === 'mouse' && !button && !held.size) {
+      // A click can select and submit a direction before the next frame.
+      pointMouse(event)
+      aimMouse()
+    }
     if (button || pointer === 'mouse' && [0, 2].includes(event.button)) {
       event.preventDefault()
       if (!button?.disabled) press(button?.id === 'alt' || event.button === 2 ? 'alt' : 'action')
@@ -299,7 +333,7 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
       if (!pad?.connected || pad.mapping !== 'standard') continue
       const sample = readPad(pad)
       const previous = pads.get(pad.index)
-      sample.waitForNeutral = previous?.waitForNeutral && !!sample.x
+      sample.waitForNeutral = previous?.waitForNeutral && steering(sample)
       const pressed = i => sample.buttons.includes(i) && !previous?.buttons.includes(i)
       const changed = sample.dir && sample.dir !== previous?.dir
       const moved = Math.hypot(sample.x, sample.z) > .10 &&
@@ -333,7 +367,10 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
       if (active()) {
         if (pressed(9)) return back()
         if (pressed(8)) $('mute').click()
-        if (arena()) move(state().id === 'burrow' && sample.waitForNeutral ? 0 : sample.x, sample.z)
+        if (arena()) {
+          const wait = sample.waitForNeutral && (state().id === 'burrow' || state().id === 'molt')
+          move(wait ? 0 : sample.x, wait ? 0 : sample.z)
+        }
         if (state().phase === 'board' && pressed(12)) return $('chartButton').click()
         if (picking()) {
           if (pressed(0) || pressed(1)) press('choice', pressed(0) ? 0 : 1)
@@ -349,10 +386,7 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
         else navigate(key)
       }
     }
-    if (mouse && arena()) {
-      const target = point(mouse.x, mouse.y)
-      if (target) move(target.x, target.z)
-    }
+    aimMouse()
   }
   return { poll, reset, get device() { return device } }
 }

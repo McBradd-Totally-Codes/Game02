@@ -203,6 +203,7 @@ body:not([data-input=touch]) #controls small {
 #scores div {display:grid;place-items:center;min-width:4em;padding:.2em .5em}
 #scores b {font-size:1.4em;font-weight:400}
 #scores .mine {outline:3px solid white}
+#scores .hollow {color:var(--player);background:var(--ink);border-color:var(--player)}
 #podium {background:#111637d6;gap:.65em;z-index:3}
 #totals {width:min(85vw,17em);display:grid;gap:.38em}
 #totals div {display:flex;justify-content:space-between;padding:.3em .72em}
@@ -242,10 +243,22 @@ body:not([data-input=touch]) #controls small {
 }
 #team {grid-row:2;white-space:nowrap;background:var(--ink);padding:.2em .6em;border-radius:1em;font-size:clamp(14px,2.1vmin,22px)}
 #podium p {font-size:clamp(15px,2.6vmin,25px)}
+.roundTeams {display:block;text-wrap:balance;margin-top:.18em}
+.roundTeams span {white-space:nowrap;margin-inline:.4em}
+.roundTeams .mine {color:var(--cyan)}
+#totals .teamName {font-size:.9em;white-space:nowrap;background:var(--ink);color:var(--cream);border-radius:.35em;padding:.1em .33em}
+#totals .teamName ~ b {margin-left:auto;white-space:nowrap}
+@media (max-width:680px) {
+  #party.circuitGame #totals div:has(.teamName) {gap:.35em;padding-inline:.42em}
+  #party.circuitGame.largeCrew #totals:has(.teamName.paired) {
+    grid-template-columns:1fr;grid-template-rows:auto;grid-auto-flow:row;max-width:22em
+  }
+}
 @media (max-height:480px) and (orientation:landscape) {
   #podium {gap:.3em}
 }
 #controls[data-control=alternate] button:not(.next) {filter:brightness(.74)}
+#controls.counting button {transition:none}
 #controls button.next {outline:4px solid white;outline-offset:3px}
 #duo .next {outline:3px solid white;outline-offset:2px}
 #cue {

@@ -8,7 +8,12 @@ function target({ id, event: e, players }) {
   if (id === 'spark') return { ...players[p.partner], arrived: p.ready }
   if (id === 'keel') return { x: e.target, z: p.z, ease: .8, arrived: Math.abs(p.x - e.target) < .3 }
   if (id === 'lasso') return { x: e.fish.x, z: e.fish.z + 2.2, arrived: e.progress > .5 && p.ready }
-  if (id === 'fault') return e.cells[e.row * 2 + e.col]
+  if (id === 'fault') {
+    // Stop as soon as Probe lights. Driving to the center unnecessarily
+    // spends part of the one-second window after both rails illuminate.
+    const cell = e.row * 2 + e.col
+    return { ...e.cells[cell], arrived: p.near === cell }
+  }
   if (id === 'burrow') return { x: e.hills[0], z: p.z, arrived: p.hill === 0 }
   if (id === 'quarry') return e.ledges[0][0]
   assert.fail('Missing course for ' + id)
@@ -81,29 +86,7 @@ export async function playExpedition(page, touch, game, { action, mode, prompt, 
   }
 }
 
-// Fast mode skips only the wait after the last input. All controls and
-// scoring windows above run on the browser clock at normal speed.
-async function finish(page) {
-  if (process.env.GAME02_FAST === '1') await page.evaluate(async () => {
-    const clock = performance.now.bind(performance)
-    let offset = 0
-    performance.now = () => clock() + offset
-    try {
-      while (offset < 15000 && getParty().phase === 'play') {
-        offset += 1000
-        await poll()
-      }
-    } finally {
-      performance.now = clock
-    }
-  })
-  await page.locator('#again').waitFor({ timeout: 20_000 })
-  const score = await page.evaluate(() => getParty().players[0].score)
-  assert.equal(await page.textContent('#totals .mine b'), score + ' pts')
-  return score
-}
-
-export async function replayExpedition(page, touch, game, { action, pick, fit, play, hud, steer }) {
+export async function replayExpedition(page, touch, game, { action, pick, fit, play, hud, steer, finish }) {
   const { id } = game
   assert.ok(await finish(page) > 0, game.title)
   await fit(page, 'results-' + id, '#result,#totals,#again,#home')

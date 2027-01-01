@@ -47,6 +47,15 @@ function guestView({ seed, ...state }) {
   if (state.id === "bluff") delete event.picks;
   if (event.phase !== "play") return () => state;
 
+  if (state.id === "nap") {
+    // Freeze the clocks at lights-out. Only the recipient's acknowledgement
+    // changes until the host reveals everyone's intervals and scores.
+    state.remaining = 12;
+    event.time = 2;
+    event.age = 0;
+    state.players = state.players.map(({ lengths, ...p }) => ({ ...p, score: 0 }));
+    return ownBallot(state, state.players.map(p => ({ ...p, taps: 0 })));
+  }
   if (state.id === "fault") {
     // A visible lock at a battery would identify the pilot's probe.
     return ownBallot(state, state.players.map(p => ({ ...p, near: -1 })), event.locked);
@@ -58,11 +67,12 @@ function guestView({ seed, ...state }) {
       ...player, choice: -1, value: 0, target: -1
     })));
   }
-  if (state.id === "freight" || hiddenChoices.has(state.id)) {
+  const privateChoice = state.id === "freight" || state.id === "gobble";
+  if (privateChoice || hiddenChoices.has(state.id)) {
     const masked = state.players.map(({ choice, ...player }) => ({
       ...player, choice: choice === -1 ? -1 : -2
     }));
-    if (state.id === "freight") return ownBallot(state, masked);
+    if (privateChoice) return ownBallot(state, masked);
     const { answer, points, streak, ...puzzle } = event;
     state.event = puzzle;
     state.players = masked;
@@ -196,7 +206,7 @@ export function openRoom({ code = "", onCode, onRoster, onMessage, onClose }) {
   function connect(Peer) {
     if (closed) return;
     if (host) code = randomCode();
-    const address = "game02-party-v11-" + code;
+    const address = "game02-party-v12-" + code;
     const current = host ? new Peer(address) : new Peer();
     peer = current;
     current.on("error", error => {

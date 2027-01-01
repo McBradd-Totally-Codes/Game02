@@ -14,6 +14,9 @@ const groups = {
   rescue: ['Rescue', 'M12 1a11 11 0 1 0 .01 0M12 7a5 5 0 1 1-.01 0M4 7l3-3 3 3-3 3ZM14 17l3-3 3 3-3 3ZM17 4l3 3-3 3-3-3ZM7 14l3 3-3 3-3-3Z'],
   tactics: ['Tactics', 'M2 3h8l4 5-4 5H2l4-5ZM10 11h8l4 5-4 5h-8l4-5Z'],
   racing: ['Racing', 'M2 2h2v21H2ZM5 2h6v5H5ZM11 7h6v5h-6ZM17 2h6v5h-6ZM5 12h6v5H5ZM17 12h6v5h-6Z'],
+  partners: ['Partners', 'M7 2a4 4 0 1 0 .01 0M17 2a4 4 0 1 0 .01 0M1 21v-4a7 7 0 0 1 14 0v4ZM17 21v-4q0-4-3-6 9-2 9 6v4Z'],
+  showdown: ['Showdown', 'M1 4h7l5 7-4 5H1l5-6ZM23 20h-7l-5-7 4-5h8l-5 6Z'],
+  instinct: ['Instinct', 'M12 2Q5 2 5 9Q5 12 9 16H15Q19 12 19 9Q19 2 12 2M9 18H15V20H9ZM10 21H14L12 23Z'],
   classic: ['Classics', 'M12 1l3.5 7 7.5 1-5.5 5.5 1.5 8L12 19l-7 3.5 1.5-8L1 9l7.5-1Z']
 }
 
@@ -102,6 +105,8 @@ export function mountPractice({ start, back }) {
     category.innerHTML = badge(family(game))
     title.textContent = game.title
     description.textContent = ruleFor(game)
+    description.scrollTop = 0
+    description.parentElement.scrollTop = 0
     setDevice(device)
     buttons[selected].scrollIntoView({ block: 'nearest' })
   }
@@ -116,10 +121,12 @@ export function mountPractice({ start, back }) {
     const visible = buttons.filter(button => !button.hidden).length
     list.classList.toggle('shortList', visible <= 4)
     count.textContent = visible + ' games'
+    filters.find(button => button.dataset.practiceFilter === key).scrollIntoView({ block: 'nearest', inline: 'nearest' })
     select(buttons[round].hidden ? buttons.findIndex(button => !button.hidden) : round)
   }
 
   filters.forEach(button => {
+    button.onfocus = () => button.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     button.onclick = () => {
       filter(button.dataset.practiceFilter)
       if (navigating()) buttons[selected].focus()

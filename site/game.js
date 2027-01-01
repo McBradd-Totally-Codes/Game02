@@ -283,18 +283,21 @@ function finish(s) {
   const scores = s.players.map(p => p.score)
   s.done[s.round] = true
   const final = s.leg === s.lineup.length - 1
+  // Partner games mirror each team's score only to pilots who helped.
+  // Showdown games rank qualified finishers above unfinished progress.
   const best = Math.max(...scores)
+  const winners = scores.flatMap((score, i) => score === best && best > 0 ? [i] : [])
   if (!s.practice) {
-    for (const p of s.players) {
+    s.players.forEach((p, i) => {
       p.points += scores.filter(score => score < p.score).length
-      p.bonus = p.score === best && best > 0 ? 1 : 0
-    }
+      p.bonus = Number(winners.includes(i))
+    })
     settle(s, final)
     if (final) s.success = s.launch && s.fuel >= s.fuelGoal
   }
   s.phase = final ? 'final' : 'break'
   s.remaining = final ? 0 : 3
-  s.winners = final && !s.practice ? champions(s) : scores.flatMap((score, i) => score === best ? [i] : [])
+  s.winners = final && !s.practice ? champions(s) : winners
 }
 
 export function stepParty(s, inputs, dt) {

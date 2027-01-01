@@ -106,8 +106,8 @@ console.log('Eight event mechanics passed')
 assert.throws(() => createPractice('missing'), RangeError)
 assert.throws(() => createPractice('stars', 9), RangeError)
 assert.equal(new Set(games.map(g => g.id)).size, games.length)
-assert.equal(games.length, 57)
-assert.equal(challengeGames.length, 40)
+assert.equal(games.length, 69)
+assert.equal(challengeGames.length, 52)
 // Keep practice indices stable. The Crew game 'rescue' predates the Rescue family.
 const families = {
   brain: ['cache', 'tracker', 'census', 'decoder'],
@@ -119,7 +119,10 @@ const families = {
   puzzle: ['conduit', 'orbitals', 'mirror', 'maze'],
   rescue: ['crater', 'spark', 'keel', 'lasso'],
   tactics: ['fault', 'auction', 'spore', 'burrow'],
-  racing: ['freight', 'sling', 'quarry', 'hitch']
+  racing: ['freight', 'sling', 'quarry', 'hitch'],
+  partners: ['jelly', 'flutes', 'eclipse', 'circus'],
+  showdown: ['latch', 'suds', 'gobble', 'snore'],
+  instinct: ['customs', 'nap', 'shutter', 'kernels']
 }
 assert.deepEqual(games.slice(17).map(g => g.id), Object.values(families).flat())
 for (const [family, ids] of Object.entries(families)) {
@@ -161,12 +164,20 @@ for (const [round, entry] of games.entries()) {
     assert.ok(s.done[round])
     assert.ok(s.players.every(p => !p.points && !p.bonus && !p.laps && !p.node))
     const best = Math.max(...s.players.map(p => p.score))
-    assert.deepEqual(s.winners, s.players.flatMap((p, i) => p.score === best ? [i] : []))
+    assert.deepEqual(s.winners, s.players.flatMap((p, i) => best > 0 && p.score === best ? [i] : []))
     const result = JSON.stringify(s)
     play(s, [{ action: true }])
     assert.equal(JSON.stringify(s), result)
     assert.deepEqual(JSON.parse(result), s)
   }
+}
+// No bots fill these seats. Merely surviving a round must not award a win.
+for (const id of [...families.partners, ...families.showdown, ...families.instinct]) {
+  const s = createPractice(id, 8)
+  until(s, () => s.phase === 'final')
+  assert.ok(s.players.every(p => p.score === 0), id + ' idle crew')
+  assert.deepEqual(s.winners, [], id + ' idle winners')
+  assert.equal(s.lit[s.round], false, id + ' idle target')
 }
 console.log('Practice countdown, scores, ties and frozen results passed for every game')
 
@@ -271,19 +282,20 @@ function mission(humans, shared = false) {
     if (challenge) {
       assert.ok(s.event && s.players.every(p => p.score === 0), s.id + ' should start fresh')
     }
-    let frames = 0
+    let frames = 0, peak = 0
     while (s.phase === 'play' && frames < 850) {
       play(s, input.map((_, seat) => ({
         x: Math.cos(frames / 40 + seat), z: Math.sin(frames / 40 + seat),
         action: frames % 24 === 0, alt: frames % 24 === 12
       })))
+      // Spitting out a rock in Magma Mouth can lower the score after the target lights.
+      peak = Math.max(peak, s.players.reduce((sum, p) => sum + p.score, 0))
       frames++
     }
     assert.equal(frames, 840)
     if (challenge) {
-      const total = s.players.reduce((sum, p) => sum + p.score, 0)
       assert.ok(s.players.every(p => Number.isInteger(p.score) && p.score >= 0), s.id)
-      assert.equal(s.lit[s.round], total >= s.targets[s.round], s.id + ' team target')
+      assert.equal(s.lit[s.round], peak >= s.targets[s.round], s.id + ' team target')
     }
     assert.deepEqual(s.players.map(p => p.node), positions)
     assert.equal(s.fuel - fuel, s.lit[s.round] ? 2 : 0)
@@ -294,6 +306,7 @@ function mission(humans, shared = false) {
       const best = Math.max(...leaders.map(i => s.players[i][stat]))
       leaders = leaders.filter(i => s.players[i][stat] === best)
     }
+    if (s.phase === 'break' && !s.players.some(p => p.score > 0)) leaders = []
     assert.deepEqual(s.winners, leaders, s.id)
     s.players.forEach((p, i) => {
       assert.equal(p.points - points[i], s.players.filter(rival => rival.score < p.score).length)

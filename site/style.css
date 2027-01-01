@@ -246,6 +246,14 @@ body:not([data-input=touch]) #controls small {
 .roundTeams {display:block;text-wrap:balance;margin-top:.18em}
 .roundTeams span {white-space:nowrap;margin-inline:.4em}
 .roundTeams .mine {color:var(--cyan)}
+#totals .teamName {font-size:.9em;white-space:nowrap;background:var(--ink);color:var(--cream);border-radius:.35em;padding:.1em .33em}
+#totals .teamName ~ b {margin-left:auto;white-space:nowrap}
+@media (max-width:680px) {
+  #party.circuitGame #totals div:has(.teamName) {gap:.35em;padding-inline:.42em}
+  #party.circuitGame.largeCrew #totals:has(.teamName.paired) {
+    grid-template-columns:1fr;grid-template-rows:auto;grid-auto-flow:row;max-width:22em
+  }
+}
 @media (max-height:480px) and (orientation:landscape) {
   #podium {gap:.3em}
 }

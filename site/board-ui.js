@@ -1,6 +1,7 @@
 import { games } from './catalog.js'
 import { prompt, sharedPrompt } from './input.js'
 import { ruleFor } from './practice.js'
+import { teamLabel } from './round-results.js'
 import { nodes } from './planet.js'
 import { loadout } from './voyage.js'
 import { modes, items, forecast, distance, price, cost, shopItem, zone, regions, stores,
@@ -48,6 +49,13 @@ export function results(s,pilots,seat,final) {
     const value = document.createElement('b')
     const lead = final ? (s.winners.includes(seats[0]) ? 'VIP  ' : '') : (gain<0?'':'+') + gain + '  /  '
     value.textContent = lead + cores + ' ◆   ' + credits + ' cr' + (final ? '   '+points+' pt' : '')
+    if (!final && s.event?.teams) {
+      // Mission rank can separate teammates. Wingmates share a single row.
+      const team = document.createElement('span')
+      team.className = seats.length > 1 ? 'teamName paired' : 'teamName'
+      team.textContent = teamLabel(s, seats[0])
+      row.append(team)
+    }
     row.append(seats.map(i => pilots[i]).join(' + ') + (bonus ? ' ★' : ''),value)
     return row
   }))

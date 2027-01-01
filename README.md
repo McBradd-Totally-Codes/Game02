@@ -94,7 +94,7 @@ Follow the prompts to alternate actions in Balloon Blast and Moon Groove. In Ech
 
 ## Minigames
 
-The highest positive score wins each round. Tied leaders share the win. A round with all zero scores has no winner. In Snore War the wake meter decides the outcome for both sides. In Freight Falls, the fastest finishers earn the biggest bonus.
+The highest positive score wins each round. Tied leaders share the win. A round with all zero scores has no winner. Practice shows **No score**. In Snore War the wake meter decides the outcome for both sides. In Freight Falls, the fastest finishers earn the biggest bonus.
 
 - **Star Scramble** awards one point per gold star. Dash into rivals to bump them away. The team target scales with the number of human players.
 - **Laser Leap** awards one point per successful jump over the sweeping beam. A hit briefly stuns you.
@@ -163,26 +163,26 @@ The highest positive score wins each round. Tied leaders share the win. A round 
 
 ### Partners
 
-Adjacent seats play together. With five or seven pilots, the last team has three. Wingmates fills the last seat with a bot so every team is a pair. Each event adds points once to your team. Your hollow badge fills when you help, and you share the full team score even if you join late. Pilots who never help stay at zero. All helpers on the leading team win when its score is positive. If teams tie for first, their helpers share the win. Each winner gets 10 credits and an extra step in a voyage. The score of each contributing pilot counts toward crew fuel.
+Adjacent seats play together. With five or seven pilots, the last team has three. Wingmates fills the last seat with a bot so every team is a pair. Each scoring event adds points once to your team. Your hollow badge fills when you help, and you share the full team score even if you join late. Pilots who never help stay at zero. All helpers on the leading team win when its score is positive. If teams tie for first, their helpers share the win. Each winner gets 10 credits and an extra step in a voyage. On split rounds, everyone on the side with the higher average earns three extra credits, including pilots who scored zero. The score of each contributing pilot counts toward crew fuel.
 
 - **Jelly Crane**. Steer your handle toward the glowing saucer. The tray follows the average handle position. Earn one point per arrival and one more if everyone stays close to the tray there for 0.35 seconds. Pull toward the saucer or the tray to help.
 - **Fog Flutes**. Choose Short for one notch or Long for two. Revise your stroke until launch. Land within one notch of the target for one point or exactly on it for two. Submit a stroke on a scoring breath to help.
-- **Pocket Eclipse**. Move your light onto the moth with another pilot. Earn one point per second of overlap. When the moth splits, cover both copies at once to fill the meter twice as fast.
+- **Pocket Eclipse**. Move your light onto the moth with another pilot. Keep moving to help. Your light fades after one second of standing still. Earn one point per second of overlap. When the moth splits, cover both copies at once to fill the meter twice as fast.
 - **Spring Circus**. Tap Bounce within 0.38 seconds of the shadow landing on your numbered hat for one point. An early tap spends your turn. A perfect bounce within 0.16 seconds sends a gold hoop worth one extra point if the next pilot lands.
 
 ### Showdown
 
-- **Spindle Sprint**. Swing left or right and tap Latch at each lit grip. A miss costs 0.3 seconds. Earn one point per grip. First to ten scores 11 and later finishers score ten.
-- **Soap Skates**. Collect a bead before ten seconds to qualify. Avoid trails and the shrinking rim. Your last skin can burst after ten seconds. The last qualifying bubble scores seven. Tied survivors share the win. Even as a duck, collect beads for one point each up to six.
-- **Magma Mouth**. Choose Bite to add the front rock, Spit to remove one chunk or wait to skip. An overshoot leaves your pile unchanged. Your pile is your score. First to exactly 12 earns 13 and later finishers earn 12.
-- **Snore War**. Slide between posts. Mice tap Wind and change posts between toys. Each toy rings after one second for +1. The sleeper taps Throw to cover a post for 0.7 seconds. Each muffled toy counts −2. Positive favors mice, negative favors the sleeper and zero ties. Wind or throw at a winding toy to earn three points for a win, two for a tie or one for a loss.
+- **Spindle Sprint**. Swing left or right and tap Latch at each lit grip. A miss costs 0.3 seconds. Earn one point per grip. First to ten scores 11 and later finishers score ten. Simultaneous first finishers share the win. If nobody finishes, whoever has the most grips wins.
+- **Soap Skates**. Collect a bead before ten seconds to qualify. Trails cost a skin. After ten seconds your bubble can burst, and stopping or hitting the shrinking rim costs a skin. The last qualifying bubble scores seven. If several qualifying bubbles survive to the horn or pop last at the same time, they share the win. If nobody qualifies, whoever has the most beads wins. Even as a duck, collect beads for one point each up to six.
+- **Magma Mouth**. Choose Bite to add the front rock, Spit to remove one chunk or wait to skip. An overshoot leaves your pile unchanged. Your pile is your score. First to exactly 12 earns 13 and later finishers earn 12. Simultaneous first finishers share the win.
+- **Snore War**. Slide between posts. Mice tap Wind and change posts between toys. Wait at least 1.6 seconds between winds, or half a second per mouse if longer. Each toy rings after one second for +1. The sleeper taps Throw to cover a post for 0.7 seconds and can throw again after 1.4 seconds. Each muffled toy counts −2. Positive favors mice, negative favors the sleeper and zero ties. Wind or throw at a winding toy to earn three points for a win, two for a tie or one for a loss.
 
 ### Instinct
 
 - **Critter Customs**. Aim diagonally and tap Send once per hatchling. Two boots go left, four go right. Wings go up and bare backs go down. Each correct delivery earns one point.
-- **Nap Capsule**. Watch two one-second breaths. At lights out the clock and scores disappear. Tap Mark after three seconds, then five seconds after your first tap. Each interval earns three points within 0.25 seconds, two within 0.6 or one within 1.2. Both counts appear at 13 seconds.
+- **Nap Capsule**. Watch two one-second breaths. At lights out the clock, scores and team target disappear. Tap Mark after three seconds, then five seconds after your first tap. Each interval earns three points within 0.25 seconds, two within 0.6 or one within 1.2. At 13 seconds the lights return and your recorded intervals appear.
 - **Firefly Camera**. Follow the sparkling insect through the crossing. Move your lens onto it and tap Snap once per exposure. Earn one point for the right insect and one extra for open wings. Watch for the sparkle to change hands.
-- **Popcorn Panic**. Choose Scoop for one point or Roast for three if the shared draw pops and zero if it burns. Each bowl shows the odds. A majority of roasts removes one safe kernel next time. A majority of scoops adds one. A tie keeps the same mix.
+- **Popcorn Panic**. Choose Scoop for one point or Roast for three if the shared draw pops and zero if it burns. Each bowl shows the odds. The first bowl has four safe kernels out of six. More roasts than scoops remove one safe kernel from the next bowl. More scoops add one. A tie keeps the mix, with one to five safe kernels.
 
 ## Try it out
 
@@ -236,9 +236,9 @@ Run `node tests/adaptive-input.mjs http://localhost:8000/` to switch between key
 
 Run `node tests/input-waves.mjs http://localhost:8000/` to check guest input timing, queued taps, movement and releases in Chromium.
 
-Run `node tests/play.mjs http://localhost:8000/` to test multiplayer in desktop and mobile browser contexts. Pass a deployed URL to check that build.
+Run `node tests/play.mjs http://localhost:8000/` to test Charted with a desktop host and a touch guest, including bot votes, tied ballots and rematch. Pass a deployed URL to check that build.
 
-Run `node tests/crew.mjs http://localhost:8000/ 8` to test a full online mission and rematch with eight browser players. Omit the final number for four players. PeerJS signaling requires internet access.
+Run `node tests/crew.mjs http://localhost:8000/ 8` to test a full online Orbit mission and rematch with eight browser players. Omit the final number for four players. PeerJS signaling requires internet access.
 
 ## Sprint routine
 

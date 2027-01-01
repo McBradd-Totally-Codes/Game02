@@ -8,7 +8,12 @@ function target({ id, event: e, players }) {
   if (id === 'spark') return { ...players[p.partner], arrived: p.ready }
   if (id === 'keel') return { x: e.target, z: p.z, ease: .8, arrived: Math.abs(p.x - e.target) < .3 }
   if (id === 'lasso') return { x: e.fish.x, z: e.fish.z + 2.2, arrived: e.progress > .5 && p.ready }
-  if (id === 'fault') return e.cells[e.row * 2 + e.col]
+  if (id === 'fault') {
+    // Stop as soon as Probe lights. Driving to the center unnecessarily
+    // spends part of the one-second window after both rails illuminate.
+    const cell = e.row * 2 + e.col
+    return { ...e.cells[cell], arrived: p.near === cell }
+  }
   if (id === 'burrow') return { x: e.hills[0], z: p.z, arrived: p.hill === 0 }
   if (id === 'quarry') return e.ledges[0][0]
   assert.fail('Missing course for ' + id)

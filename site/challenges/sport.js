@@ -39,7 +39,7 @@ export function setup(s, random = seeded) {
     Object.assign(e, { goodAim: .87, tailwind: .35 })
     spin(e, 0)
   } else if (s.id === 'putt') {
-    Object.assign(e, { radius: .73, goodAim: .11 })
+    Object.assign(e, { radius: .73, goodAim: .075 })
   } else {
     const keeper = s.id === 'keeper'
     Object.assign(e, {
@@ -193,7 +193,10 @@ function tee(p) {
 }
 
 function sight(p) {
-  p.error = -.26 * Math.cos(Math.PI * p.clock / 1.4)
+  // Ease through the cup instead of sweeping fastest over the ideal line.
+  // The endpoints still allow a wide miss, even on the first stroke.
+  const sweep = Math.cos(Math.PI * p.clock / 1.4)
+  p.error = -.1 * sweep - .16 * sweep ** 3
   p.aim = Math.atan2(p.cup.x - p.x, p.z - p.cup.z) + p.error
   p.angle = Math.PI - p.aim
   // Stop at the rim along the actual shot line, even for a glancing miss.
@@ -206,7 +209,9 @@ function putt(s, p, input, dt) {
   if (p.cooldown) return
   if (!p.shot) {
     if (!input.action) {
-      p.clock += dt
+      // Slow down while the projected stop lies inside the cup. The
+      // preview and the actual shot always use the same power.
+      p.clock += dt * (p.onTarget ? .45 : 1)
       if (p.locked) {
         p.power = 1 - Math.abs(1 - (p.clock / 1.8) % 2)
         const run = Math.min(p.edge, p.range * p.power)
@@ -251,7 +256,7 @@ function prepareBot(s, p, random) {
   if (s.id === 'volley') p.wait = .14 + random(s) * .74
   if (s.id === 'discus') p.wait = .35 + random(s) * .5
   if (s.id === 'putt') {
-    p.aimAt = .28 + random(s) * .84
+    p.aimAt = .16 + random(s) * 1.08
     // Bots judge a short recovery putt more accurately than a long drive.
     const gap = distance(p, p.cup)
     p.powerAt = Math.min(.98, gap / p.range + (gap < 2 ? .12 : .28) * (random(s) - .5))
@@ -320,6 +325,7 @@ export function cue(s, seat, shared) {
     if (p.shot) return 'Rolling'
     if (p.cooldown) return p.award ? '+' + p.award : 'Miss'
     if (!p.locked) return Math.abs(p.error) <= e.goodAim ? 'Aim!' : 'Line up'
+    if (Math.abs(Math.sin(p.error)) * distance(p, p.cup) > e.radius) return shared ? 'Wide' : 'Wide aim. Tap to roll'
     return p.onTarget ? 'Putt!' : 'Power'
   }
   return shared ? 'P1 ' + stage(s.players[0]) + ' · P2 ' + stage(s.players[1]) : stage(s.players[seat])

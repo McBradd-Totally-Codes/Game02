@@ -129,16 +129,46 @@ function drive(s, p) {
 }
 
 {
-  const reaction = practice('putt')
-  const p = reaction.players[0]
-  let wait = 0
-  for (let i = 0; i < 840; i++) {
-    const prompt = cue(reaction, 0, false)
-    if (!wait && (prompt === 'Aim!' || prompt === 'Putt!')) wait = 13
-    const action = wait > 0 && --wait === 0
-    stepParty(reaction, [{ action }], dt)
+  // Delay each tap from the first visible prompt. The high end includes
+  // mobile polling and input delivery on top of the player's reaction.
+  const delays = [150, 185, 200, 250, 300, 310, 350, 400]
+  const reaction = practice('putt', delays.length)
+  const pending = delays.map(() => -1)
+  const respond = (p, seat) => {
+    const prompt = cue(reaction, seat, false)
+    if (pending[seat] < 0 && ['Aim!', 'Putt!'].includes(prompt)) {
+      pending[seat] = Math.round(delays[seat] / (dt * 1000))
+    }
+    if (pending[seat] < 0 || pending[seat]-- > 0) return {}
+    if (p.locked) assert.ok(p.onTarget, 'tap agrees with projected stop at ' + delays[seat] + ' ms')
+    return tap
   }
-  assert.ok(p.hole >= 4 && p.score === p.hole * 3, '200 ms after each cue still sinks consecutive aces')
+  for (let i = 0; i < 840; i++) stepParty(reaction, reaction.players.map(respond), dt)
+  reaction.players.forEach((p, seat) => {
+    assert.ok(p.hole >= 4 && p.score === p.hole * 3, 'consecutive aces at ' + delays[seat] + ' ms')
+  })
+
+  const repeat = practice('putt')
+  for (let i = 0; i < 840; i++) {
+    stepParty(repeat, [3, 6, 9, 12].map(period => ({ action: i % period === 0 })), dt)
+  }
+  assert.ok(repeat.players.every(p => p.score < 4), 'rapid taps fare worse than following the cues')
+}
+
+{
+  // Even a short recovery just outside the cup allows a 350 ms response.
+  const s = practice('putt')
+  const p = s.players[0]
+  Object.assign(p, { x: p.cup.x, z: p.cup.z + .8, strokes: 1 })
+  for (const prompt of ['Aim!', 'Putt!']) {
+    while (s.phase === 'play' && cue(s, 0, false) !== prompt) advance(s, 1)
+    assert.equal(s.phase, 'play')
+    advance(s, 21)
+    assert.equal(cue(s, 0, false), prompt)
+    advance(s, 1, [tap])
+  }
+  advance(s, 40)
+  assert.equal(p.score, 2)
 }
 
 {
@@ -147,7 +177,7 @@ function drive(s, p) {
   assert.equal(new Set(s.players.map(p => p.x.toFixed(3) + ',' + p.z.toFixed(3))).size, 4)
   advance(s, 1, [{}, tap])
   advance(s, 41)
-  assert.match(cue(s, 0, true), /P1 Aim! .* P2 Power/)
+  assert.match(cue(s, 0, true), /P1 Aim! .* P2 Wide/)
   advance(s, 1, [tap, {}, tap, tap])
   const aim = ace.aim
   advance(s, 8)
@@ -158,8 +188,9 @@ function drive(s, p) {
   assert.equal(cue(s, 0, false), 'Putt!')
   advance(s, 1, [tap])
   assert.equal(ace.strokes, 1)
-  advance(s, 29, [tap])
+  advance(s, 24, [tap])
   assert.equal(ace.strokes, 1, 'repeated taps during the roll cannot consume a stroke')
+  advance(s, 16)
   advance(s, 1, [{}, {}, tap])
   advance(s, 51)
   assert.deepEqual(s.players.map(p => p.score), [3, 0, 0, 0])

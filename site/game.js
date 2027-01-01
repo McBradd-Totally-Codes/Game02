@@ -2,6 +2,7 @@ import { prepare, settle, champions } from './circuit.js'
 import { games } from './catalog.js'
 import { board, travel, random } from './voyage.js'
 import { setupEvent, stepEvent } from './events.js'
+import { hasJobs, jobIndex, swapJobs } from './challenges/index.js'
 
 const TAU = Math.PI * 2
 const radius = 6
@@ -73,6 +74,13 @@ export function createPractice(id, humanCount = 1) {
   if (round < 0) throw new RangeError('Unknown practice game')
   if (!Number.isInteger(humanCount) || humanCount < 1 || humanCount > maxHumans) throw new RangeError('Invalid crew size')
   return setupParty(humanCount, [], round)
+}
+
+export function replayPractice(previous, swap = false) {
+  if (!previous.practice) throw new RangeError('Only Practice can be replayed')
+  const next = createPractice(previous.id, previous.humans)
+  if (next.solo && hasJobs(next.id) && Boolean(jobIndex(previous)) !== swap) swapJobs(next)
+  return next
 }
 
 function setupParty(humans, previousWinners, practiceRound = -1, mode = 'orbit') {

@@ -4,7 +4,7 @@ import { setImmediate as flush } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import { createParty, createPractice, stepParty } from '../site/game.js'
 import { forecast, standings } from '../site/circuit.js'
-import { challengeCue } from '../site/challenges/index.js'
+import { actionWave, challengeCue, challengeGames, controlsFor, familyFor, role } from '../site/challenges/index.js'
 import { spouts } from '../site/challenges/trials.js'
 import { openRoom } from '../site/net.js'
 
@@ -62,7 +62,7 @@ export async function join(humans, transfer = json) {
   connect(0)
   await flush()
   host.transfer = transfer
-  assert.equal(host.address, 'game02-party-v15-' + code)
+  assert.equal(host.address, 'game02-party-v16-' + code)
   for (let i = 1; i < humans; i++) connect(i)
   await flush()
   assert.deepEqual(roster, rooms.map((_, i) => [humans, i]))
@@ -120,12 +120,20 @@ const objectives = ['choir', 'dewdrop', 'hem', 'luggage', 'lodestone', 'crackle'
   'molt', 'springtail', 'snail', 'ember', 'lung', 'copper']
 const weather = ['faultline', 'knuckle', 'gimbal', 'vane', 'inlay', 'caliper',
   'whisker', 'spritz', 'gondola', 'vapor', 'tiller', 'warren']
+export const docks = challengeGames.map(g => g.id).filter(id =>
+  ['shipyard', 'pursuit', 'lifelines'].includes(familyFor(id)))
+assert.equal(docks.length, 12)
 const primary = { action: true }, alternate = { alt: true }
 
 function check(state, guest, seat) {
   const { id, event } = state
   const e = guest.event
   assert.ok(!('private' in e) && !('picks' in e), id)
+  if (docks.includes(id)) {
+    assert.equal(role(guest, seat), role(state, seat), id)
+    assert.deepEqual(controlsFor(guest, seat), controlsFor(state, seat), id)
+    assert.equal(actionWave(guest, seat), actionWave(state, seat), id)
+  }
   const cue = challengeCue(guest, seat, false)
   const lockedPuzzle = puzzles.includes(id) && event.phase === 'play' && state.players[seat].choice !== -1
   assert.equal(cue, lockedPuzzle ? 'Locked' : challengeCue(state, seat, false), id)
@@ -239,6 +247,43 @@ function contest(room, humans, id) {
           assert.deepEqual(g, other, id + ' leaked a result during ' + phase)
         }
       })
+    }
+  }
+}
+
+// Until the verdict, even a full set of presses must look identical to
+// a missed lift. The local cylinder is drawn from prediction alone.
+function hiddenLift(room, humans) {
+  const start = createPractice('chorus', humans)
+  start.local = false
+  stepParty(start, [], 3)
+  const { shoal, token, wave } = start.event
+  const center = shoal[2].tick
+  for (let t = 0; t < center; t++) stepParty(start, [], 1 / 60)
+  for (const actor of [0, humans - 1]) {
+    const hit = structuredClone(start), miss = structuredClone(start)
+    for (const state of [hit, miss]) {
+      const moves = Array.from({ length: humans }, (_, seat) =>
+        state === miss && seat === actor ? {} : { action: true, token, wave, response: center / 60 })
+      stepParty(state, room.submit(moves), 1 / 60)
+    }
+    assert.equal(hit.event.private.presses[actor], center)
+    assert.equal(miss.event.private.presses[actor], null)
+    for (const tick of [center + 1, 114, 161, 162, 168]) {
+      const [good, bad] = [hit, miss].map(state => {
+        for (let t = state.event.tick; t < tick; t++) stepParty(state, [], 1 / 60)
+        assert.equal(state.event.tick, tick)
+        const guests = room.sync(state)
+        guests.forEach((guest, i) => check(state, guest, i + 1))
+        return guests
+      })
+      if (tick < 162) assert.deepEqual(good, bad, 'Lift leaked at tick ' + tick)
+      else for (const [i, guest] of good.entries()) {
+        assert.ok(guest.event.last.catch > 0)
+        assert.equal(guest.event.last.presses[actor], center)
+        assert.equal(bad[i].event.last.catch, 0)
+        assert.equal(bad[i].event.last.presses[actor], null)
+      }
     }
   }
 }
@@ -390,6 +435,7 @@ function play(room, humans, id) {
   }
   assert.equal(state.phase, 'final')
   if (revealsByWave.includes(id)) assert.ok(reveals.size >= 4, id)
+  if (id === 'chorus') assert.equal(reveals.size, 5)
   if (id === 'gobble') assert.equal(state.event.phase, 'end')
   broadcast()
 }
@@ -399,8 +445,9 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const room = await join(humans)
     try {
       board(room, humans)
-      for (const id of [...revealsByWave, ...otherRounds, ...objectives, ...weather]) play(room, humans, id)
+      for (const id of [...revealsByWave, ...otherRounds, ...objectives, ...weather, ...docks]) play(room, humans, id)
       for (const id of ['whisker', 'spritz']) contest(room, humans, id)
+      hiddenLift(room, humans)
       ownFans(room, humans)
       for (const id of ['copper', 'luggage']) hiddenAim(room, humans, id)
       nap(room, humans)

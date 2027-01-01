@@ -1,9 +1,11 @@
 import { advanceInstrument } from './trials.js'
 import { direction } from './tremors.js'
 import { stepGondola, stepVapor } from './outposts.js'
+import { pearl } from './lifelines.js'
+import { firstCueAge } from './timing.js'
 
 const instruments = new Set(['inlay', 'caliper', 'gondola', 'vapor'])
-const duration = { whisker: 90, spritz: 96, vane: 144 }
+const duration = { whisker: 90, spritz: 96, vane: 144, chorus: pearl.live }
 const tick = seconds => Math.floor(seconds * 60 + 1e-8)
 export const usesPrediction = id => instruments.has(id) || id in duration
 
@@ -77,9 +79,10 @@ export function createPrediction(timing) {
       if (lane.locked) pilot.locked = true
       if (lane.warning) pilot.warning = true
       if (age == null) {
-        if (e.phase === 'live') event.age = 0
+        if (e.phase === 'live') event.age = firstCueAge(id, e)
         continue
       }
+      if (id === 'chorus') pilot.liftTick = timing.lift(i)
       event.age = age
       event.phase = tick(age) < duration[id] ? 'live' : 'transit'
       if (id === 'spritz' && !p.locked) pilot.aim = timing.aim(i, now) ?? p.aim

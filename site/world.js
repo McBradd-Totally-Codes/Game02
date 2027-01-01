@@ -32,10 +32,14 @@ import { props as squads } from './challenges/squads-world.js'
 import { props as tremors } from './challenges/tremors-world.js'
 import { props as trials } from './challenges/trials-world.js'
 import { props as outposts } from './challenges/outposts-world.js'
+import { props as shipyard } from './challenges/shipyard-world.js'
+import { props as pursuit } from './challenges/pursuit-world.js'
+import { props as lifelines } from './challenges/lifelines-world.js'
 
 const challengeProps = {
   brain, flight, crew, clash, survival, sport, puzzle, rescue, tactics, racing,
-  partners, showdown, instinct, fieldwork, finals, squads, tremors, trials, outposts
+  partners, showdown, instinct, fieldwork, finals, squads, tremors, trials, outposts,
+  shipyard, pursuit, lifelines
 }
 const worlds = new WeakMap()
 const viewport = new T.Vector3()
@@ -51,7 +55,7 @@ const sharedTargets=new Set([
 ])
 const customStages=new Set([
   'racing','partners','showdown','instinct','fieldwork','finals','squads',
-  'tremors','trials','outposts'
+  'tremors','trials','outposts','shipyard','pursuit','lifelines'
 ])
 const labelsBelow=new Set(['keeper','discus'])
 const arenaColors={

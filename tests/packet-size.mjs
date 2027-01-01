@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { games } from '../site/catalog.js'
 import { createParty, stepParty } from '../site/game.js'
-import { join } from './private-votes.mjs'
+import { createTiming } from '../site/challenges/timing.js'
+import { docks, join } from './private-votes.mjs'
 
 // Exercise the shipped PeerJS JSON serializer without a signaling server.
 // Stop at the bytes handed to the RTCDataChannel buffer.
@@ -12,7 +13,7 @@ runInNewContext(readFileSync(new URL('../site/vendor/peerjs.min.js', import.meta
   { window, setTimeout() {}, TextEncoder, TextDecoder })
 const peer = new window.Peer('offline')
 const limit = window.peerjs.util.chunkedMTU
-const peaks = { hem: 0, suds: 0 }
+const peaks = Object.fromEntries(['hem', 'suds', ...docks].map(id => [id, 0]))
 const codec = {
   encoder: new TextEncoder(), stringify: JSON.stringify,
   emitError(type, message) { assert.fail(message) },
@@ -23,7 +24,7 @@ function transfer(message) {
   codec.bytes = null
   peer._serializers.json.prototype._send.call(codec, message)
   const size = codec.bytes.byteLength
-  assert.ok(size < limit, 'Oversized PeerJS JSON message')
+  assert.ok(size < limit, 'Oversized PeerJS JSON message for ' + message.state?.id + ': ' + size)
   if (message.state) {
     const { id } = message.state
     peaks[id] = Math.max(peaks[id], size)
@@ -44,6 +45,12 @@ function exercise(room, id) {
     stepParty(s, choices, 1 / 60)
   }
   assert.equal(s.id, id)
+  const timing = createTiming()
+  const dock = docks.includes(id)
+  if (dock) {
+    assert.ok(timing.sync(s, 0))
+    room.sync(s)
+  }
   let longest = 0
   for (let tick = 0; tick < 840; tick++) {
     // Keep all needles between their stops and all eight skaters moving.
@@ -51,20 +58,31 @@ function exercise(room, id) {
       const angle = tick * .063 + i * .2
       const axis = n => Math.round(n * 100) / 100
       if (id === 'suds') return { x: axis(Math.sin(angle)), z: axis(Math.cos(angle)) }
+      if (id === 'chorus') return { action: tick % 168 === s.event.shoal[2].tick }
+      if (dock) return {
+        x: axis(Math.sin(angle)), z: games[s.round].horizontal ? 0 : axis(Math.cos(angle)),
+        action: tick % 24 === i * 2
+      }
       const speed = (18 + i) / 100
       return { x: tick < 160 ? -.28 : Math.floor((tick - 160) / 36) % 2 ? -speed : speed }
     })
     stepParty(s, moves, 1 / 60)
+    if (dock) timing.sync(s, (tick + 1) * 1000 / 60)
     // Sweep every tick, including reveal and standings. The room fixture
     // verifies that broadcasting never mutates the authoritative state.
     room.sync(s).forEach((guest, j) => {
+      if (dock) {
+        assert.equal(guest.event.tick, tick + 1)
+        assert.equal(guest.event.roundId, s.event.roundId)
+        assert.ok(!('private' in guest.event))
+      }
       guest.players.forEach((p, i) => {
         const host = s.players[i]
         assert.equal(p.score, host.score)
         if (id === 'hem') {
           assert.deepEqual(p.seam, i === j + 1 ? host.seam : [])
           longest = Math.max(longest, p.seam.length)
-        } else {
+        } else if (id === 'suds') {
           assert.equal(p.trail.length, host.trail.length)
           longest = Math.max(longest, p.trail.length)
           p.trail.forEach(([x, z, time], k) => {
@@ -77,7 +95,9 @@ function exercise(room, id) {
     })
   }
   assert.equal(s.phase, 'break')
-  assert.equal(longest, id === 'hem' ? 60 : 17)
+  if (id === 'hem' || id === 'suds') assert.equal(longest, id === 'hem' ? 60 : 17)
+  if (id === 'chorus') assert.ok(s.players.every(p => p.score === 25))
+  assert.ok(peaks[id] > 0)
 }
 
 const room = await join(8, transfer)

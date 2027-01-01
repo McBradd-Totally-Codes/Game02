@@ -10,6 +10,7 @@ import { playExpedition, replayExpedition } from './expedition-inputs.mjs'
 import { playPartner, replayPartner } from './partner-inputs.mjs'
 import { objectives, squadJobs } from './objective-inputs.mjs'
 import { weather, weatherFamilies } from './weather-inputs.mjs'
+import { docks, dockFamilies } from './docks-inputs.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 const url = process.argv[2] || 'http://localhost:8000/'
@@ -19,7 +20,8 @@ const expeditions = ['rescue', 'tactics', 'racing']
 const partners = ['partners', 'showdown', 'instinct']
 const objectiveFamilies = ['fieldwork', 'finals', 'squads']
 const suites = ['all', 'classic', 'challenges', 'events', ...events, 'expeditions', ...expeditions, ...partners,
-  'objectives', 'objectives-pad', ...objectiveFamilies, 'weather', 'weather-pad', ...weatherFamilies]
+  'objectives', 'objectives-pad', ...objectiveFamilies, 'weather', 'weather-pad', ...weatherFamilies,
+  'docks', 'docks-pad', ...dockFamilies]
 assert.ok(suites.includes(suite), 'Expected one of ' + suites.join(', '))
 const args = process.platform === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : []
 const browser = await chromium.launch({ args })
@@ -473,7 +475,8 @@ try {
     ])
   }
   for (const [name, check, group] of [
-    ['objectives', objectives, objectiveFamilies], ['weather', weather, weatherFamilies]
+    ['objectives', objectives, objectiveFamilies], ['weather', weather, weatherFamilies],
+    ['docks', docks, dockFamilies]
   ]) {
     const pad = suite === name + '-pad'
     if (suite !== 'all' && !pad && suite !== name && !group.includes(suite)) continue
@@ -482,8 +485,9 @@ try {
       ['keyboard', 1366, 768], ['mouse', 1280, 720],
       ['tablet', 1024, 768], ['phone', 320, 568], ['landscape', 568, 320]
     ]
-    // A focused weather probe accepts a layout (or "all") and game ID.
-    const layout = pad ? 'gamepad' : name === 'weather' ? process.argv[4] : null
+    // Focus a weather or docks probe by layout (or "all") and game ID.
+    const layout = pad ? 'gamepad' : name !== 'objectives' ? process.argv[4] : null
+    const only = pad ? process.argv[5] ?? process.argv[4] : process.argv[5]
     const devices = !layout || layout === 'all' ? layouts :
       [...layouts, ['gamepad', 1280, 800]].filter(([id]) => id === layout)
     assert.ok(devices.length, 'Unknown layout ' + layout)
@@ -493,7 +497,7 @@ try {
       await new Promise(resolve => setTimeout(resolve, index * 1500))
       const touch = ['tablet', 'phone', 'landscape'].includes(device)
       return run(name + ' ' + device, width, height, touch,
-        page => check(page, touch ? 'touch' : device, helpers, families, process.argv[5]))
+        page => check(page, touch ? 'touch' : device, helpers, families, only))
     })
     const results = await Promise.allSettled(runs)
     const errors = results.filter(r => r.status === 'rejected').map(r => r.reason)

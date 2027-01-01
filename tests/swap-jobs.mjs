@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { games } from '../site/catalog.js'
+import { jobIndex, role } from '../site/challenges/index.js'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 const url = process.argv[2] || 'http://localhost:8000/'
+const docksOnly = process.argv[3] === 'docks'
 const args = process.platform === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : []
 const browser = await chromium.launch({ args })
 const page = await browser.newPage({ hasTouch: true })
@@ -29,12 +31,19 @@ async function pad(index) {
   }
 }
 
-async function preview(id, first) {
+async function preview(id, first, second) {
   const index = games.findIndex(g => g.id === id)
   await page.locator('[data-practice-round="' + index + '"]').evaluate(el => el.click())
   if (first) {
     const hint = await page.locator('#practiceControls').innerText()
-    assert.ok(hint.includes(first + ' first') && hint.includes('Swap jobs'), hint)
+    const initial = first + (id === 'chorus' ? ' pump' : ' first')
+    assert.ok(hint.includes(initial) && hint.includes('Swap jobs'), hint)
+    if (games[index].jobs) {
+      const labels = await page.locator('#practiceControls .jobPair > span').allInnerTexts()
+      assert.equal(labels.length, 2)
+      const other = second + (id === 'chorus' ? ' pump' : '')
+      assert.ok(labels[0].startsWith(initial + ' · ') && labels[1].startsWith(other + ' · '), hint)
+    }
     for (const selector of ['#practiceRules', '#practiceControls', '#practiceStart']) {
       assert.ok(await page.locator(selector).evaluate(el => el.scrollHeight <= el.clientHeight + 1 &&
         el.getBoundingClientRect().bottom <= innerHeight + 1), id + ' ' + selector + ' clipped')
@@ -44,6 +53,8 @@ async function preview(id, first) {
 
 async function finish(squad = true) {
   await advance(17500)
+  // Pearl Chorus pauses catch-up at each newly presented tide.
+  for (let i = 0; i < 5 && (await read()).phase !== 'final'; i++) await advance(1500)
   assert.equal((await read()).phase, 'final')
   assert.equal(await page.isVisible('#swapJobs'), squad)
   assert.equal(await page.textContent('#again'), 'Replay')
@@ -83,13 +94,28 @@ async function swap(device) {
 async function fresh(id, other, job) {
   const s = await read()
   assert.ok(s.id === id && s.practice && s.humans === 1 && s.phase === 'ready')
-  assert.deepEqual(s.event.teams[0].seats, other ? [1, 0] : [0, 1])
-  assert.ok(s.event.teams.every(t => !t.wave && !t.score))
+  const game = games[s.round]
+  if (game.jobs) {
+    assert.equal(s.event.tick, 0)
+    assert.equal(s.event.swapped, other)
+    assert.equal(jobIndex(s), Number(other))
+    assert.equal(role(s, 0).toLowerCase(), job.toLowerCase())
+    assert.equal(role(s, 1).toLowerCase(), game.jobs[Number(!other)].toLowerCase())
+    assert.equal(s.event.phase, 'live')
+  } else assert.deepEqual(s.event.teams[0].seats, other ? [1, 0] : [0, 1])
+  assert.ok(!s.event.teams || s.event.teams.every(t => !t.wave && !t.score))
   assert.ok(s.players.every(p => !p.score && p.helped === false))
   assert.equal(await page.isVisible('#swapJobs'), false)
   assert.ok((await page.textContent('#introHint')).startsWith(job + ' · '))
-  assert.ok(await page.locator('#introHint').evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
-    el.getBoundingClientRect().bottom < document.querySelector('#scores').getBoundingClientRect().top))
+  const layout = page.viewportSize()
+  const sizes = game.jobs ? [[320, 568], [568, 320], [480, 275]] : []
+  for (const [width, height] of [...sizes, [layout.width, layout.height]]) {
+    if (game.jobs) await page.setViewportSize({ width, height })
+    assert.ok(await page.locator('#introHint').evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
+      el.scrollHeight <= el.clientHeight + 1 &&
+      el.getBoundingClientRect().bottom < document.querySelector('#scores').getBoundingClientRect().top),
+    id + ' ' + job + ' ' + width + 'x' + height + ' intro clipped or overlaps scores')
+  }
 }
 
 // Use each second job to credit the human player alongside a real bot.
@@ -160,27 +186,34 @@ try {
     await document.fonts.ready
     document.querySelector('#practice').click()
   })
+  const layouts = [
+    ['touch', 320, 568], ['keyboard', 568, 320], ['gamepad', 1024, 768], ['mouse', 1366, 768]
+  ]
+  const docks = games.filter(game => game.jobs)
+  assert.equal(docks.length, 12)
   const cases = [
     ['snail', 'Driver', 'Sailor', 'touch', 320, 568],
     ['ember', 'Carrier', 'Escort', 'keyboard', 480, 275],
     ['lung', 'Inlet', 'Exhaust', 'gamepad', 1024, 768],
-    ['copper', 'Striker', 'Feeder + Guard', 'mouse', 1366, 768]
-  ]
+    ['copper', 'Striker', 'Feeder + Guard', 'mouse', 1366, 768],
+    ...docks.map((game, i) => [game.id, ...game.jobs, ...layouts[i % layouts.length]])
+  ].filter(([id]) => !docksOnly || docks.some(game => game.id === id))
   for (const [width, height] of [[320, 568], [480, 275]]) {
     await page.setViewportSize({ width, height })
-    for (const [id, first] of cases) await preview(id, first)
+    for (const [id, first, second] of cases) await preview(id, first, second)
   }
   for (const [id, first, second, device, width, height] of cases) {
     await page.setViewportSize({ width, height })
-    await preview(id, first)
+    await preview(id, first, second)
     await page.locator('#practiceStart').evaluate(el => el.click())
     await fresh(id, false, first)
     await finish()
     await swap(device)
     await fresh(id, true, second)
-    await contribute(id)
+    const dock = docks.some(game => game.id === id)
+    if (!dock) await contribute(id)
     await finish()
-    assert.ok((await read()).players[0].score > 0)
+    if (!dock) assert.ok((await read()).players[0].score > 0)
     await page.click('#again', { force: true })
     await fresh(id, true, second)
     await finish()
@@ -189,11 +222,18 @@ try {
     await finish()
     await page.click('#home', { force: true })
     assert.equal(await page.textContent('#practiceTitle'), games.find(game => game.id === id).title)
-    console.log(id, device, width + 'x' + height, 'swap, contribution, replay and swap back passed')
+    if (dock) {
+      await page.locator('#practiceStart').evaluate(el => el.click())
+      await fresh(id, false, first)
+      await page.keyboard.press('Escape')
+    }
+    console.log(id, device, width + 'x' + height, 'swap, replay and swap back passed')
   }
-  await preview('flutes')
-  await page.locator('#practiceStart').evaluate(el => el.click())
-  await finish(false)
+  if (!docksOnly) {
+    await preview('flutes')
+    await page.locator('#practiceStart').evaluate(el => el.click())
+    await finish(false)
+  }
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

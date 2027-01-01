@@ -1,10 +1,12 @@
-import { games as trials, replayAim } from './trials.js'
-import { games as tremors, direction } from './tremors.js'
-import { games as outposts } from './outposts.js'
+import { replayAim } from './trials.js'
+import { direction } from './tremors.js'
+import { pearl } from './lifelines.js'
+import { actionWave, challengeGames, controlsFor, familyFor } from './index.js'
 
-const games = new Map([...trials, ...tremors, ...outposts].map(g => [g.id, g]))
+const timed = new Set(['trials', 'tremors', 'outposts', 'shipyard', 'pursuit', 'lifelines'])
+const games = new Map(challengeGames.filter(g => timed.has(familyFor(g.id))).map(g => [g.id, g]))
 const privateMotion = new Set(['inlay', 'caliper', 'gondola', 'vapor'])
-const windows = { whisker: 90, spritz: 96, vane: 144 }
+const windows = { whisker: 90, spritz: 96, vane: 144, chorus: pearl.live }
 const limit = id => privateMotion.has(id) ? 792 : windows[id]
 const tick = seconds => Math.floor(seconds * 60 + 1e-8)
 const transit = 48, tolerance = 1 / 60 + 1e-8
@@ -12,11 +14,21 @@ const live = phase => phase === 'live' || phase === 'transit'
 const contest = id => id === 'whisker' || id === 'spritz'
 export const usesTiming = s => s?.phase === 'play' && games.has(s.id)
 
+// A normal first draw starts at zero. After reserving 350 ms each way,
+// only six ticks of the transit allowance remain for a delayed first draw.
+// A pilot returning later joins the visible shoal where it already is.
+export function firstCueAge(id, e) {
+  return id === 'chorus' && tick(e.age) > transit - 42 ? e.age : 0
+}
+
 function attempt(s, i) {
   const { id, event: e } = s, p = s.players[i]
-  const wave = id === 'tiller' ? e.teams[p.crew].wave : id === 'knuckle' ? p.hop : e.wave ?? 0
+  const control = controlsFor(s, i)?.control ?? games.get(id).control
+  const enabled = control === 'move' || control === 'tap' || control === 'choice'
+  const wave = actionWave(s, i) ?? (id === 'tiller' ? e.teams[p.crew].wave
+    : id === 'knuckle' ? p.hop : e.wave ?? 0)
   const token = privateMotion.has(id) ? e.roundId : e.token ?? null
-  return { roundId: e.roundId, decision: s.leg + '/' + id, turn: id + ':' + wave, wave, token }
+  return { roundId: e.roundId, decision: s.leg + '/' + id, turn: id + ':' + wave, wave, token, enabled }
 }
 
 function axes(id, { x, z }) {
@@ -68,17 +80,17 @@ export function createTiming() {
     const { id, event: e } = s, a = attempt(s, i), old = local[i]
     if (a.roundId === old?.roundId && a.turn === old.turn && a.token === old.token) {
       old.observedPhase = e.phase
+      old.enabled = a.enabled
       return
     }
-    // A course may already be moving when the tab becomes visible. Start
-    // at the displayed pilot's completed step, while reactions always
-    // measure from the first visible cue.
-    const offset = privateMotion.has(id) ? tick(e.time) * 1000 / 60 : 0
+    // Match the first displayed frame once. An interrupted presentation
+    // continues on the original clock, even across replacement snapshots.
+    const offset = privateMotion.has(id) ? tick(e.time) * 1000 / 60 : firstCueAge(id, e) * 1000
     local[i] = {
       ...a, id, observedPhase: e.phase, seq: a.roundId === old?.roundId ? old.seq : 0,
       at: e.phase === 'live' ? now - offset : null, history: [], stick: id === 'vane' ? axes(id, input) : null
     }
-    if (id !== 'vane' && id !== 'whisker') {
+    if (id !== 'vane' && id !== 'whisker' && id !== 'chorus') {
       return capture(i, input, undefined, now)
     }
   }
@@ -95,8 +107,8 @@ export function createTiming() {
     const { id, roundId, decision, turn, wave, token, observedPhase, stick } = v
     const action = key === 'action', alt = key === 'alt', tap = action || alt
     if (observedPhase === 'reveal' || observedPhase === 'warmup' ||
-      alt && id !== 'whisker' || tap && games.get(id).control === 'steer' ||
-      id === 'whisker' && !tap) return
+      alt && id !== 'whisker' || tap && !v.enabled ||
+      (id === 'whisker' || id === 'chorus') && !tap) return
     const next = axes(id, input)
     if (!tap && stick && next.x === stick.x && next.z === stick.z) return
     v.stick = next
@@ -126,8 +138,14 @@ export function createTiming() {
       v.history.push([t, next.x, next.z])
       if (tap) m.history = v.history.slice()
     }
-    if (tap && contest(id)) v.locked = now
+    if (tap && (contest(id) || id === 'chorus')) v.locked = now
     return m
+  }
+
+  function lift(i) {
+    const v = local[i]
+    return v?.id === 'chorus' && v.locked != null && live(v.observedPhase)
+      ? tick((v.locked - v.at) / 1000) : null
   }
 
   function aim(i, now = performance.now()) {
@@ -151,17 +169,21 @@ export function createTiming() {
       !Number.isFinite(x) || !Number.isFinite(z) || Math.hypot(x, z) > 1 + 1e-8 ||
       games.get(id).horizontal && z !== 0 || typeof action !== 'boolean' ||
       typeof alt !== 'boolean' || alt && (action || id !== 'whisker') ||
-      action && games.get(id).control === 'steer' || id === 'whisker' && !action && !alt ||
+      action && !a.enabled || id === 'whisker' && !action && !alt ||
       id === 'knuckle' && action && m.hop !== a.wave) return false
     const age = (now - sent) / 1000
     if (!Number.isFinite(age) || age < 0) return false
+    if (id === 'chorus' && (!action || lane.liftToken === a.token)) return false
     if (phase === 'cold') {
       if (!contest(id) || a.wave !== 0 || !(action || alt) || m.token !== null || response != null ||
         e.phase !== 'cold' && (!live(e.phase) || age > transit / 60 + tolerance)) return false
     } else if (limit(id)) {
+      // Chorus reserves exactly 48 steps for transit. No extra rounding step.
+      const slack = id === 'chorus' ? 1e-8 : tolerance
       if (!live(phase) || !live(e.phase) || !a.token || m.token !== a.token ||
         !Number.isFinite(response) || response < 0 || tick(response) >= limit(id) ||
-        response > age + tolerance || age > response + transit / 60 + tolerance) return false
+        response > age + slack || age > response + transit / 60 + slack ||
+        id === 'chorus' && tick(e.age) - tick(response) > transit) return false
       if (privateMotion.has(id) && tick(e.time) - tick(response) > transit) return false
       if (id === 'spritz' && action && (!replayAim(m.history, response) ||
         m.history.some(([, u, v]) => Math.hypot(u, v) > 1 + 1e-8))) return false
@@ -184,6 +206,7 @@ export function createTiming() {
     if (id === 'knuckle' && action) sample.hop = a.wave
     if (id === 'vane') Object.assign(sample, { fresh: m.fresh, released: m.released })
     if (id === 'spritz' && action && live(phase)) sample.history = m.history.map(row => row.slice())
+    if (id === 'chorus') lane.liftToken = a.token
     lane.queue.push(sample)
     return true
   }
@@ -196,7 +219,8 @@ export function createTiming() {
       lane.queue = []
       let tap, revision
       for (const m of queue.sort((l, r) => l.seq - r.seq)) {
-        if (m.wave !== null && a.turn !== m.turn || e.phase === 'reveal' ||
+        // Another pilot may have taken the tool since this tap was queued.
+        if (m.action && !a.enabled || m.wave !== null && a.turn !== m.turn || e.phase === 'reveal' ||
           a.token !== m.token && m.observedPhase !== 'cold') continue
         if (privateMotion.has(id)) {
           if (tick(m.response) > tick(e.time)) lane.queue.push(m)
@@ -228,5 +252,5 @@ export function createTiming() {
     })
   }
 
-  return { sync, present, capture, elapsed, aim, receive, drain, reset }
+  return { sync, present, capture, elapsed, aim, lift, receive, drain, reset }
 }

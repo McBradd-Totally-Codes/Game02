@@ -35,7 +35,7 @@
             Practice
           </button>
         </div>
-        <button id="openRules" aria-haspopup="dialog">Board rules <span id="modeName">Orbit · 17 turns</span></button>
+        <button id="openRules" aria-haspopup="dialog">Board rules <span id="modeName">Orbit</span></button>
       </div>
       <div id="online" hidden>
         <form id="joinForm">
@@ -72,6 +72,7 @@
         <span id="turn"></span>
         <span id="brief"></span>
         <span id="rewards"></span>
+        <span id="race" aria-label="Board standings"></span>
       </div>
       <button id="chartButton" hidden aria-haspopup="dialog" title="Map and standings (G)">Map</button>
       <output id="clock"></output>
@@ -143,10 +144,11 @@
     <form method="dialog"><h2 id="ruleTitle">Board rules</h2><button class="paper">Back</button></form>
     <p>1–8 players · Pick a tour for solo, shared play or the room you host.</p>
     <div id="variants"></div>
-    <p><strong>Win Mission VIP</strong> by collecting the most solar cores ◆. Pass the gold diamond to buy one for 20 credits. It moves after each sale. Credits break ties, then points. Complete a lap and fill the fuel tank together.</p>
-    <p><strong>Gear</strong> cycles through your items before you roll. A Dial lets you pick a number. Twin adds a die. Guard blocks one raid or slip. Magnet takes credits. Tow boosts both wingmates. Visit striped shops to restock.</p>
+    <p><strong>Win Mission VIP</strong> by collecting the most solar cores ◆. Pass the gold diamond to buy one for 20 credits, or 12 in Flash. It moves after each sale. Credits break ties, then points. Complete a lap and fill the fuel tank together. Win a minigame for 10 credits and an extra step. In red vs blue rounds the side with the higher average earns 3 more.</p>
+    <p><strong>Gear</strong> cycles through your items before you roll. A Dial lets you pick a number. Twin adds a die. Guard blocks one raid or slip. Magnet takes credits. Snare traps your space. Tow moves both wingmates 2 extra steps. Land on the same spot after a Tow for 6 credits each. Visit striped shops to restock.</p>
     <p><strong>Find Pip</strong> to challenge the crew. Win the next game to double your credit pads and buy two cores for three turns. The finder wins ties. Catch the carrier to take Pip.</p>
-    <p><strong>Final three turns</strong> bring 12-credit cores, half-price gear, double stakes on blue and red pads, and duels when rivals meet. Open Map during play to inspect any space.</p>
+    <p><strong>Watch the crater.</strong> Every fourth turn outside Charted, pilots ending in the orange region pay up to 8 credits into a winner’s pot. A Guard blocks the heat. The green sun gate moves to a new shortcut every turn.</p>
+    <p><strong>Final three turns</strong> bring 12-credit cores, half-price gear, double stakes on blue and red pads, and duels when rivals meet. Flash duels start on turn one. The higher scorer takes up to 5 credits from the other pilot, or 10 in Flash. Open Map during play to inspect any space.</p>
   </dialog>
   <dialog id="atlas" aria-labelledby="chartTitle">
     <form method="dialog"><h2 id="chartTitle"></h2><button class="paper">Back</button></form>
@@ -158,8 +160,9 @@
       </div>
       <div id="chartList"></div>
     </div>
-    <strong>Tap a space to inspect it · $ Shop · P Pip · ◆ Core</strong>
-    <p>The lit bridge pays 6 credits on the way through. Exclamation pads shift the next bridge. Blue and red sides compete for 3 extra credits on average score. Open the rules before a voyage for item effects.</p>
+    <strong>Select a space · $ Shop · P Pip · ◆ Core</strong>
+    <p>← / → Inspect · ↑ / ↓ Scroll</p>
+    <p>The lit bridge pays 6 credits on the way through. Exclamation pads shift the next bridge. Landing on a slip, pot, raid or gate switch puts you on Red. Other pads put you on Blue. The higher average wins 3 credits per pilot. Use Gear to choose an item, then Roll to use it.</p>
   </dialog>
 </body>
 </html>

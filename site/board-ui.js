@@ -27,8 +27,9 @@ export function stakes(s,pilots) {
   const c = s.circuit
   const parts = []
   if (c.finder >= 0) parts.push('Win Pip · ' + pilots[c.finder] + ' wins ties')
-  if (c.duel.length) parts.push(c.duel.map(i => pilots[i]).join(' vs ') + ' · ' + (s.mode === 'flash' ? 10 : 5) + ' cr')
+  if (c.duel.length) parts.push(c.duel.map(i => pilots[i]).join(' vs ') + ' · Up to ' + (s.mode === 'flash' ? 10 : 5) + ' cr')
   if (c.bank) parts.push('Pot ' + c.bank + ' cr')
+  if (new Set(c.sides).size>1) parts.push('Red vs Blue · Higher average +3 cr')
   return parts.join('  /  ')
 }
 
@@ -54,8 +55,13 @@ export function results(s,pilots,seat,final) {
     return prizes.length ? 'Bonus ◆   ' + prizes.join('  /  ') : 'Most cores wins. Credits then points break ties.'
   }
   const details = []
+  if (c.paidPot) details.push('Pot +'+c.paidPot+' cr')
   if (c.finder>=0) details.push(pilots[c.carrier]+' won Pip')
-  if (c.duel.length) details.push(c.stake ? pilots[c.duel[0]]+' won '+c.stake+' cr' : 'Duel tied')
+  if (c.duel.length) {
+    const [winner,loser]=c.duel
+    const tied=s.players[winner].score===s.players[loser].score
+    details.push(tied?'Duel tied':pilots[winner]+' won duel · +'+c.stake+' cr')
+  }
   if (c.sideWin>=0) details.push((c.sideWin?'Red':'Blue')+' side +3 cr')
   if (!details.length) details.push('Most cores wins · Credits break ties')
   if (s.players.some(p => p.bonus)) details.push('Winners roll +1')
@@ -64,7 +70,7 @@ export function results(s,pilots,seat,final) {
 
 function choices(s,i) {
   const b=s.board, p=s.players[i]
-  if (b.stage==='drop') return [['Palm Bay','Pip · 4 to core'],['Reef Cut','Risk · 2 to core']]
+  if (b.stage==='drop') return [['Palm Bay','Pip · 4 to core'],['Reef Cut','Slip · 2 to core']]
   if (b.stage==='vote') return s.lineup.slice(s.leg,s.leg+2).map(id => [games[id].title,'Vote'])
   if (b.stage==='stop' && b.offers[i]) {
     if (b.offers[i]==='core') {
@@ -76,8 +82,9 @@ function choices(s,i) {
   }
   if (b.stage==='fork' && b.remaining[i] && nodes[p.node].next.length>1) {
     return [0,1].map(j => {
-      const name = j ? gateOpen(s,nodes[p.node].next[1]) ? 'Sun gate' : 'Shortcut' : 'Fuel trail'
-      return [name,forecast(s,p.node,j,b.remaining[i]).detail]
+      const name = p.node===1 ? ['Palm Bay','Reef Cut'][j] :
+        j ? gateOpen(s,nodes[p.node].next[1]) ? 'Sun gate' : 'Shortcut' : 'Fuel trail'
+      return [name,forecast(s,p.node,j,b.remaining[i],i).detail]
     })
   }
 }
@@ -105,7 +112,7 @@ function station(s,i,slot,pilots,device) {
   roll.hidden=!rolling
   effect.hidden=!!options||rolling
   gear.hidden=true
-  const distanceLeft=distance(s,p.node,s.circuit.core)
+  const distanceLeft=stage==='roll'?distance(s,p.node,s.circuit.core):0
   const info = stage==='drop' ? 'Init '+b.initiative[i] : stage==='fork' ? b.remaining[i]+' left' :
     stage==='roll' ? distanceLeft+' to core' : stage==='stop' ? 'Init '+b.initiative[i] : 'Spot '+p.node
   write(el.querySelector('p'),name+' · '+p.cores+' ◆ · '+p.credits+' cr · '+info)
@@ -139,28 +146,44 @@ function showMap(s,seat,pilots) {
   const panel=$('atlas')
   $('chartTitle').textContent=modes[s.mode][0]+' · Turn '+(s.leg+1)
   $('chartCopy').textContent='Buy cores for '+price(s)+' cr at the gold diamond. Most cores wins, then credits, then points.'+
+    (s.mode==='flash'&&s.leg===0?' One core purchase per pilot this turn.':'')+
     (s.mode==='chart'?' Most steps earns a bonus core.':'')+(s.solo||s.local?'':' Online timers keep running.')
   const map=$('chartMap')
   const coords=({x,z})=>[184+x*16.7,119+z*16]
   const lines=[], symbols=[]
+  const isShop=id=>stores.includes(id)&&s.leg+1<s.lineup.length
+  const soldOut=id=>s.mode==='chart'&&c.stock[stores.indexOf(id)]===0
   nodes.forEach((n,id)=>{
     const [x,y]=coords(n)
     n.next.forEach((_,j)=>{
       const [u,v]=coords(nodes[exit(s,id,j)])
-      lines.push('<path d="M'+x+' '+y+'L'+u+' '+v+'" stroke="'+(gateOpen(s,id)?'#50ffdb':'#718ccb')+'" stroke-width="4"/>')
+      const angle = Math.atan2(v-y,u-x)*180/Math.PI
+      const color = gateOpen(s,id)?'#50ffdb':'#718ccb'
+      lines.push('<path d="M'+x+' '+y+'L'+u+' '+v+'" stroke="'+color+'" stroke-width="4"/>',
+        '<path d="M-3 -4L4 0L-3 4Z" transform="translate('+(x+u)/2+' '+(y+v)/2+') rotate('+angle+')" fill="white"/>')
     })
     const tile=kind(s,id)
     const [color,glyph]=faces[tile]
-    const mark=id===c.core?'◆':id===c.drone?'P':stores.includes(id)?'$':glyph
-    const fg=['game','plain','theft','setback','battle'].includes(tile)?'white':'#111839'
-    symbols.push('<g transform="translate('+x+' '+y+')" data-spot="'+id+'"><circle r="11" fill="'+(id===c.core?'#ffcc27':color)+'" stroke="'+(id===p.node?'#fff':'#111839')+'" stroke-width="2"/><text y="5" text-anchor="middle" fill="'+fg+'">'+mark+'</text></g>')
+    const mark=id===c.core?'◆':id===c.drone?'P':c.traps.some(t=>t.id===id)?'!':isShop(id)&&!soldOut(id)?'$':glyph
+    const fg=id===c.core?'#111839':['game','plain','theft','setback','battle'].includes(tile)?'white':'#111839'
+    symbols.push('<g role="button" tabindex="0" aria-label="Spot '+id+' '+tileName(s,id)+'" transform="translate('+x+' '+y+')" data-spot="'+id+'"><circle r="11" fill="'+(id===c.core?'#ffcc27':color)+'" stroke="'+(id===p.node?'#fff':'#111839')+'" stroke-width="2"/><text y="5" text-anchor="middle" fill="'+fg+'">'+mark+'</text></g>')
   })
   map.innerHTML=lines.join('')+symbols.join('')
   function inspect(id) {
-    const names=s.players.flatMap((q,j)=>q.node===id?[pilots[j]]:[])
-    const shop=stores.includes(id)?items[shopItem(s,id)][0]+' '+cost(s,id)+' cr'+(s.mode==='chart'?' ×'+c.stock[stores.indexOf(id)]:'')+' · ':''
-    const landmark=id===c.core?'Core dock · ':id===c.drone?'Pip · ':shop
-    $('spotInfo').textContent='#'+id+' · '+(id===p.node?'Here':distance(s,p.node,id)+' steps')+' · '+landmark+
+    const traps=c.traps.filter(t=>t.id===id).map(t=>pilots[t.owner]+' snare · ').join('')
+    const names=s.players.flatMap((q,j)=>q.node===id&&(b.stage!=='drop'||b.votes[j]>=0)?[pilots[j]]:[])
+    const stock=s.mode==='chart'?c.stock[stores.indexOf(id)]:null
+    const shop=isShop(id)?
+      (soldOut(id)?'Sold out':items[shopItem(s,id)][0]+' '+cost(s,id)+' cr'+(stock?' ×'+stock:''))+' · ':''
+    const landmark=(id===c.core?'Core dock · ':id===c.drone?'Pip · ':'')+shop
+    const steps=from=>{
+      const d=from===id?0:distance(s,from,id)
+      return Number.isFinite(d)?d+' steps':'Bypassed'
+    }
+    const range = b.stage==='drop' && b.votes[seat]<0 ?
+      'A '+steps(2)+' / B '+steps(24) :
+      id===p.node?'Here':steps(p.node)
+    $('spotInfo').textContent='#'+id+' · '+range+' · '+traps+landmark+
       tileName(s,id)+' · '+mapText[kind(s,id)]+' '+names.join(', ')
     map.querySelector('.selected')?.classList.remove('selected')
     map.querySelector('[data-spot="'+id+'"]').classList.add('selected')
@@ -168,6 +191,13 @@ function showMap(s,seat,pilots) {
   map.onclick=e=>{
     const spot=e.target.closest('[data-spot]')
     if (spot) inspect(Number(spot.dataset.spot))
+  }
+  map.onkeydown=e=>{
+    const focused=e.target.closest('[data-spot]')
+    if (focused && ['Enter',' '].includes(e.key)) {
+      e.preventDefault()
+      inspect(Number(focused.dataset.spot))
+    }
   }
   inspect(c.core)
   const list=$('chartList')
@@ -181,20 +211,52 @@ function showMap(s,seat,pilots) {
   for (const row of standings(s)) line(row.seats.map(i=>pilots[i]).join(' + ')+'   '+row.cores+' ◆   '+row.credits+' cr   '+row.points+' pt','p'+row.seats[0])
   line('Initiative · '+b.order.map(i=>pilots[i]).join(' › '))
   line('Sun gate · '+zone(s)+' → '+regions[c.nextSun]+' next')
+  if (c.flare) line('Crater flare · Orange region pays up to 8 cr this turn')
   line(c.carrier>=0 ? 'Pip · '+pilots[c.carrier]+' · '+(c.expires-s.leg+1)+' turns' : c.finder>=0?'Pip found by '+pilots[c.finder]:'Pass Pip to start a challenge.')
-  line('Gear · '+(p.gear.map(id=>items[id][0]).join(', ')||'Empty')+(p.guard?' · Guard active':''))
+  for (const i of s.local?[0,1]:[seat]) {
+    const player = s.players[i]
+    line(pilots[i]+' · '+(player.gear.map(id=>items[id][0]+' ('+items[id][1]+')').join(', ')||'No gear')+(player.guard?' · Guard active':''))
+  }
   for (const [i,text] of c.log) line(pilots[i]+' · '+text)
+  panel.dataset.stage=b.stage
   panel.showModal()
   panel.scrollTop=0
 }
 
 export function mountBoard(pilots,press) {
   let mode='orbit', current, localSeat
+  write($('modeName'),'Orbit · '+games.length+' turns')
   const rules=$('boardRules')
+  const race=$('race')
+  let lastRace=''
+  function scores(s,seat) {
+    const b=s.board
+    const rows=standings(s)
+    const values=rows.map(row=>{
+      const names=row.seats.map(i=>pilots[i]).join(' + ')
+      const moving=b.stage==='move' || b.stage==='roll' && b.rolled
+      const rolls=moving ? row.seats.map(i=>b.die[i]+b.bonus[i]+b.extra[i]).join('/') : ''
+      const info=rolls?'Die '+rolls:row.credits+' cr'
+      return [row.seats[0],names,row.cores+'◆',info,row.seats.includes(seat)||s.local&&row.seats.includes(1)]
+    })
+    const key=values.join('|')
+    if (lastRace===key) return
+    lastRace=key
+    race.replaceChildren(...values.map(([i,n,cores,info,mine])=>{
+      const badge=document.createElement('span')
+      badge.className='p'+i+(mine?' mine':'')
+      const wallet=document.createElement('small')
+      wallet.textContent=info
+      badge.append(n+' '+cores,wallet)
+      return badge
+    }))
+  }
   for (const [id,[name,description]] of Object.entries(modes)) {
     const pick=document.createElement('button')
     const desc=document.createElement('small')
     desc.textContent=description
+    if (id==='pairs') desc.textContent='Pool scores · Finish a Tow together for +6 cr each'
+    if (id==='flash') desc.textContent='Five turns · Twin dice · One core purchase each on turn 1'
     pick.append(name,desc)
     pick.onclick=()=>{
       mode=id
@@ -222,18 +284,25 @@ export function mountBoard(pilots,press) {
       localSeat=seat
       const b=s.board,c=s.circuit
       $('chartButton').hidden=false
+      scores(s,seat)
       const pick=station(s,seat,0,pilots,device)
       if (s.local) station(s,1,1,pilots,device)
       const verb={touch:'Tap',mouse:'Click',keyboard:'Keys',gamepad:'Pad'}[device]
-      const prompt={drop:'Drop zone',stop:b.offers.includes('core')?'Core dock':'Supply stop',fork:'Route',vote:'Vote for a game',
+      const prompt={drop:'Drop zone',stop:(s.local?b.offers.slice(0,2).includes('core'):b.offers[seat]==='core')?'Core dock':'Supply stop',fork:'Route',vote:'Vote for a game',
         roll:b.rolled?'Dice in!':'Roll to move',move:'On the move',land:'Next · '+games[s.round].title}
+      const choice = b.stage==='roll' && !s.local && !b.die[seat] && loadout(s.players[seat])[b.gear[seat]]
+      if (choice?.item) prompt.roll = items[choice.item][1]
       const title=!s.local && !pick && ['drop','fork','vote','stop'].includes(b.stage)?'Waiting for crew…':
         prompt[b.stage]+(pick&&!s.local?' · '+verb+' A / B':'')
-      write($('task'),title)
+      const localOffer=b.offers[seat]
+      const initiative=b.order.find(i=>b.offers[i]==='core')
+      const contested=localOffer==='core' && b.offers.filter(v=>v==='core').length>1
+      write($('task'),contested?'Core · '+pilots[initiative]+' picks first':title)
       write($('turn'),modes[s.mode][0]+' · '+(s.leg+1)+'/'+s.lineup.length)
       write($('brief'),'◆ '+price(s)+' cr · Fuel '+s.fuel+'/'+s.fuelGoal+' · '+(s.launch?'Lap done':'Reach rocket'))
-      const rival=c.carrier>=0?'Pip · '+pilots[c.carrier]:c.finder>=0?'Win Pip next game':'Find Pip'
-      const goal=s.mode==='chart'?'Most steps earns a core':late(s)?'Final stretch · Sale!':'Most cores wins'
+      if ($('atlas').open && current.phase==='board' && $('atlas').dataset.stage!==b.stage) $('atlas').close()
+      const rival=c.flare?'Crater −8 cr':c.carrier>=0?'Pip · '+pilots[c.carrier]:c.finder>=0?'Win Pip next game':c.drone>=0?'Find Pip':'Last roll'
+      const goal=s.mode==='chart'?'Most steps +1 ◆':late(s)?'Final stretch · Sale!':b.stage==='drop'?'Buy cores at ◆':'Most cores wins'
       write($('rewards'),goal+' · '+zone(s)+' gate · '+rival)
     }
   }

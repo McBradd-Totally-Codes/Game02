@@ -1,10 +1,12 @@
 # Solar Circuit playtest
 
-The player goal is to win Mission VIP by buying solar cores on the way around Party Planet. Keep the crew rocket and every pilot's independent die. A turn still ends with one game from the shuffled lineup.
+On Party Planet, each Chibinaut rolls independently. The crew needs a lap and a full fuel tank to launch. Mission VIP goes to the pilot or pair with the most solar cores, with credits then points breaking ties. Check both outcomes after the last game.
 
-- Compare the fuel route with the inside lane before dropping. Follow the pulsing gate as the active region changes. Check that a pass, a landing, a jump and an exact-price purchase have distinct outcomes.
-- Check the map key and standings, plan for the moving core, spend or save at supply stops, and use a stored item on a later roll. Two pilots arriving at once must resolve one purchase in visible initiative order.
-- Meet the drone, win its challenge, and overtake its carrier. Try a contested landing, a late duel, and a low-credit comeback. Confirm the results explain the payouts and the final awards.
-- Compare the full circuit with predictable routes and awards, paired play and a five-turn sprint. Check keyboard, narrow touch, shared seats, bots, online timeouts and an eight-client rematch. Practice stays independent.
+- Compare Palm Bay and Reef Cut. Open **Map** with G, D-pad up or the button. Check the gate, standings and initiative. Use Dial to reach the core with exactly 20 credits. If two pilots buy on the same step, check that the first in initiative order gets the core and the dock moves.
+- In **Orbit**, pass Pip and check who wins the challenge. Reach the stopped carrier to take Pip. Compare passing a bolt with landing on it. Check that a jump moves you without triggering the destination pad.
+- In **Charted**, tie a vote and check the captain's choice. Buy twice at one shop and check that it sells out. Compare the final steps award with Orbit's two surprise awards.
+- In **Wingmates**, use Tow and check that both partners move two extra steps. Finish together for six credits each. Check the combined standings and individual wallets.
+- In **Flash**, check the 12-credit price and a duel on the first turn. Try to reach a second dock after buying a core. Each pilot can buy only one core that turn. Finish five games, then choose **Play again**. Check that Practice keeps separate scores.
+- Try shared keys, narrow touch and bots. In an online room, leave a decision unanswered for eight seconds. Check the automatic choice and compare final standings across eight devices before choosing **Rematch**.
 
-Release after the controls and minigames branch. Check the combined preview, Pages deployment, revision and live play.
+Run the board and multiplayer checks in [README.md](README.md) on the combined preview. After the Pages run, compare live `revision.txt` with main and check the live board.

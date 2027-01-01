@@ -36,7 +36,7 @@ export function board(s) {
     offers: seats(''), gear: seats(0), extra: seats(0),
     seen: s.board?.seen ?? nodes.map(() => false)
   }
-  newTurn(s)
+  if (!s.practice) newTurn(s)
   for (const d of drops) reveal(s.board, d)
   reveal(s.board, finish)
   stage(s, s.leg ? 'roll' : 'drop', 8)

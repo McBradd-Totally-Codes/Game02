@@ -1,3 +1,6 @@
+import { extraGames, setupExtra, stepExtra } from './extras.js'
+
+const extraIds = new Set(extraGames.map(game => game.id))
 const turn = Math.PI * 2
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 
@@ -11,18 +14,22 @@ function route(size, radius, star = false) {
 
 // Keep the outer lanes inside the playable disk, even at the start line.
 export const laneWidth = count => Math.min(2, 7.8 / (count - 1))
+export const goalRadius = id => id === 'motor' ? 1.35 : 1.25
 
 export function setupEvent(s) {
+  if (extraIds.has(s.id)) return setupExtra(s)
   const count = s.players.length
   s.fish = []
-  s.it = count > 4 && s.board ? s.board.captain : 0
+  // The first human in initiative order starts the chase. Solo always goes first.
+  s.it = s.board.order.find(seat => seat < s.humans)
   s.tagTimer = 0
   s.green = true
   s.progress = s.beat = 0
   s.hurdle = -5
   s.gates = s.outline = []
   if (s.id === 'fishing') {
-    s.fish = route(8, 2.6).map((o, i) => ({ ...o, angle: i * turn / 8 }))
+    s.fish = Array.from({ length: 8 }, (_, i) => ({ angle: i * turn / 8 }))
+    swim(s, 0, 0)
   }
   if (s.id === 'motor') s.gates = route(Math.max(6, count), 4)
   if (s.id === 'draw') s.outline = route(10, 4.5, true)
@@ -61,7 +68,7 @@ function bot(s, p, seat, random, dt) {
     if (p.wait > 0) {
       p.wait -= dt
       input.action = false
-    } else if (input.action) p.wait = .55
+    } else if (input.action) p.wait = .87
     return input
   }
   if (s.id === 'tag') {
@@ -84,14 +91,14 @@ function bot(s, p, seat, random, dt) {
   if (s.id === 'runner') {
     if (s.hurdle < -.9 || s.hurdle > .4) return {}
     p.wait = 1
-    return { action: random(s) < .82 }
+    return { action: random(s) < .7 }
   }
   if (s.id === 'dance') {
     if (s.beat < .79 || s.beat > .94) return {}
     p.wait = .47
-    if (random(s) < .2) return {}
+    if (random(s) < .32) return {}
   } else {
-    p.wait = .29 + random(s) * .25
+    p.wait = .41 + random(s) * .3
     if (s.id === 'signals' && !s.green && random(s) < .9) return {}
   }
   return { action: !p.next, alt: !!p.next }
@@ -113,36 +120,58 @@ function walk(p, input, dt, speed) {
   }
 }
 
-function steer(s, p, input, dt) {
+function steer(s, p, input, dt, human) {
   const motor = s.id === 'motor'
   const path = motor ? s.gates : s.outline
   if (Math.hypot(input.x || 0, input.z || 0) > .1) {
-    const desired = Math.atan2(input.x, input.z)
+    const desired = Math.atan2(input.x || 0, input.z || 0)
     const delta = Math.atan2(Math.sin(desired - p.angle), Math.cos(desired - p.angle))
-    const limit = dt * (motor ? 5.5 : 9)
+    const limit = dt * (motor ? 7.2 : 10.5)
     p.angle += Math.max(-limit, Math.min(limit, delta))
   }
   const speed = motor ? 4.3 + (14 - s.remaining) * .12 : 4.8
-  walk(p, { x: Math.sin(p.angle), z: Math.cos(p.angle) }, dt, speed)
-  if (distance(p, path[p.next]) < 1.15) {
+  walk(p, { x: Math.sin(p.angle), z: Math.cos(p.angle) }, dt, human ? speed : speed * .68)
+  if (distance(p, path[p.next]) < goalRadius(s.id)) {
     p.score++
     p.next = (p.next + 1) % path.length
     p.cooldown = .18
   }
 }
 
+function swim(s, elapsed, dt) {
+  s.fish.forEach((fish, i) => {
+    fish.angle += dt * (i % 2 ? -.46 : .52)
+    const r = 3.25 + 1.35 * Math.sin(elapsed * 1.55 + i)
+    fish.x = r * Math.cos(fish.angle)
+    fish.z = r * Math.sin(fish.angle)
+  })
+}
+
+function closest(p, targets, range) {
+  let best
+  for (const target of targets) {
+    if (target === p || target.shield) continue
+    const d = distance(p, target)
+    if (d < range) {
+      best = target
+      range = d
+    }
+  }
+  return best
+}
+
 function catchFish(s, p) {
-  const fish = s.fish.find(o => distance(p, o) < 1.55)
+  const fish = closest(p, s.fish, 1.55)
   if (!fish) return
   p.score++
   fish.angle += Math.PI
-  fish.x = Math.cos(fish.angle) * 4.5
-  fish.z = Math.sin(fish.angle) * 4.5
+  fish.x = -fish.x
+  fish.z = -fish.z
 }
 
 function tag(s, p, seat) {
   if (s.it !== seat) return
-  const target = s.players.find(o => o !== p && !o.shield && distance(o, p) < 1.6)
+  const target = closest(p, s.players, 1.6)
   if (!target) return
   p.score++
   p.shield = 1.2
@@ -158,6 +187,7 @@ function jumps(s, p, input, dt) {
   }
   p.vy -= dt * 21
   p.y = Math.max(0, p.y + p.vy * dt)
+  if (!p.y) p.vy = 0
   if (s.hurdle < -2) p.pass = false
   if (s.hurdle >= 2 && !p.pass) {
     p.pass = true
@@ -166,7 +196,12 @@ function jumps(s, p, input, dt) {
   }
 }
 
-function tap(s, p, input, elapsed) {
+const beatNumber = s => Math.round((14 - s.remaining) * 1.5)
+export function beatOpen(s, p) {
+  return (s.beat < .24 || s.beat > .76) && p.lastBeat !== beatNumber(s)
+}
+
+function tap(s, p, input) {
   if (p.cooldown || p.stun || (!input.action && !input.alt)) return
   if (s.id === 'signals') {
     if (!input.action) return
@@ -179,9 +214,8 @@ function tap(s, p, input, elapsed) {
   }
   if (Boolean(input.alt) !== Boolean(p.next) || input.action && input.alt) return
   if (s.id === 'dance') {
-    const beat = Math.round(elapsed * 1.5)
-    if (p.lastBeat === beat || (s.beat > .24 && s.beat < .76)) return
-    p.lastBeat = beat
+    if (!beatOpen(s, p)) return
+    p.lastBeat = beatNumber(s)
   }
   p.score++
   p.next = 1 - p.next
@@ -189,15 +223,9 @@ function tap(s, p, input, elapsed) {
 }
 
 export function stepEvent(s, inputs, dt, random) {
+  if (extraIds.has(s.id)) return stepExtra(s, inputs, dt, random)
   const elapsed = 14 - s.remaining
-  if (s.id === 'fishing') {
-    s.fish.forEach((fish, i) => {
-      fish.angle += dt * (i % 2 ? -.46 : .52)
-      const r = 3.25 + 1.35 * Math.sin(elapsed * 1.55 + i)
-      fish.x = r * Math.cos(fish.angle)
-      fish.z = r * Math.sin(fish.angle)
-    })
-  }
+  if (s.id === 'fishing') swim(s, elapsed, dt)
   if (s.id === 'tag') {
     s.tagTimer += dt
     // A stalled tag must still reach every seat during a 14-second round.
@@ -211,20 +239,26 @@ export function stepEvent(s, inputs, dt, random) {
   s.green = s.progress < .68
   s.beat = (elapsed * 1.5) % 1
   s.hurdle = -5 + 10 * ((elapsed / 1.25) % 1)
+  const attempts = []
   s.players.forEach((p, i) => {
     for (const key of ['stun', 'cooldown', 'shield']) p[key] = Math.max(0, p[key] - dt)
     const human = i < s.humans
     const input = human ? inputs[i] || {} : bot(s, p, i, random, dt)
-    if (s.id === 'motor' || s.id === 'draw') return steer(s, p, input, dt)
+    if (s.id === 'motor' || s.id === 'draw') return steer(s, p, input, dt, human)
     if (s.id === 'runner') return jumps(s, p, input, dt)
     if (s.id === 'fishing' || s.id === 'tag') {
       walk(p, input, dt, s.id === 'tag' && i === s.it ? 5.8 : 4.5)
-      if (!input.action || p.cooldown) return
-      p.cooldown = .32
-      if (s.id === 'tag') tag(s, p, i)
-      else catchFish(s, p)
+      if (input.action && !p.cooldown && (s.id !== 'tag' || i === s.it)) attempts[i] = true
       return
     }
-    tap(s, p, input, elapsed)
+    tap(s, p, input)
   })
+  // Resolve simultaneous actions after everyone has moved. Initiative breaks ties.
+  for (const seat of s.board.order) {
+    if (!attempts[seat]) continue
+    const p = s.players[seat]
+    p.cooldown = .26
+    if (s.id === 'tag') tag(s, p, seat)
+    else catchFish(s, p)
+  }
 }

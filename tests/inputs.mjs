@@ -1,0 +1,329 @@
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { games } from '../site/catalog.js'
+
+const { chromium } = createRequire(import.meta.url)('playwright')
+const url = process.argv[2] || 'http://localhost:8000/'
+const browser = await chromium.launch()
+const errors = []
+
+// Expose a standard controller to the browser's usual poll loop. Keep it idle
+// until the test uses it, including on devices with a touchscreen.
+function installPad() {
+  const pad = {
+    connected: true, index: 0, mapping: 'standard', id: 'Test controller',
+    axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }))
+  }
+  Object.defineProperty(navigator, 'getGamepads', {
+    value: () => [pad.connected ? pad : null, null, null, null]
+  })
+  window.testPad = pad
+  window.poll = () => new Promise(requestAnimationFrame)
+}
+
+async function press(page, button) {
+  await page.evaluate(async index => {
+    const button = testPad.buttons[index]
+    Object.assign(button, { pressed: true, touched: true, value: 1 })
+    await poll()
+    Object.assign(button, { pressed: false, touched: false, value: 0 })
+    await poll()
+  }, button)
+}
+
+async function mode(page, device) {
+  await page.locator('body[data-input="' + device + '"]').waitFor()
+}
+
+async function prompt(page, selector, pattern) {
+  const element = page.locator(selector)
+  await element.waitFor()
+  assert.match(await element.innerText(), pattern, selector + ' should show ' + pattern)
+}
+
+async function fit(page, label, selectors) {
+  const issues = await page.evaluate(selectors => {
+    const issues = []
+    for (const selector of selectors.split(',')) {
+      const el = document.querySelector(selector)
+      const box = el?.getBoundingClientRect()
+      if (!box?.width || !box.height || box.left < -1 || box.top < -1 ||
+          box.right > innerWidth + 1 || box.bottom > innerHeight + 1 ||
+          el.scrollWidth > el.clientWidth + 1 ||
+          (el.scrollHeight > el.clientHeight + 1 && getComputedStyle(el).overflowY !== 'visible')) {
+        issues.push(selector + ' hidden or clipped')
+      } else if (el.matches('button:enabled') && getComputedStyle(el).pointerEvents !== 'none' &&
+          !el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))) {
+        issues.push(selector + ' obstructed')
+      }
+    }
+    return issues
+  }, selectors)
+  const { width, height } = page.viewportSize()
+  if (process.env.GAME02_SHOTS || issues.length) {
+    await page.screenshot({ path: 'local/inputs/' + width + 'x' + height + '-' + label + '.png' })
+  }
+  assert.deepEqual(issues, [], width + 'x' + height + ' ' + label)
+}
+
+async function run(name, width, height, touch, test) {
+  const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, isMobile: touch })
+  page.setDefaultTimeout(10_000)
+  page.on('pageerror', error => errors.push(String(error)))
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  page.on('requestfailed', request => errors.push(request.url() + ' ' + request.failure().errorText))
+  await page.addInitScript(installPad)
+  try {
+    await page.goto(url, { timeout: 30_000 })
+    await page.evaluate(async () => {
+      window.getParty = (await import('./main.js')).getParty
+      // Seed a first-turn Reef Cut fork and a repeated Echo Code symbol.
+      Math.random = () => 3 / 16
+      await document.fonts.ready
+      await poll()
+    })
+    await fit(page, 'menu', '#solo,#host,#join,#local,#practice,#inputHint')
+    await test(page)
+    assert.deepEqual(errors, [])
+    console.log(name, 'passed')
+  } catch (error) {
+    console.error(name, errors, await page.locator('body').innerText())
+    await page.screenshot({ path: 'local/inputs/' + name + '-error.png' })
+    throw error
+  } finally {
+    await page.context().close()
+  }
+}
+
+const round = id => '[data-practice-round="' + games.findIndex(game => game.id === id) + '"]'
+const play = (page, id) => page.waitForFunction(id => {
+  const state = getParty()
+  return state?.id === id && state.phase === 'play'
+}, id)
+const score = (page, value) => page.waitForFunction(value => {
+  const p = getParty().players[0]
+  return p.score === value && !p.cooldown &&
+    document.querySelector('#scores b').textContent === String(value)
+}, value)
+
+async function practice(page, id, touch = false) {
+  const pick = selector => touch ? page.tap(selector) : page.click(selector)
+  const game = games.find(game => game.id === id)
+  await pick(round(id))
+  await mode(page, touch ? 'touch' : 'mouse')
+  assert.equal(await page.textContent('#practiceTitle'), game.title)
+  assert.match(await page.innerText('#practiceRules'), /point/i)
+  await prompt(page, '#practiceControls', touch ? /drag|button/i : /point|click/i)
+  await fit(page, 'guide-' + id, '#practiceTitle,#practiceRules,#practiceControls,#practiceBack,#practiceStart')
+  await pick('#practiceStart')
+  await page.locator('#intro').waitFor()
+  assert.equal(await page.textContent('#title'), game.title)
+  await prompt(page, '#introHint', touch ? /drag|button|tap/i : /point|click|mouse/i)
+  await play(page, id)
+  const steering = ['move', 'steer'].includes(game.control)
+  assert.equal(await page.isVisible('#moveHint'), steering)
+  assert.equal(await page.isVisible('#action'), game.control !== 'steer')
+  assert.equal(await page.isVisible('#alt'), ['alternate', 'echo'].includes(game.control))
+}
+
+async function controller(page) {
+  await mode(page, 'keyboard')
+  await press(page, 13)
+  await mode(page, 'gamepad')
+  await prompt(page, '#inputHint', /d-pad|stick|controller|gamepad/i)
+  await press(page, 15)
+  await page.locator('#join:focus').waitFor()
+  await press(page, 0)
+  for (const key of [12, 15, 13]) await press(page, key)
+  assert.equal(await page.inputValue('#roomCode'), 'BZAA')
+  await press(page, 1)
+  await page.locator('#solo').waitFor()
+  await press(page, 0)
+  await fit(page, 'board', '[data-choice="0"],[data-choice="1"],#exit')
+  await press(page, 1)
+  await prompt(page, '#roll', /\bA\b/i)
+  assert.equal(await page.evaluate(() => getParty().board.votes[0]), 1)
+  await press(page, 0)
+  await page.waitForFunction(() => getParty().board.die[0] > 0)
+  await prompt(page, '[data-choice="0"]', /fuel trail/i)
+  await press(page, 0)
+  await page.waitForFunction(() => getParty().board.stage === 'land')
+  assert.equal(await page.evaluate(() => getParty().players[0].node), 10)
+  await press(page, 9)
+  await page.locator('#solo').waitFor()
+  await press(page, 12)
+  await press(page, 15)
+  await page.locator('#practice:focus').waitFor()
+  await press(page, 0)
+  await prompt(page, '#practiceControls', /stick|d-pad/i)
+  await press(page, 0)
+  await page.locator('#practiceStart:focus').waitFor()
+  await press(page, 0)
+  await play(page, 'stars')
+  await page.evaluate(() => { testPad.axes[0] = -1 })
+  await page.waitForFunction(() => getParty().players[0].vx < -2)
+  await prompt(page, '#moveHint', /stick|d-pad/i)
+  await press(page, 0)
+  await page.waitForFunction(() => getParty().players[0].cooldown > 0)
+  await page.evaluate(() => { testPad.connected = false })
+  await mode(page, 'keyboard')
+  await prompt(page, '#moveHint', /wasd|arrow/i)
+  await page.waitForFunction(() => getParty().players[0].vx === 0)
+  await page.keyboard.down('d')
+  await page.waitForFunction(() => getParty().players[0].vx > 2)
+  await page.keyboard.up('d')
+}
+
+async function hybrid(page) {
+  await page.tap('#practice')
+  await practice(page, 'balloon', true)
+  await fit(page, 'alternate', '#alt,#action,#scores,#exit,#cue')
+  await page.tap('#action')
+  await score(page, 1)
+  await page.tap('#alt')
+  await score(page, 2)
+  await page.keyboard.press('Space')
+  await mode(page, 'keyboard')
+  await prompt(page, '#alt', /enter/i)
+  await score(page, 3)
+  await page.keyboard.press('Enter')
+  await score(page, 4)
+  await page.mouse.click(400, 380)
+  await mode(page, 'mouse')
+  await prompt(page, '#alt', /right click/i)
+  await score(page, 5)
+  await page.mouse.click(400, 380, { button: 'right' })
+  await score(page, 6)
+  await press(page, 0)
+  await mode(page, 'gamepad')
+  await prompt(page, '#alt', /\bB\b/i)
+  await score(page, 7)
+  await press(page, 1)
+  await score(page, 8)
+  await page.locator('#again').waitFor({ timeout: 25_000 })
+  await fit(page, 'results', '#result,#totals,#again,#home,#finishHint')
+  await press(page, 0)
+  await play(page, 'balloon')
+  await score(page, 0)
+  await page.tap('#action')
+  await mode(page, 'touch')
+  await score(page, 1)
+}
+
+async function phone(page) {
+  await mode(page, 'touch')
+  await page.tap('#solo')
+  await fit(page, 'drop', '[data-choice="0"],[data-choice="1"],#exit')
+  await page.tap('[data-choice="0"]')
+  await page.tap('#roll')
+  await page.waitForFunction(() => getParty().board.die[0] > 0)
+  await page.tap('#exit')
+  await page.tap('#practice')
+  await practice(page, 'fishing', true)
+  await fit(page, 'move', '#action,#moveHint,#exit,#scores')
+  await page.keyboard.press('ArrowUp')
+  await mode(page, 'keyboard')
+  const session = await page.context().newCDPSession(page)
+  const touch = (type, touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
+  await touch('touchStart', [{ x: 70, y: 325 }])
+  await touch('touchMove', [{ x: 20, y: 325 }])
+  await mode(page, 'touch')
+  await prompt(page, '#moveHint', /drag/i)
+  await page.locator('#stick').waitFor()
+  await page.waitForFunction(() => getParty().players[0].vx < -2)
+  await touch('touchCancel', [])
+  await page.locator('#stick').waitFor({ state: 'hidden' })
+  await page.waitForFunction(() => getParty().players[0].vx === 0)
+  await page.tap('#exit')
+  await page.setViewportSize({ width: 640, height: 360 })
+  await practice(page, 'echo', true)
+  await fit(page, 'echo', '#action,#alt,#exit,#scores,#cue')
+  await prompt(page, '#action', /sun/i)
+  await prompt(page, '#alt', /moon/i)
+  const code = await page.evaluate(() => getParty().code)
+  assert.ok(code.some((symbol, i) => symbol === code[i - 1]), 'Echo should exercise a repeated symbol')
+  await page.waitForFunction(() => !getParty().showing)
+  for (const [index, symbol] of code.entries()) {
+    await page.tap(symbol ? '#alt' : '#action')
+    await score(page, index + 1)
+  }
+}
+
+async function desktop(page) {
+  await page.click('#local')
+  await page.keyboard.press('a')
+  await page.keyboard.press('9')
+  await prompt(page, '#roll', /space/i)
+  await prompt(page, '#roll2', /enter/i)
+  assert.deepEqual(await page.evaluate(() => getParty().board.votes.slice(0, 2)), [0, 1])
+  await page.keyboard.press('Space')
+  await page.waitForFunction(() => getParty().board.die[0] && !getParty().board.die[1])
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => getParty().board.die[1] > 0)
+  await page.keyboard.press('Escape')
+  await page.click('#practice')
+  assert.equal(await page.locator('[data-practice-round]').count(), games.length)
+  for (const { id, control } of games) {
+    if (['fishing', 'balloon', 'echo'].includes(id)) continue // exercised on touch
+    console.log('Practicing', id)
+    await practice(page, id)
+    if (id === 'relay') {
+      for (const target of ['cells', 'docks']) {
+        await page.waitForFunction(target => {
+          const state = getParty()
+          const player = state.players[0], goal = state[target][1]
+          const dx = goal.x - player.x, dz = goal.z - player.z
+          const arrived = Math.hypot(dx, dz) < .7
+          const speed = Math.max(1.6, Math.hypot(dx, dz))
+          testPad.axes = arrived ? [0, 0] : [dx / speed, dz / speed]
+          return arrived
+        }, target)
+        await press(page, 0)
+        if (target === 'cells') {
+          await page.waitForFunction(() => getParty().players[0].carry)
+          await prompt(page, '#action', /drop/i)
+        } else await score(page, 1)
+      }
+    } else if (control === 'move' || control === 'steer') {
+      await prompt(page, '#moveHint', /point|mouse/i)
+      await page.mouse.move(60, 360)
+      await page.waitForFunction(() => getParty().players[0].vx < -1)
+      if (control === 'move') {
+        await page.mouse.click(60, 360)
+        await page.waitForFunction(() => getParty().players[0].cooldown > 0)
+      }
+    } else if (id === 'dance') {
+      // Only tap on the illuminated beat. A missed beat leaves the same side lit next time.
+      for (const [side, key, target] of [['action', 'Space', 1], ['alt', 'Enter', 2]]) {
+        for (let attempt = 0; attempt < 4; attempt++) {
+          await page.locator('#' + side + '.next').waitFor()
+          await page.keyboard.press(key)
+          await page.locator('#' + side + '.next').waitFor({ state: 'hidden' })
+          if (await page.evaluate(() => getParty().players[0].score) === target) break
+        }
+        await score(page, target)
+      }
+    } else {
+      if (id === 'signals') await page.waitForFunction(() => getParty().green && getParty().progress < .4)
+      if (id === 'precision') await page.waitForFunction(() => Math.abs(getParty().needle - getParty().bull) < .06)
+      await page.keyboard.press('Space')
+      if (id === 'signals') await score(page, 1)
+      else if (id === 'runner') await page.waitForFunction(() => getParty().players[0].y > 0)
+      else await page.waitForFunction(() => getParty().players[0].cooldown > 0)
+    }
+    await page.keyboard.press('Escape')
+    await page.locator('#practiceGuide').waitFor()
+  }
+}
+
+try {
+  await run('Controller', 1280, 720, false, controller)
+  await run('Phone', 360, 640, true, phone)
+  await run('Tablet', 1024, 768, true, hybrid)
+  await run('Desktop', 1366, 768, false, desktop)
+} finally {
+  await browser.close()
+}

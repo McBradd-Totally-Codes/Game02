@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { games } from '../site/catalog.js'
-import { createParty, stepParty } from '../site/game.js'
+import { beatOpen } from '../site/events.js'
+import { createParty, createPractice, jumpCue, stepParty } from '../site/game.js'
 import { drops, finish } from '../site/planet.js'
 
 const tick = 1 / 60
@@ -56,6 +57,8 @@ function game(round, humans = 2) {
 }
 {
   const state = game(6)
+  assert.equal(state.it, state.board.order.find(i => i < state.humans))
+  state.it = 0
   const [p, rival] = state.players
   Object.assign(rival, { x: p.x + 1, z: p.z, shield: 0 })
   play(state, [{ action: true }])
@@ -73,12 +76,15 @@ function game(round, humans = 2) {
 {
   const state = game(8)
   const p = state.players[0]
+  assert.equal(beatOpen(state, p), false)
   until(state, () => state.beat > .4)
   play(state, [{ action: true }])
   assert.equal(p.score, 0)
   until(state, () => state.beat > .85)
+  assert.equal(beatOpen(state, p), true)
   play(state, [{ action: true }])
   assert.equal(p.score, 1)
+  assert.equal(beatOpen(state, p), false)
   until(state, () => state.beat < .25)
   until(state, () => state.beat > .85)
   play(state, [{ alt: true }])
@@ -96,6 +102,103 @@ for (const round of [0, 1]) {
 }
 console.log('Eight event mechanics passed')
 
+assert.throws(() => createPractice('missing'), RangeError)
+assert.throws(() => createPractice('stars', 9), RangeError)
+assert.equal(new Set(games.map(g => g.id)).size, games.length)
+for (const [round, entry] of games.entries()) {
+  assert.equal(entry.targets.length, 8)
+  assert.ok(entry.targets.every(n => Number.isInteger(n) && n > 0))
+  for (const humans of [1, 2, 4, 8]) {
+    const s = createPractice(entry.id, humans)
+    assert.equal(s.practice, true)
+    assert.equal(s.id, entry.id)
+    assert.equal(s.local, humans === 2)
+    assert.equal(s.humans, humans)
+    assert.equal(s.players.length, Math.max(4, humans))
+    assert.deepEqual(s.lineup, [round])
+    assert.equal(s.phase, 'ready')
+    assert.equal(s.remaining, 3)
+    until(s, () => s.phase === 'play')
+    assert.equal(s.remaining, 14)
+    assert.equal(s.targets[round], entry.targets[humans - 1])
+    for (let f = 0; f < 840; f++) {
+      assert.equal(s.phase, 'play')
+      play(s, [{ x: 1, z: 0, action: f % 24 === 0, alt: f % 24 === 12 }])
+    }
+    assert.equal(s.phase, 'final')
+    assert.equal(s.fuel, 0)
+    assert.equal(s.done.filter(Boolean).length, 1)
+    assert.ok(s.done[round])
+    assert.ok(s.players.every(p => !p.points && !p.bonus && !p.laps && !p.node))
+    const best = Math.max(...s.players.map(p => p.score))
+    assert.deepEqual(s.winners, s.players.flatMap((p, i) => p.score === best ? [i] : []))
+    const result = JSON.stringify(s)
+    play(s, [{ action: true }])
+    assert.equal(JSON.stringify(s), result)
+    assert.deepEqual(JSON.parse(result), s)
+  }
+}
+console.log('Practice countdown, scores, ties and frozen results passed for every game')
+
+// Respond to the first visible jump prompt on each pass. No early or duplicate hits.
+for (const size of [4, 5, 6, 7, 8]) {
+  for (const id of ['laser', 'runner']) {
+    const s = createPractice(id, size)
+    until(s, () => s.phase === 'play')
+    while (s.phase === 'play') play(s, s.players.map(p => ({ action: jumpCue(s, p) })))
+    assert.deepEqual(s.players.map(p => p.score), Array(size).fill(id === 'laser' ? 6 : 11))
+    assert.ok(s.lit[s.round])
+    assert.deepEqual(s.winners, s.players.map((_, i) => i))
+  }
+}
+
+{
+  const s = game(0, 4)
+  const [p] = s.players
+  s.stars = [{ x: p.x + 1.8, z: p.z }]
+  play(s, [{ action: true, x: 1 }])
+  until(s, () => !p.dash)
+  assert.ok(p.score >= 1 && p.cooldown)
+}
+{
+  const s = game(2, 4)
+  const [p, rival] = s.players
+  Object.assign(p, { x: 2, z: 0 })
+  Object.assign(rival, { x: 3.3, z: 0 })
+  play(s, [{ action: true, x: 1 }])
+  until(s, () => rival.out)
+  assert.equal(p.score, 1)
+  assert.equal(rival.score, 0)
+  assert.ok(s.lit[s.round])
+  p.x = 7
+  play(s)
+  assert.equal(p.score, 0)
+  assert.ok(s.lit[s.round])
+}
+{
+  const s = game(3, 4)
+  const before = structuredClone(s.fish)
+  play(s)
+  s.fish.forEach((fish, i) => assert.ok(Math.hypot(fish.x - before[i].x, fish.z - before[i].z) < .1))
+  const fish = s.fish[0]
+  s.players[0].x = s.players[1].x = fish.x
+  s.players[0].z = s.players[1].z = fish.z
+  s.board.order = [1, 0, 2, 3]
+  play(s, [{ action: true }, { action: true }])
+  assert.deepEqual(s.players.map(p => p.score), [0, 1, 0, 0])
+}
+{
+  const s = game(6, 4)
+  assert.equal(s.it, s.board.captain)
+  s.it = 0
+  const [p, far, near] = s.players
+  Object.assign(far, { x: p.x + 1.45, z: p.z })
+  Object.assign(near, { x: p.x + .9, z: p.z })
+  play(s, Array(4).fill({ action: true }))
+  assert.equal(s.it, 2)
+  assert.deepEqual(s.players.map(p => p.score), [1, 0, 0, 0])
+}
+console.log('Jump cues, dash scoring, knockouts, simultaneous catches and nearest tags passed')
 
 function mission(humans) {
   const s = createParty(humans === 1, [], 0, humans)
@@ -104,15 +207,23 @@ function mission(humans) {
   const count = Math.max(4, humans)
   assert.equal(s.players.length, count)
   assert.deepEqual(s.targets, games.map(game => game.targets[humans - 1]))
-  assert.equal(new Set(s.lineup).size, 11)
+  assert.equal(new Set(s.lineup).size, games.length)
+  assert.equal(s.fuelGoal, Math.round((20 + Math.max(0, humans - 4) * 2) * games.length / 11))
   assert.equal(s.board.captain, s.board.order[0])
   assert.equal(s.board.initiative[s.board.captain], Math.max(...s.board.initiative))
   play(s, input)
   for (let i = 0; i < humans; i++) assert.equal(s.players[i].node, drops[i % 2])
-  for (let leg = 0; leg < 11; leg++) {
+  for (let leg = 0; leg < games.length; leg++) {
     assert.equal(s.leg, leg)
     assert.equal(s.round, s.lineup[leg])
     assert.equal(s.done[s.round], false)
+    assert.equal(s.phase, 'board')
+    assert.equal(s.id, games[s.round].id)
+    for (const key of ['stars', 'fish', 'gates', 'outline', 'zones', 'cells', 'docks', 'code', 'pads']) {
+      assert.ok(!(key in s), 'Board retained ' + key)
+    }
+    assert.ok(s.players.every(p => !('answers' in p) && !('aim' in p)))
+    assert.deepEqual(JSON.parse(JSON.stringify(s)), s)
     const bonus = s.players.map(p => p.bonus)
     until(s, () => s.phase === 'play', input)
     assert.equal(s.id, games[s.round].id)
@@ -142,7 +253,11 @@ function mission(humans) {
       assert.ok(Number.isFinite(p.x + p.y + p.z + p.score))
     })
     assert.deepEqual(JSON.parse(JSON.stringify(s)), s)
-    if (s.phase === 'break') until(s, () => s.phase === 'board')
+    if (s.phase === 'break') {
+      const standings = s.players.map(({ score, points, bonus, laps, node }) => ({ score, points, bonus, laps, node }))
+      until(s, () => s.phase === 'board')
+      assert.deepEqual(s.players.map(({ score, points, bonus, laps, node }) => ({ score, points, bonus, laps, node })), standings)
+    }
   }
   assert.equal(s.phase, 'final')
   assert.ok(s.done.every(Boolean) && s.winners.length)
@@ -170,7 +285,7 @@ for (let humans = 1; humans <= 8; humans++) {
   play(laser, input)
   for (let i = 0; i < humans; i++) assert.equal(laser.players[i].y > 0, i === humans - 1)
 }
-console.log('All eleven rounds, bot fill, rematches and scores passed for every crew size')
+console.log('All ' + games.length + ' rounds, bot fill, rematches and scores passed for every crew size')
 
 function route(start, die) {
   const s = createParty(false, [], 0, 4)
@@ -213,7 +328,9 @@ function route(start, die) {
 {
   const s = createParty(false, [], 0, 8)
   s.seed = 42
-  until(s, () => s.phase === 'final', [], 60 * 120 * games.length)
+  // Each step can have a core or shop stop followed by a fork for another pilot.
+  const timeout = 8 + games.length * (8 + .8 + 7 * (16 + .27) + 2 + 3 + 14 + 3)
+  until(s, () => s.phase === 'final', [], Math.ceil(timeout / tick))
   assert.ok(s.done.every(Boolean))
   assert.equal(s.success, s.launch && s.fuel >= s.fuelGoal)
 }

@@ -263,7 +263,7 @@ With Playwright and Chromium installed, run `node tests/board.mjs http://localho
 
 With Playwright and Chromium installed, run `node tests/inputs.mjs http://localhost:8000/` to check practice filters, rules, input switching and layout on desktop, phone and tablet, including an emulated gamepad. Run `node tests/inputs.mjs http://localhost:8000/ events` to check just Survival, Sport and Puzzle. Run `node tests/inputs.mjs http://localhost:8000/ expeditions` to check just Rescue, Tactics and Racing on desktop, phone and tablet. Run `node tests/inputs.mjs http://localhost:8000/ partners` to check Partners, Showdown and Instinct.
 
-Run `node tests/inputs.mjs http://localhost:8000/ objectives` to check Fieldwork, Finals and Squads.
+Run `node tests/inputs.mjs http://localhost:8000/ objectives` to check Fieldwork, Finals and Squads. Run `node tests/inputs.mjs http://localhost:8000/ objectives-pad` to play scored rounds with an emulated standard gamepad.
 
 Run `node tests/swap-jobs.mjs http://localhost:8000/` to check Swap jobs and Replay in solo Squad Practice.
 

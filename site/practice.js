@@ -25,6 +25,9 @@ const groups = {
   fieldwork: ['Fieldwork', 'M12 1a11 11 0 1 0 .01 0M12 4a8 8 0 1 1-.01 0M18 6l-4 8-8 4 4-8Z'],
   finals: ['Finals', 'M2 2h3v20H2ZM6 3h16l-5 5 5 5H6Z'],
   squads: ['Squads', 'M2 3h5v6h10V3h5v9l-10 10L2 12ZM8 12l4 4 4-4Z'],
+  tremors: ['Tremors', 'M1 11h5l3-10 5 16 2-6h7v3h-5l-4 10L9 9l-1 5H1Z'],
+  trials: ['Trials', 'M12 1a11 11 0 1 0 .01 0M12 4a8 8 0 1 1-.01 0M12 7a5 5 0 1 0 .01 0M12 10a2 2 0 1 1-.01 0'],
+  outposts: ['Outposts', 'M3 6h3v3h4V6h4v3h4V6h3v6l-2 2v8h-5v-5a2 2 0 0 0-4 0v5H5v-8l-2-2ZM11 1l9 2-9 2Z'],
   classic: ['Classics', 'M12 1l3.5 7 7.5 1-5.5 5.5 1.5 8L12 19l-7 3.5 1.5-8L1 9l7.5-1Z']
 }
 

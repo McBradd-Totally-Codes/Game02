@@ -12,6 +12,8 @@ import { uncoupleNow } from './challenges/racing.js'
 import { canWind, throwNow } from './challenges/showdown.js'
 import { role, swapJobs, trimOpen, valveOpen } from './challenges/squads.js'
 import { nextGap } from './challenges/finals.js'
+import { createTiming, usesTiming } from './challenges/timing.js'
+import { createPrediction, usesPrediction } from './challenges/predict.js'
 import { mountBoard, results, stakes } from './board-ui.js'
 import { pilotResult, roundTitle, teamLabel } from './round-results.js'
 
@@ -28,6 +30,23 @@ let room, party, seat, inputs, pending, humans
 let last, elapsed, sinceSync, phase
 const rematch = new Set()
 const shared = () => !!party && !room && humans === 2
+const localSeats = () => shared() ? [0, 1] : [seat]
+const timing = createTiming()
+const prediction = createPrediction(timing)
+let displayed
+
+function resetTiming() {
+  timing.reset()
+  prediction.reset()
+  displayed = null
+}
+
+function forward(index, packet) {
+  if (!packet) return
+  prediction.record(index, packet)
+  if (seat) room.send(packet)
+  else timing.receive(party, index, packet)
+}
 const tick = 1 / 60
 const active = () => party && party.phase !== 'final'
 export const getParty = () => structuredClone(party)
@@ -63,6 +82,10 @@ function challengeTurn(index) {
 // Clock the local cue after its first draw. Network receipt alone doesn't
 // raise the fin. A pre-cue press stays a false start even if delivered late.
 function recordPresentation() {
+  if (usesTiming(party) && !document.hidden) {
+    const now = performance.now()
+    for (const i of localSeats()) forward(i, timing.present(party, i, inputs[i], now))
+  }
   if (party.phase === 'play' && singlePress.has(party.id)) {
     for (const i of shared() ? [0, 1] : [seat]) {
       const team = party.event.teams?.[party.players[i].crew]
@@ -77,7 +100,7 @@ function recordPresentation() {
   }
 }
 
-function timing(index, packet) {
+function pressTiming(index, packet) {
   if (party.id === 'snail' || party.id === 'lung') {
     return { observedAge: packet ? packet.observedAge ?? null : presented[index].age }
   }
@@ -112,7 +135,9 @@ const controls = createControls({
   point(x, y) {
     const target = groundPoint(canvas, x, y)
     if (!target) return
-    const player = party.players[seat]
+    // The fitted view measures Spritz from the hub and Caliper from the
+    // selected dish. Inlay and the two crossings follow the local preview.
+    const player = displayed?.id === party.id ? displayed.players[seat] : party.players[seat]
     const dx = target.x - player.x, dz = games[party.round].horizontal ? 0 : target.z - player.z
     if (Math.hypot(dx, dz) < (squad.has(party.id) ? .8 : .12)) return { x: 0, z: 0 }
     return { x: dx * 2, z: dz * 2 }
@@ -194,6 +219,7 @@ function show(id, visible) {
 function menu(error = '') {
   circuit.hide()
   controls.reset()
+  resetTiming()
   room?.close()
   room = party = null
   document.activeElement.blur()
@@ -210,6 +236,7 @@ function menu(error = '') {
 
 function openPractice(round) {
   controls.reset()
+  resetTiming()
   party = null
   show('party', false)
   show('menu', false)
@@ -276,6 +303,8 @@ function connect(code = '') {
       } else if (!seat && active() && message.type === 'input') {
         const remote = inputs[sender]
         if (!sender || !remote) return
+        if (usesTiming(party)) return timing.receive(party, sender, message)
+        if (message.roundId != null) return
         if (message.decision !== decision(sender)) return
         if (party.phase === 'board') {
           if (party.board.stage === 'roll') {
@@ -322,6 +351,7 @@ function start(state) {
   canvas.dispatchEvent(new Event('voyagestart'))
   document.activeElement.blur()
   controls.reset()
+  resetTiming()
   phase = null
   inputs = Array.from({ length: humans }, neutral)
   pending = inputs.map(() => [])
@@ -515,7 +545,10 @@ function hints(device = controls.device) {
 
 function changePhase() {
   phase = party.phase
-  if (phase !== 'play') controls.reset()
+  if (phase !== 'play') {
+    controls.reset()
+    resetTiming()
+  }
   previous = null
   if (phase === 'play') sweep(390, 830, .27, 'triangle')
   if (phase === 'break' || phase === 'final') sweep(850, 480, .54, 'triangle')
@@ -539,6 +572,7 @@ function changePhase() {
   show('exit', !final)
   if (scores) podium(final)
   const {title, goal} = games[party.round]
+  $('party').dataset.game = party.id
   show('duo', shared())
   $('cue').textContent = ''
   $('title').textContent = title
@@ -650,6 +684,48 @@ function claimExpired() {
   return fin && fin.token === party.event.token && performance.now() - fin.at > 1000
 }
 
+// Draw prompts from the same local clock and pose as the playfield. Keep
+// early presses available during the wait so they count on every device.
+function timedGuide(view) {
+  const { id, event: e, players } = view
+  const duel = id === 'whisker'
+  const contest = duel || id === 'spritz'
+  function available(p) {
+    if (e.done || p.out || e.phase === 'transit' || e.phase === 'reveal') return false
+    if (contest) return !p.locked
+    if (id === 'knuckle') return !p.planted && e.time - p.hop * 1.2 < .84
+    if (id === 'gondola') return !p.finish && !p.fallen && p.jump == null
+    if (id === 'tiller') {
+      const team = e.teams[p.crew]
+      return !team.finish && p.pump <= team.wave * 84
+    }
+    if (id === 'warren') return !e.teams[p.crew].breach && !p.cooldown
+    return true
+  }
+  const timely = i => available(players[i]) && (duel ? e.phase === 'live' :
+    ['Plant', 'Jump!', 'Pump!', 'Prune!', 'Spray!'].includes(challengeCue(view, i, false)))
+  const pilot = players[seat]
+  $('action').disabled = !available(pilot)
+  $('alt').disabled = !duel || !available(pilot)
+  $('action').classList.toggle('next', timely(seat) && (!duel || e.bend === 0))
+  $('alt').classList.toggle('next', duel && timely(seat) && e.bend === 1)
+  if (shared()) {
+    $('keys1').classList.toggle('next', timely(0))
+    $('keys2').classList.toggle('next', timely(1))
+  }
+  const team = e.teams?.[pilot.crew]
+  const spectator = !shared() && (pilot.out || e.done || pilot.fallen || pilot.caught || pilot.finish ||
+    team?.finish || team?.breach)
+  $('controls').classList.toggle('spectator', !!spectator)
+  let cue = challengeCue(view, seat, shared())
+  if (shared() && compactPrompts.matches) cue = cue.replace(' · P2 ', '\nP2 ')
+  writeText('cue', cue)
+  const stop = cue.includes('Warning') || cue.includes('Miss') || cue.includes('Move in!')
+  $('cue').classList.toggle('stop', stop)
+  $('cue').classList.toggle('wait', !stop && !!(spectator || ['cold', 'transit', 'warmup'].includes(e.phase)))
+  show('path', !party.practice && !cue)
+}
+
 function guide(player) {
   const { id, green, it } = party
   if (id === 'choir' || squad.has(id)) {
@@ -728,6 +804,12 @@ function guide(player) {
 }
 
 function teamScore() {
+  if (usesTiming(party)) {
+    const target = 'Team target · ' + party.targets[party.round] + ' pts'
+    const team = party.event.teams?.[party.players[seat].crew]
+    if (team) return teamLabel(party, seat) + ' · Goal ' + party.targets[party.round] + ' pts'
+    if (['gondola', 'vapor', 'inlay', 'caliper'].includes(party.id)) return target
+  }
   const total = party.players.reduce((sum, p) => sum + p.score, 0)
   const lit = party.lit[party.round]
   const team = party.event?.teams?.[party.players[seat].crew]
@@ -739,8 +821,28 @@ function teamScore() {
   return (lit ? '★ ' : '') + group + ' · ' + total + '/' + party.targets[party.round] + ' ' + games[party.round].unit
 }
 
+// The pilot tiles show progress while a private course is underway.
+// Points and fuel remain host-only awards at the end of the course.
+function tileValue(s, p) {
+  if (s.phase === 'play') {
+    if (s.id === 'inlay' || s.id === 'caliper') return p.preview
+    if (s.id === 'gondola') return Math.min(4, p.tray) + '/4'
+    if (s.id === 'vapor') return Math.min(8, Math.floor(-p.z + 1e-8)) + 'm'
+    if (s.id === 'tiller') return Math.floor(s.event.teams[p.crew].distance) + 'm'
+    if (s.id === 'warren') {
+      // Each set bit represents a different root, including in trios.
+      let count = 0
+      for (let cuts = s.event.teams[p.crew].cuts; cuts; cuts &= cuts - 1) count++
+      return count
+    }
+  }
+  return p.score
+}
+
 function paint() {
   if (phase !== party.phase) changePhase()
+  const timed = usesTiming(party)
+  displayed = timed && !document.hidden ? prediction.view(party, localSeats()) : party
   // During the silent count even a hidden, ticking output can announce the time.
   const counting = phase === 'play' && party.id === 'nap' && party.event.phase === 'play'
   const left = Math.ceil(party.remaining)
@@ -758,16 +860,19 @@ function paint() {
   }
   const player = party.players[seat]
   if (!counting) sound(player)
-  if (phase === 'ready' || phase === 'play') guide(player)
+  if (timed) timedGuide(displayed)
+  else if (phase === 'ready' || phase === 'play') guide(player)
   for (let i = 0; !counting && i < party.players.length; i++) {
     const score = $('scores').children[i].firstElementChild
-    score.parentElement.classList.toggle('hollow', party.players[i].helped === false)
-    score.parentElement.classList.toggle('qualified', !!(party.players[i].fitted || party.players[i].reunited))
-    const value = String(party.players[i].score)
+    const p = displayed.players[i]
+    const finished = timed && (p.finish || p.helped && displayed.event.teams[p.crew].finish)
+    score.parentElement.classList.toggle('hollow', p.helped === false || !!(timed && (p.caught || p.fallen)))
+    score.parentElement.classList.toggle('qualified', !!(p.fitted || p.reunited || finished))
+    const value = String(tileValue(displayed, p))
     if (score.textContent !== value) score.textContent = value
   }
   resizeCanvas()
-  drawWorld(canvas, party, seat)
+  drawWorld(canvas, displayed, seat)
   recordPresentation()
 }
 
@@ -794,7 +899,19 @@ function update() {
       }
     }
     const wave = resetWave()
-    stepParty(party, samples, tick)
+    stepParty(party, timing.drain(party) ?? samples, tick)
+    if (timing.sync(party)) {
+      // A long frame may cross the onset of a new cue. Time accumulated
+      // before we could show or send it cannot spend its response window.
+      if (party.event.phase === 'live' && usesPrediction(party.id)) {
+        elapsed = 0
+        last = performance.now()
+      }
+      if (room) {
+        room.send({ type: 'sync', state: party })
+        sinceSync = 0
+      }
+    }
     resetSteering(wave)
     // Flush before a fresh tap for the next wave can join the old queue.
     for (let i = 0; i < pending.length; i++) {
@@ -859,6 +976,7 @@ function move(x, z, index = seat) {
   const nextZ = Math.round(z / scale * 100) / 100
   if (local.x === nextX && local.z === nextZ && !pending[index].length) return
   steer(index, nextX, nextZ)
+  if (usesTiming(party)) return forward(index, timing.capture(index, local))
   if (seat) room.send({ type: 'input', decision: decision(index), turn: challengeTurn(index), ...local })
 }
 
@@ -875,6 +993,7 @@ function canRoll(index) {
 
 function press(key, choice = -1, index = seat, packet) {
   if (!active()) return
+  if (usesTiming(party)) return forward(index, timing.capture(index, inputs[index], key))
   if (party.phase !== 'board' && party.phase !== 'play') return
   if (party.phase === 'play' && games[party.round].control === 'steer') return
   // Check both when the guest presses and when the host receives the tap.
@@ -895,7 +1014,7 @@ function press(key, choice = -1, index = seat, packet) {
       $('alt').disabled = true
     }
   }
-  const report = turn && timing(index, packet)
+  const report = turn && pressTiming(index, packet)
   // Preserve the order of short taps arriving together between host ticks.
   if (!seat && (party.phase === 'play' || canRoll(index)) && key !== 'choice') {
     const aimed = turn && (freshSteer.has(party.id) || party.id === 'lodestone')

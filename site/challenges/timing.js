@@ -1,0 +1,232 @@
+import { games as trials, replayAim } from './trials.js'
+import { games as tremors, direction } from './tremors.js'
+import { games as outposts } from './outposts.js'
+
+const games = new Map([...trials, ...tremors, ...outposts].map(g => [g.id, g]))
+const privateMotion = new Set(['inlay', 'caliper', 'gondola', 'vapor'])
+const windows = { whisker: 90, spritz: 96, vane: 144 }
+const limit = id => privateMotion.has(id) ? 792 : windows[id]
+const tick = seconds => Math.floor(seconds * 60 + 1e-8)
+const transit = 48, tolerance = 1 / 60 + 1e-8
+const live = phase => phase === 'live' || phase === 'transit'
+const contest = id => id === 'whisker' || id === 'spritz'
+export const usesTiming = s => s?.phase === 'play' && games.has(s.id)
+
+function attempt(s, i) {
+  const { id, event: e } = s, p = s.players[i]
+  const wave = id === 'tiller' ? e.teams[p.crew].wave : id === 'knuckle' ? p.hop : e.wave ?? 0
+  const token = privateMotion.has(id) ? e.roundId : e.token ?? null
+  return { roundId: e.roundId, decision: s.leg + '/' + id, turn: id + ':' + wave, wave, token }
+}
+
+function axes(id, { x, z }) {
+  if (games.get(id).horizontal) z = 0
+  const scale = Math.max(1, Math.hypot(x, z))
+  return { x: x / scale, z: z / scale }
+}
+
+// Keep the host's send clock, each local presentation and all input queues
+// out of public snapshots. The host checks elapsed times against receipt
+// bounds, but relies on honest reports of the first visible frame.
+export function createTiming() {
+  let local = [], seats = [], roundId, sent, token, decision
+  function reset() {
+    local = []
+    seats = []
+    roundId = token = sent = decision = undefined
+  }
+
+  function sync(s, now = performance.now()) {
+    if (!usesTiming(s)) {
+      if (roundId) reset()
+      return false
+    }
+    const e = s.event
+    const start = !roundId || roundId !== e.roundId || decision !== s.leg + '/' + s.id
+    if (start) {
+      reset()
+      decision = s.leg + '/' + s.id
+      e.roundId = roundId = crypto.getRandomValues(new Uint32Array(4)).join('-')
+      seats = Array.from({ length: s.humans }, () => ({
+        seq: -1, held: { x: 0, z: 0 }, queue: [], recent: []
+      }))
+    }
+    if (!start && token === e.token) return false
+    if (s.id === 'spritz') for (const lane of seats) lane.held = { x: 0, z: 0 }
+    token = e.token
+    sent = now
+    return true
+  }
+
+  // Draws of the same cue (including replacement sync snapshots) never
+  // restart a clock. A first glimpse during transit cannot start one.
+  function present(s, i, input, now = performance.now()) {
+    if (!usesTiming(s) || !s.event.roundId) {
+      local[i] = undefined
+      return
+    }
+    const { id, event: e } = s, a = attempt(s, i), old = local[i]
+    if (a.roundId === old?.roundId && a.turn === old.turn && a.token === old.token) {
+      old.observedPhase = e.phase
+      return
+    }
+    // A course may already be moving when the tab becomes visible. Start
+    // at the displayed pilot's completed step, while reactions always
+    // measure from the first visible cue.
+    const offset = privateMotion.has(id) ? tick(e.time) * 1000 / 60 : 0
+    local[i] = {
+      ...a, id, observedPhase: e.phase, seq: a.roundId === old?.roundId ? old.seq : 0,
+      at: e.phase === 'live' ? now - offset : null, history: [], stick: id === 'vane' ? axes(id, input) : null
+    }
+    if (id !== 'vane' && id !== 'whisker') {
+      return capture(i, input, undefined, now)
+    }
+  }
+
+  // Local prediction uses the same epoch and emitted edges as the host.
+  function elapsed(i, now = performance.now()) {
+    const v = local[i]
+    return v?.at == null || !live(v.observedPhase) ? null : (now - v.at) / 1000
+  }
+
+  function capture(i, input, key, now = performance.now()) {
+    const v = local[i]
+    if (!v) return
+    const { id, roundId, decision, turn, wave, token, observedPhase, stick } = v
+    const action = key === 'action', alt = key === 'alt', tap = action || alt
+    if (observedPhase === 'reveal' || observedPhase === 'warmup' ||
+      alt && id !== 'whisker' || tap && games.get(id).control === 'steer' ||
+      id === 'whisker' && !tap) return
+    const next = axes(id, input)
+    if (!tap && stick && next.x === stick.x && next.z === stick.z) return
+    v.stick = next
+    const m = { type: 'input', roundId, decision, turn, wave, token, observedPhase,
+      seq: ++v.seq, ...next, action, alt }
+    if (!limit(id)) {
+      // The stick remains live through changing hazards, hops and strokes.
+      // Only taps belong to the particular action window on the screen.
+      if (!tap) {
+        m.turn = id + ':steer'
+        m.wave = null
+      } else if (id === 'knuckle') m.hop = wave
+      return m
+    }
+    if (observedPhase === 'cold') return contest(id) && tap ? m : undefined
+    if (!live(observedPhase) || v.at == null || v.locked != null) return
+    m.response = elapsed(i, now)
+    const t = tick(m.response)
+    if (!Number.isFinite(t) || t < 0 || t >= limit(id)) return
+    if (id === 'vane') {
+      if (direction(stick) === direction(next)) return
+      m.released = direction(next) === -1
+      m.fresh = !m.released
+    }
+    if (id === 'spritz') {
+      if (v.history.at(-1)?.[0] === t) v.history.pop()
+      v.history.push([t, next.x, next.z])
+      if (tap) m.history = v.history.slice()
+    }
+    if (tap && contest(id)) v.locked = now
+    return m
+  }
+
+  function aim(i, now = performance.now()) {
+    const v = local[i]
+    if (v?.id === 'spritz' && v.at != null && live(v.observedPhase)) {
+      return replayAim(v.history, Math.min(1.6, ((v.locked ?? now) - v.at) / 1000))
+    }
+  }
+
+  function receive(s, i, m, now = performance.now()) {
+    const lane = seats[i]
+    if (!usesTiming(s) || !lane || !Number.isInteger(i) || !roundId ||
+      s.event.roundId !== roundId || m?.type !== 'input') return false
+    const { id, event: e } = s, a = attempt(s, i)
+    const { seq, x, z, action, alt, response, observedPhase: phase } = m
+    const steering = !limit(id) && !action && !alt
+    if (m.roundId !== roundId || m.decision !== a.decision ||
+      m.turn !== (steering ? id + ':steer' : a.turn) || m.wave !== (steering ? null : a.wave) ||
+      e.phase === 'reveal' || e.phase === 'warmup' ||
+      !Number.isSafeInteger(seq) || seq <= lane.seq || lane.queue.length >= 128 ||
+      !Number.isFinite(x) || !Number.isFinite(z) || Math.hypot(x, z) > 1 + 1e-8 ||
+      games.get(id).horizontal && z !== 0 || typeof action !== 'boolean' ||
+      typeof alt !== 'boolean' || alt && (action || id !== 'whisker') ||
+      action && games.get(id).control === 'steer' || id === 'whisker' && !action && !alt ||
+      id === 'knuckle' && action && m.hop !== a.wave) return false
+    const age = (now - sent) / 1000
+    if (!Number.isFinite(age) || age < 0) return false
+    if (phase === 'cold') {
+      if (!contest(id) || a.wave !== 0 || !(action || alt) || m.token !== null || response != null ||
+        e.phase !== 'cold' && (!live(e.phase) || age > transit / 60 + tolerance)) return false
+    } else if (limit(id)) {
+      if (!live(phase) || !live(e.phase) || !a.token || m.token !== a.token ||
+        !Number.isFinite(response) || response < 0 || tick(response) >= limit(id) ||
+        response > age + tolerance || age > response + transit / 60 + tolerance) return false
+      if (privateMotion.has(id) && tick(e.time) - tick(response) > transit) return false
+      if (id === 'spritz' && action && (!replayAim(m.history, response) ||
+        m.history.some(([, u, v]) => Math.hypot(u, v) > 1 + 1e-8))) return false
+      if (id === 'vane' && (m.fresh !== (direction(m) >= 0) || m.released !== !m.fresh)) return false
+    } else if (phase !== e.phase || m.token !== a.token || response != null) return false
+
+    // Accept reordered bursts, including late private movement, only when
+    // the sequence and elapsed time agree with both neighbors in this cue.
+    const { recent } = lane
+    const j = recent.findLastIndex(r => r.seq <= seq)
+    const before = recent[j], after = recent[j + 1], time = response ?? -1
+    if (before?.seq === seq || before?.wave === a.wave && before.time > time ||
+      after?.wave === a.wave && after.time < time) return false
+    recent.splice(j + 1, 0, { seq, time, wave: a.wave })
+
+    // Only retain fields used by the simulation, never a guest's seat,
+    // score, additional edges or other client-supplied state.
+    const sample = { seq, x, z, action, alt, turn: m.turn, wave: m.wave,
+      token: m.token, response, observedPhase: phase }
+    if (id === 'knuckle' && action) sample.hop = a.wave
+    if (id === 'vane') Object.assign(sample, { fresh: m.fresh, released: m.released })
+    if (id === 'spritz' && action && live(phase)) sample.history = m.history.map(row => row.slice())
+    lane.queue.push(sample)
+    return true
+  }
+
+  function drain(s) {
+    if (!usesTiming(s) || !roundId || roundId !== s.event.roundId) return null
+    const { id, event: e } = s
+    return seats.map((lane, i) => {
+      const a = attempt(s, i), edges = [], queue = lane.queue
+      lane.queue = []
+      let tap, revision
+      for (const m of queue.sort((l, r) => l.seq - r.seq)) {
+        if (m.wave !== null && a.turn !== m.turn || e.phase === 'reveal' ||
+          a.token !== m.token && m.observedPhase !== 'cold') continue
+        if (privateMotion.has(id)) {
+          if (tick(m.response) > tick(e.time)) lane.queue.push(m)
+          else edges.push(m)
+          continue
+        }
+        if (m.seq <= lane.seq) continue
+        if ((contest(id) && tap) || (m.response != null && tick(m.response) > tick(e.age))) {
+          lane.queue.push(m)
+          continue
+        }
+        lane.seq = m.seq
+        lane.held = { x: m.x, z: m.z }
+        if (m.action || m.alt) tap ??= m
+        if (id === 'vane' && (m.fresh || !revision)) revision = m
+      }
+      if (privateMotion.has(id)) {
+        // Only the most recent 48 steps can still receive corrections.
+        while (lane.recent.length && tick(lane.recent[0].time) + transit <= tick(e.time)) {
+          lane.seq = lane.recent.shift().seq
+        }
+        return { edges }
+      }
+      while (lane.recent.length > 1 && lane.recent[1].seq <= lane.seq) lane.recent.shift()
+      // An empty object activates Vane's direct simulation fallback. An
+      // explicit null token keeps a pre-held direction from committing.
+      if (id === 'vane') return revision ?? { token: null }
+      return tap ?? lane.held
+    })
+  }
+
+  return { sync, present, capture, elapsed, aim, receive, drain, reset }
+}

@@ -30,7 +30,7 @@
         </div>
         <div class="pair extras">
           <button id="local" class="paper">Same device <small>2P · Keyboard</small></button>
-          <button id="practice">
+          <button id="practice" aria-controls="practiceGuide">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg>
             Practice
           </button>
@@ -58,7 +58,7 @@
       <p id="inputHint" class="hint"></p>
     </div>
   </main>
-  <main id="practiceGuide" hidden></main>
+  <main id="practiceGuide" aria-label="Minigame practice" hidden></main>
   <main id="party" hidden>
     <canvas id="stage" aria-label="Chibinauts! Party Patrol"></canvas>
     <header>
@@ -151,8 +151,8 @@
   </main>
   <dialog id="boardRules" aria-labelledby="ruleTitle">
     <form method="dialog"><h2 id="ruleTitle">Board rules</h2><button class="paper">Back</button></form>
-    <p>1–8 players · Pick a tour for solo, shared play or the room you host.</p>
-    <div id="variants"></div>
+    <p>1–8 players · Pick a tour for solo, shared play or the room you host. Full tours play all <span id="tourGameCount"></span> games once. Flash picks five.</p>
+    <div id="variants" role="group" aria-label="Choose a tour"></div>
     <p><strong>Win Mission VIP</strong> by collecting the most solar cores ◆. Pass the gold diamond to buy one for 20 credits, or 12 in Flash. It moves after each sale. Credits break ties, then points. Complete a lap and fill the fuel tank together.</p>
     <p><strong>Minigame rewards</strong> include an extra step for winners. Most games pay by rank, with 10 credits for first. Dew Divers pays each pilot 1 credit per banked drop instead. In red vs blue rounds the side with the higher average earns 3 extra credits each.</p>
     <p><strong>Gear</strong> cycles through your items before you roll. A Dial lets you pick a number. Twin adds a die. Guard blocks one raid or slip. Magnet takes credits. Snare traps your space. Tow moves both wingmates 2 extra steps. Land on the same spot after a Tow for 6 credits each. Visit striped shops to restock.</p>
@@ -168,12 +168,12 @@
       <div>
         <svg id="chartMap" viewBox="0 0 368 238" aria-label="Select a space to inspect it"></svg>
         <p id="spotInfo" aria-live="polite"></p>
+        <p id="mapHint"></p>
       </div>
       <section id="chartGames" aria-label="Minigames this turn"></section>
       <div id="chartList"></div>
     </div>
     <strong>Select a space · $ Shop · P Pip · ◆ Core</strong>
-    <p>← / → Inspect · ↑ / ↓ Scroll</p>
     <p>The lit bridge pays 6 credits on the way through. Exclamation pads shift the next bridge. Landing on a slip, pot, raid or gate switch puts you on Red. Other pads put you on Blue. The higher average wins 3 credits per pilot. Use Gear to choose an item, then Roll to use it.</p>
   </dialog>
 </body>

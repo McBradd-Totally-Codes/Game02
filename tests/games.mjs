@@ -106,8 +106,8 @@ console.log('Eight event mechanics passed')
 assert.throws(() => createPractice('missing'), RangeError)
 assert.throws(() => createPractice('stars', 9), RangeError)
 assert.equal(new Set(games.map(g => g.id)).size, games.length)
-assert.equal(games.length, 81)
-assert.equal(challengeGames.length, 64)
+assert.equal(games.length, 93)
+assert.equal(challengeGames.length, 76)
 // Keep practice indices stable. The Crew game 'rescue' predates the Rescue family.
 const families = {
   brain: ['cache', 'tracker', 'census', 'decoder'],
@@ -125,9 +125,13 @@ const families = {
   instinct: ['customs', 'nap', 'shutter', 'kernels'],
   fieldwork: ['choir', 'dewdrop', 'hem', 'luggage'],
   finals: ['lodestone', 'crackle', 'molt', 'springtail'],
-  squads: ['snail', 'ember', 'lung', 'copper']
+  squads: ['snail', 'ember', 'lung', 'copper'],
+  tremors: ['faultline', 'knuckle', 'gimbal', 'vane'],
+  trials: ['inlay', 'caliper', 'whisker', 'spritz'],
+  outposts: ['gondola', 'vapor', 'tiller', 'warren']
 }
-const additions = [...families.fieldwork, ...families.finals, ...families.squads]
+const additions = [...families.fieldwork, ...families.finals, ...families.squads,
+  ...families.tremors, ...families.trials, ...families.outposts]
 assert.deepEqual(games.slice(17).map(g => g.id), Object.values(families).flat())
 for (const [family, ids] of Object.entries(families)) {
   assert.deepEqual(games.filter(g => familyFor(g.id) === family).map(g => g.id), ids)

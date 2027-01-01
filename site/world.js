@@ -29,10 +29,13 @@ import { props as instinct } from './challenges/instinct-world.js'
 import { props as fieldwork } from './challenges/fieldwork-world.js'
 import { props as finals } from './challenges/finals-world.js'
 import { props as squads } from './challenges/squads-world.js'
+import { props as tremors } from './challenges/tremors-world.js'
+import { props as trials } from './challenges/trials-world.js'
+import { props as outposts } from './challenges/outposts-world.js'
 
 const challengeProps = {
   brain, flight, crew, clash, survival, sport, puzzle, rescue, tactics, racing,
-  partners, showdown, instinct, fieldwork, finals, squads
+  partners, showdown, instinct, fieldwork, finals, squads, tremors, trials, outposts
 }
 const worlds = new WeakMap()
 const viewport = new T.Vector3()
@@ -44,9 +47,12 @@ const laneGames=new Set(['signals','runner','balloon','dance','precision','echo'
 const sharedTargets=new Set([
   'keeper','volley','putt','glacier','sentry','lifeline','maze',
   'crater','spark','keel','lasso','sling','quarry','suds',
-  'choir','dewdrop','lodestone','molt'
+  'choir','dewdrop','lodestone','molt','faultline','knuckle','gimbal'
 ])
-const customStages=new Set(['racing','partners','showdown','instinct','fieldwork','finals','squads'])
+const customStages=new Set([
+  'racing','partners','showdown','instinct','fieldwork','finals','squads',
+  'tremors','trials','outposts'
+])
 const labelsBelow=new Set(['keeper','discus'])
 const arenaColors={
   fishing:0x7fffe7, tag:0xffacfc, runner:0xffb498, dance:0x9036c4, draw:0x574d96,
@@ -209,7 +215,10 @@ export function groundPoint(canvas,clientX,clientY) {
   const x=camera.left+(clientX-rect.left)/rect.width*(camera.right-camera.left)
   const y=camera.top-(clientY-rect.top)/rect.height*(camera.top-camera.bottom)
   // Our camera always looks at the origin and pitches only around X.
-  return {x:x+world.pointerX,z:y/camera.matrixWorld.elements[6]+world.pointerZ}
+  return {
+    x:x*world.pointerSX+world.pointerX,
+    z:y/camera.matrixWorld.elements[6]*world.pointerSZ+world.pointerZ
+  }
 }
 
 // Fit the playable bounds between the actual controls, including the second
@@ -280,9 +289,20 @@ function framePlayfield(canvas,camera,state,id,boardView,seat,t) {
     const shrinking=id==='suds'||id==='lodestone'
     const r=shrinking?Math.max(3.4,state.radius):id==='molt'?5.6:
       family==='instinct'||family==='finals'?5.5:state.radius
-    span=r*2+1.14
-    north=(r-.44)*pitch+lift*(id==='laser'?3.65:2.22)
-    south=r*pitch+.62
+    let rx=r,rz=r
+    if(id==='faultline'){
+      const time=state.event.finishedAt??state.event.time
+      const shrink=(start,duration)=>Math.max(0,Math.min(1,(time-start)/duration))
+      const zoom=5.5-2*shrink(3,.86)-shrink(6,.9)
+      // One axis stays six units across until the last seam closes.
+      // Allow for helmets overhanging that edge, even on narrow screens.
+      const longSide=Math.max(zoom,3.15-shrink(9,.9))
+      rx=state.event.columnFirst?zoom:longSide
+      rz=state.event.columnFirst?longSide:zoom
+    }
+    span=rx*2+1.14
+    north=(rz-.44)*pitch+lift*(id==='laser'?3.65:2.22)
+    south=rz*pitch+.62
   }
   const headroom=lanes?6:17
   const unit=Math.min(w/span,(height-headroom)/(north+south))
@@ -400,6 +420,7 @@ export function drawWorld(canvas,state,localIndex=0) {
   const t=counting?0:performance.now()/1000
   const frame=framePlayfield(canvas,camera,state,id,world.boardView,localIndex,t)
   world.pointerX=world.pointerZ=0
+  world.pointerSX=world.pointerSZ=1
   const {width,view,unit}=frame
   renderer.getSize(viewport)
   if (viewport.x!==w || viewport.y!==h) renderer.setSize(w,h,false)
@@ -433,6 +454,8 @@ export function drawWorld(canvas,state,localIndex=0) {
   // Map a rearranged workbench back to the pilot's simulation coordinates.
   world.pointerX=frame.pointer?.x??0
   world.pointerZ=frame.pointer?.z??0
+  world.pointerSX=frame.pointer?.sx??1
+  world.pointerSZ=frame.pointer?.sz??1
   // Point at the current terrace instead of the plane through the quarry's center.
   if(id==='quarry')world.pointerZ=(frame.pilots[localIndex]?.y??0)*frame.lift/frame.pitch
   const track=id==='glacier'||id==='sentry'
@@ -488,17 +511,21 @@ export function drawWorld(canvas,state,localIndex=0) {
     if(id==='keeper'||id==='volley')feetX+=courtOffset(state,i)
     // Prioritize local pilots in a crowd by moving the model toward the
     // orthographic camera. Its screen position stays anchored to its feet.
-    const depth=crowded&&local?2:0
+    const depth=pose?.depth??(crowded&&local?2:0)
     root.position.set(feetX,feetY+depth*frame.pitch,feetZ+depth*frame.lift)
     root.rotation.y=Math.sin(p.angle)*.84
     body.position.y=.025*Math.sin(t*5+i)+Math.abs(wave)*.111
     body.rotation.z=p.out?t*12:p.stun?.22*Math.sin(t*47):wave*.056
+    if(pose?.lean!==undefined)body.rotation.z=-pose.lean*.22
     body.rotation.x=p.dash?.38:0
     head.rotation.x=id==='maze'?-.92:-.49
     head.rotation.z=Math.sin(t*3+i)*.065
+    let spread=jump>.1||p.out?2.45:p.stun?1.55:.2
+    if(pose?.lean!==undefined)spread=.35+Math.abs(pose.lean)*.42
+    spread+=(pose?.stroke??0)*1.4
     for(const {arm,leg,s} of limbs) {
       arm.rotation.x=s*wave*1.32
-      arm.rotation.z=s*(jump>.1||p.out?2.45:p.stun?1.55:.2)
+      arm.rotation.z=s*spread
       leg.rotation.x=-s*(jump>.2?.805:wave*.95)
     }
     if(id==='motor'||id==='draw'){

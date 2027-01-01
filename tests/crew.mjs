@@ -6,6 +6,7 @@ import { exit, champions } from '../site/circuit.js'
 import { nodes } from '../site/planet.js'
 import { objectives, installLatency, playObjective, checkObjective, checkReset } from './crew-objectives.mjs'
 import { weather, playWeather, checkWeather, checkWeatherReset } from './crew-weather.mjs'
+import { docks, playDocks, checkDocks, checkDockReset, pursuit } from './crew-docks.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 
@@ -19,6 +20,7 @@ export async function voyage(url, count, mode = 'orbit') {
   const browser = await chromium.launch({ args })
   const crew = []
   const attempts = new Set()
+  let pursuitStart, pursuitCount = 0
   const errors = []
   const everyone = fn => Promise.all(crew.map(fn))
   const state = page => page.evaluate(() => getParty())
@@ -109,11 +111,14 @@ export async function voyage(url, count, mode = 'orbit') {
     })
     if (objectives.has(result.id)) await checkObjective(result, everyone)
     if (weather.has(result.id)) await checkWeather(result, everyone)
+    if (docks.has(result.id)) await checkDocks(result, everyone)
     if (result.event?.teams) {
       const teams = result.event.teams
       assert.deepEqual(teams.flatMap(t => t.seats), scores.map((_, i) => i))
       for (const [index, team] of teams.entries()) {
-        assert.equal(team.seats.length, index === teams.length - 1 ? 2 + scores.length % 2 : 2)
+        const size = result.id === 'rebound' ? Math.ceil((scores.length - index) / 2)
+          : index === teams.length - 1 ? 2 + scores.length % 2 : 2
+        assert.equal(team.seats.length, size)
         for (const seat of team.seats) {
           const p = result.players[seat]
           assert.equal(p.crew, index)
@@ -166,6 +171,7 @@ export async function voyage(url, count, mode = 'orbit') {
     const before = await state(host)
     checkReset(before)
     checkWeatherReset(before)
+    checkDockReset(before, pursuitStart, pursuitCount)
     assert.deepEqual(before.board.votes.slice(0, count), crew.map((_, i) => i === count - 1 ? 1 : i % 2))
     if (leg === 0) {
       assert.equal(before.mode, mode)
@@ -730,10 +736,16 @@ export async function voyage(url, count, mode = 'orbit') {
 
   async function challenge(s) {
     const host = crew[0]
-    if (weather.has(s.id)) {
+    if (weather.has(s.id) || docks.has(s.id)) {
       assert.ok(s.event.roundId && !attempts.has(s.event.roundId), s.id + ' needs a fresh round ID')
       attempts.add(s.event.roundId)
-      return playWeather(s, { crew, everyone, press, approach, state })
+      if (pursuit.has(s.id)) {
+        pursuitStart ??= s.pursuitStart
+        assert.equal(s.event.solo, (pursuitStart + pursuitCount) % s.players.length)
+        assert.equal(s.pursuitCount, ++pursuitCount)
+      }
+      const run = weather.has(s.id) ? playWeather : playDocks
+      return run(s, { crew, everyone, press, approach, state })
     }
     if (objectives.has(s.id)) return playObjective(s, { crew, everyone, press, approach, state })
     async function scored(seats = count) {
@@ -1245,6 +1257,7 @@ export async function voyage(url, count, mode = 'orbit') {
     }
     assert.ok(final.done.every(Boolean))
     assert.deepEqual(played, catalog)
+    assert.equal(pursuitCount, pursuit.size)
     assert.equal(final.success, final.launch && final.fuel >= final.fuelGoal)
     assert.ok(final.winners.length > 0)
     assert.deepEqual(final.winners,champions(final))
@@ -1255,6 +1268,7 @@ export async function voyage(url, count, mode = 'orbit') {
     for (const next of await everyone(state)) {
       checkReset(next)
       checkWeatherReset(next)
+      checkDockReset(next, undefined, 0)
       assert.deepEqual(next.players.map(p => p.badge), final.players.map((_, i) => final.winners.includes(i)))
       assert.ok(next.players.every(p => !p.score && !p.points && !p.laps && !p.bonus))
       assert.equal(next.mode, mode)

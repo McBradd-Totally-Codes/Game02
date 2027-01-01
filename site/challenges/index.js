@@ -18,10 +18,14 @@ import * as squads from './squads.js'
 import * as tremors from './tremors.js'
 import * as trials from './trials.js'
 import * as outposts from './outposts.js'
+import * as shipyard from './shipyard.js'
+import * as pursuit from './pursuit.js'
+import * as lifelines from './lifelines.js'
 
 const families = {
   brain, flight, crew, clash, survival, sport, puzzle, rescue, tactics, racing,
-  partners, showdown, instinct, fieldwork, finals, squads, tremors, trials, outposts
+  partners, showdown, instinct, fieldwork, finals, squads, tremors, trials, outposts,
+  shipyard, pursuit, lifelines
 }
 const byId = new Map()
 export const challengeGames = []
@@ -33,6 +37,21 @@ for (const [name, family] of Object.entries(families)) {
 }
 
 export const familyFor = id => byId.get(id)
+
+// Map previews have no event yet. Only override catalog controls once a
+// job has been assigned, and always read the current owner after handoffs.
+const activeFamily = s => s.event && families[familyFor(s.id)]
+export const hasJobs = id => !!families[familyFor(id)]?.swapJobs
+export const role = (s, seat) => activeFamily(s)?.role?.(s, seat) ?? ''
+export const controlsFor = (s, seat) => activeFamily(s)?.controlsFor?.(s, seat) ?? null
+export const actionWave = (s, seat) => activeFamily(s)?.actionWave?.(s, seat) ?? null
+export const swapJobs = s => activeFamily(s)?.swapJobs?.(s) ?? s
+
+// The starting job in solo Practice can differ from the final pilot role.
+export function jobIndex(s) {
+  if (activeFamily(s) === squads) return s.event.teams[0].seats.indexOf(0)
+  return Number(Boolean(s.event?.swapped))
+}
 
 export function setupChallenge(s, random) {
   s.event = {}

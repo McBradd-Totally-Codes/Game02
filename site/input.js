@@ -1,4 +1,4 @@
-import { controlsFor } from './challenges/squads.js'
+import { controlsFor, role } from './challenges/index.js'
 
 const $ = id => document.getElementById(id)
 const direction = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
@@ -41,8 +41,30 @@ export function pilotGame(game, s, seat) {
     const p = s.players[seat]
     if (p.samples >= 2 && !newFork(p)) return { ...game, action: 'Open' }
   }
-  if (['snail', 'ember', 'lung', 'copper'].includes(s.id)) return { ...game, ...controlsFor(s, seat) }
+  const controls = controlsFor(s, seat)
+  if (controls) return { ...game, ...controls, job: role(s, seat) }
   return game
+}
+
+// The guide and Charted ballot precede job assignments. A pilot may
+// change tools mid-round, so these describe only the two starting jobs.
+export function jobActions(game) {
+  return ({
+    chime: ['Cast', 'Tune'], parcelwing: ['Send', 'Stamp'],
+    wake: ['Steer', 'Vent'], glimmer: ['Close', 'Steer'], reefway: ['Surge', 'Steer'],
+    sluice: ['Stretch', 'Fire'], relayreef: ['Pass', 'Receive']
+  })[game.id] ?? Array(2).fill(game.action || 'Steer')
+}
+
+export function jobBindings(game, move, primary) {
+  if (game.control === 'steer') return move
+  return game.control === 'tap' ? primary : move + ' · ' + primary
+}
+
+function preview(game, move, primary) {
+  const actions = jobActions(game)
+  return jobBindings(game, move, primary) + '\n' +
+    game.jobs.map((job, i) => job + ' · ' + actions[i]).join(' / ')
 }
 
 // The map previews both jobs. Once roles are assigned, show each pilot's job.
@@ -55,10 +77,12 @@ export function actionLabel(game, event, index) {
 export function sharedPrompt(game, index, event) {
   const [move, primary, alternate] = index ? [game.horizontal ? 'Left/Right' : 'Arrows', 'Enter', 'Shift'] :
     [game.horizontal ? 'A/D' : 'WASD', 'Space', 'F']
+  if (!event && game.jobs) return preview(game, move, primary)
   const first = !event && game.id === 'copper' ? 'Pass/Shoot' :
     !event && game.id === 'choir' ? 'Listen/Open' : actionLabel(game, event, index)
   const second = game.control === 'echo' ? 'Moon' : game.secondary
   if (game.control === 'watch') return 'Watch'
+  if (game.jobs && first) return (game.control === 'move' ? move + '\n' : '') + first + ' · ' + primary
   if (game.id === 'snore' || game.control === 'move' && [
     'choir', 'dewdrop', 'luggage', 'lodestone', 'molt', 'snail', 'ember', 'copper',
     'knuckle', 'caliper', 'spritz', 'gondola', 'tiller', 'warren'
@@ -75,7 +99,8 @@ export function sharedPrompt(game, index, event) {
 export function prompt(game, device, event, index) {
   const [, primary, alternate] = bindings[device]
   const move = motionHint(game, device)
-  if (game.control === 'watch') return 'Watch for your turn'
+  if (!event && game.jobs) return preview(game, move, primary)
+  if (game.control === 'watch') return game.jobs ? 'Watch the crew' : 'Watch for your turn'
   if (game.id === 'caliper') return move + ' · ' + primary + ' for next dish'
   if (game.id === 'copper' && !event) return move + ' · ' + primary + ' to pass or shoot'
   if (game.id === 'choir' && !event) return move + ' · ' + primary + ' to listen or open'
@@ -367,7 +392,7 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
       if (!pad?.connected || pad.mapping !== 'standard') continue
       const sample = readPad(pad)
       const previous = pads.get(pad.index)
-      sample.waitForNeutral = previous?.waitForNeutral && steering(sample)
+      sample.waitForNeutral = previous?.waitForNeutral && arena() && steering(sample)
       const pressed = i => sample.buttons.includes(i) && !previous?.buttons.includes(i)
       const changed = sample.dir && sample.dir !== previous?.dir
       const moved = Math.hypot(sample.x, sample.z) > .10 &&
@@ -393,6 +418,9 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
         if (pressed(8)) $('mute').click()
         continue
       }
+      // Ignore stale motion, including D-pad changes, even when the pilot
+      // switches to another device. Face buttons are still independent.
+      if (sample.waitForNeutral && !sample.buttons.some(i => i < 12 && pressed(i))) continue
       if (moved || changed || sample.buttons.some(pressed)) {
         currentPad = pad.index
         use('gamepad')
@@ -402,7 +430,7 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
         if (pressed(9)) return back()
         if (pressed(8)) $('mute').click()
         if (arena()) {
-          const wait = sample.waitForNeutral && ['burrow', 'molt', 'vane'].includes(state().id)
+          const wait = sample.waitForNeutral
           move(wait ? 0 : sample.x, wait ? 0 : sample.z)
         }
         if (state().phase === 'board' && pressed(12)) return $('chartButton').click()

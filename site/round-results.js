@@ -1,3 +1,5 @@
+import { role } from './challenges/index.js'
+
 const survival = new Set(['lodestone', 'molt', 'faultline', 'knuckle', 'gimbal', 'vane'])
 const duelRival = (s, seat) => s.players[seat ^ 1] ?? s.event.rival
 
@@ -8,11 +10,55 @@ export function teamLabel(s, seat) {
   return ''
 }
 
+export function jobLabel(s, seat) {
+  const job = role(s, seat)
+  return job.charAt(0).toUpperCase() + job.slice(1)
+}
+
+// Describe the objective even when no eligible pilot earned points.
+export function roundDetail(s) {
+  const e = s.event
+  switch (s.id) {
+    case 'wake':
+    case 'glimmer':
+    case 'reefway': return e.reason
+    case 'sluice': return e.reason + ' · ' + e.goals + '/8 in'
+    case 'chime': return 'Buoys · ' + e.teams.map(t => t.total).join(' / ')
+    case 'parcelwing': return 'Mail value · ' + e.teams.map(t => t.total).join(' / ')
+    case 'bore': return e.first == null ? 'Most cleared · ' + Math.max(...e.teams.map(t => t.chips)) + '/18' :
+      e.teams.filter(t => t.finish).length + '/' + e.teams.length + ' pods free'
+    case 'rebound': return 'Leaks · ' + e.teams.map(t => t.leaks).join(' / ')
+    case 'seedling': return s.players[e.gardener].lost ? 'Seed lost' : s.players[e.gardener].home ?
+      s.players.filter(p => p.home).length + '/' + s.players.length + ' home' : 'Seed missed the arch'
+    case 'relayreef': return e.stolen ? 'Gauge stolen' : e.delivered ? 'Gauge delivered' : 'Time ran out'
+    case 'mothrun': return 'Catches · ' + e.teams.filter(t => t.finish).length + '/' + e.teams.length
+    case 'chorus': return e.total + (e.total === 1 ? ' pearl each' : ' pearls each')
+    default: return ''
+  }
+}
+
 // Describe the pilot's own result independently of the round or VIP winner.
 export function pilotResult(s, seat) {
   const p = s.players[seat]
+  const help = p.helped ? 'Helped' : 'No help'
   if (survival.has(s.id)) return p.out ? (p.score ? 'Last fall' : 'Out') : p.score ? 'Survived' : 'No win'
   switch (s.id) {
+    case 'chime':
+    case 'parcelwing':
+    case 'rebound':
+    case 'bore': return jobLabel(s, seat) + ' · ' + help
+    case 'wake':
+    case 'glimmer':
+    case 'reefway':
+    case 'sluice': {
+      const result = p.parked ? 'Docked' : !p.helped ? 'No help' : p.caught ?
+        (p.score ? 'Caught · Won' : 'Caught') : p.score ? 'Won' : 'Helped'
+      return jobLabel(s, seat) + ' · ' + result
+    }
+    case 'seedling': return jobLabel(s, seat) + ' · ' + (p.home ? 'Home' : p.lost ? 'Stuck' : 'Left behind')
+    case 'relayreef': return (p.slot === 0 ? 'Carrier' : 'Receiver') + ' · ' + help
+    case 'mothrun': return !p.helped ? 'No help' : p.score ? 'Caught moth' : 'Moth escaped'
+    case 'chorus': return p.score ? 'Shared catch' : 'No catch'
     case 'choir': return p.found ? 'Found!' : p.samples + '/3 forks'
     case 'dewdrop': return p.score + (p.score === 1 ? ' drop' : ' drops') + ' · ' + p.lost + ' lost'
     case 'hem': return (p.fitted ? 'Fitted · ' : 'No fit · ') + p.percent
@@ -50,6 +96,18 @@ export function roundTitle(s, pilots, seat, shared) {
     return mine ? 'You’re VIP!' : pilots[first] + ' is VIP!'
   }
   if (!winners.length) return 'No score'
+  if (s.event?.winner === 'solo' || s.event?.winner === 'crew') {
+    const crew = { wake: 'Pumps', glimmer: 'Scouts', reefway: 'Skiffs', sluice: 'Launchers' }[s.id]
+    if (crew) return s.event.winner === 'solo' ? jobLabel(s, s.event.solo) + ' wins!' : crew + ' win!'
+  }
+  if (s.id === 'seedling') return 'Seedling home!'
+  if (s.id === 'relayreef') return 'Pump restored!'
+  if (s.id === 'chorus') return 'Shared catch!'
+  if (s.id === 'mothrun') {
+    const count = s.event.teams.filter(t => t.finish).length
+    return count === 1 ? teamLabel(s, first) + ' caught it!' : count + ' moths caught!'
+  }
+  if (s.id === 'rebound' && s.event.teams[0].leaks === s.event.teams[1].leaks) return 'Docks tied!'
   if (s.id === 'hem' || s.id === 'luggage') {
     const fit = s.id === 'hem'
     const count = s.players.filter(p => fit ? p.fitted : p.reunited).length

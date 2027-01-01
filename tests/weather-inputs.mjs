@@ -9,7 +9,7 @@ export const weatherFamilies = ['tremors', 'trials', 'outposts']
 
 // Drive the ordinary browser controls. Keep the simulated controller on the
 // page's poll cadence and use a second finger to act during a drag.
-async function controls(page, device, press) {
+export async function controls(page, device, press) {
   const read = () => page.evaluate(() => getParty())
   async function until(test) {
     for (;;) {

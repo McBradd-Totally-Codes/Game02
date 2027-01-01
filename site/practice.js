@@ -1,10 +1,11 @@
 import { games } from './catalog.js'
 import { familyFor } from './challenges/index.js'
-import { bindings, prompt } from './input.js'
+import { bindings, jobActions, jobBindings, motionHint, prompt } from './input.js'
 
 export const practiceJobs = {
   snail: ['Driver', 'Sailor'], ember: ['Carrier', 'Escort'],
-  lung: ['Inlet', 'Exhaust'], copper: ['Striker', 'Feeder + Guard']
+  lung: ['Inlet', 'Exhaust'], copper: ['Striker', 'Feeder + Guard'],
+  ...Object.fromEntries(games.filter(game => game.jobs).map(game => [game.id, game.jobs]))
 }
 
 const groups = {
@@ -28,6 +29,9 @@ const groups = {
   tremors: ['Tremors', 'M1 11h5l3-10 5 16 2-6h7v3h-5l-4 10L9 9l-1 5H1Z'],
   trials: ['Trials', 'M12 1a11 11 0 1 0 .01 0M12 4a8 8 0 1 1-.01 0M12 7a5 5 0 1 0 .01 0M12 10a2 2 0 1 1-.01 0'],
   outposts: ['Outposts', 'M3 6h3v3h4V6h4v3h4V6h3v6l-2 2v8h-5v-5a2 2 0 0 0-4 0v5H5v-8l-2-2ZM11 1l9 2-9 2Z'],
+  shipyard: ['Shipyard', 'M5 1h3v12H5zM16 1h3v12h-3zM1 6h22v4H1zM1 15h22l-4 6H5z'],
+  pursuit: ['Pursuit', 'M1 3h6l8 9-8 9H1l8-9ZM10 3h6l8 9-8 9h-6l8-9Z'],
+  lifelines: ['Lifelines', 'M9 2h6v7h7v6h-7v7H9v-7H2V9h7Z'],
   classic: ['Classics', 'M12 1l3.5 7 7.5 1-5.5 5.5 1.5 8L12 19l-7 3.5 1.5-8L1 9l7.5-1Z']
 }
 
@@ -58,6 +62,20 @@ export function ruleFor(game) {
   return game.rule || rules[game.id]
 }
 
+function jobPreview(game, device) {
+  const actions = jobActions(game)
+  const keys = jobBindings(game, motionHint(game, device), bindings[device][1])
+  const helmet = `<svg aria-hidden="true" viewBox="0 0 24 24">
+    <path fill="currentColor" d="M2 13a10 10 0 0 1 20 0v5l-5 4H7l-5-4Z"/>
+    <rect fill="var(--ink)" x="6" y="8" width="16" height="10" rx="5"/>
+    <path fill="none" stroke="white" stroke-width="2" stroke-linecap="round" d="M12 12v2m5-2v2"/>
+  </svg>`
+  const position = i => game.id === 'chorus' ? ' pump' : i ? '' : ' first'
+  return `<span class="jobPair">${game.jobs.map((job, i) =>
+    `<span>${helmet}${job}${position(i)} · ${actions[i]}</span>`).join(' ')}</span>
+    ${keys} · Swap jobs after play`
+}
+
 export function mountPractice({ start, back }) {
   const guide = document.getElementById('practiceGuide')
   guide.innerHTML = `
@@ -79,7 +97,7 @@ export function mountPractice({ start, back }) {
       </div>
       <div class="practiceDetails">
         <div class="practiceInfo" aria-live="polite">
-          <div class="practiceMeta"><span id="practiceFamily"></span>Solo vs 3 bots</div>
+          <div class="practiceMeta"><span id="practiceFamily"></span>Solo with 3 bots</div>
           <h2 id="practiceTitle"></h2>
           <p id="practiceRules"></p>
           <p id="practiceControls"></p>
@@ -117,6 +135,10 @@ export function mountPractice({ start, back }) {
   function setDevice(next) {
     device = bindings[next] ? next : 'keyboard'
     const game = games[selected], jobs = practiceJobs[game.id]
+    if (game.jobs) {
+      hints.innerHTML = jobPreview(game, device)
+      return
+    }
     // The category line is hidden on small screens. Keep the starting
     // assignment with the controls, which stay visible beside Play.
     const first = game.id === 'snail' || game.id === 'ember' ? { ...game, control: 'steer' } : game

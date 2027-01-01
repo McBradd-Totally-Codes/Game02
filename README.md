@@ -1,6 +1,6 @@
 # Chibinauts! Party Patrol
 
-[Play](https://mcbradd-totally-codes.github.io/Game02/) · [Sprint 15](https://github.com/McBradd-Totally-Codes/Game02/milestone/15) · [Backlog](https://github.com/McBradd-Totally-Codes/Game02/issues)
+[Play](https://mcbradd-totally-codes.github.io/Game02/) · [Sprint 16](https://github.com/McBradd-Totally-Codes/Game02/milestone/16) · [Repair Docks](https://github.com/McBradd-Totally-Codes/Game02/issues/33) · [Backlog](https://github.com/McBradd-Totally-Codes/Game02/issues)
 
 Explore one planet with up to eight people. Roll your own die, choose a path at each fork and play a different minigame after every turn. Work together to fuel the rocket while racing for Mission VIP.
 
@@ -12,9 +12,9 @@ Bots bring smaller groups up to four characters. Cat, Rabbit, Fox and Bear make 
 
 ## Practice
 
-Choose **Practice** from the main menu. Browse all 93 minigames in the grid or filter by **Brain**, **Flight**, **Crew**, **Clash**, **Survival**, **Sport**, **Puzzle**, **Rescue**, **Tactics**, **Racing**, **Partners**, **Showdown**, **Instinct**, **Fieldwork**, **Finals**, **Squads**, **Tremors**, **Trials**, **Outposts** or **Classics**. Swipe sideways on the filters to see more on small screens. Select a game to see its rules, scoring and controls. Choose **Play** for a 14-second round against three bots. Practice skips the board and keeps scores separate from your voyage. After the round, choose **Replay** to try again or **Practice** to return to the guide.
+Choose **Practice** from the main menu. Browse all 105 minigames in the grid or filter by **Brain**, **Flight**, **Crew**, **Clash**, **Survival**, **Sport**, **Puzzle**, **Rescue**, **Tactics**, **Racing**, **Partners**, **Showdown**, **Instinct**, **Fieldwork**, **Finals**, **Squads**, **Tremors**, **Trials**, **Outposts**, **Shipyard**, **Pursuit**, **Lifelines** or **Classics**. Swipe sideways on the filters to see more on small screens. Select a game to see its rules, scoring and controls. Choose **Play** for a 14-second round against three bots. Practice skips the board and keeps scores separate from your voyage. After the round, choose **Replay** to try again or **Practice** to return to the guide.
 
-After a solo **Squads** round, choose **Swap jobs** on the results screen to start a fresh round in your partner’s role. **Replay** keeps your current job. To start in the original role, return to **Practice** and choose **Play**. Voyages assign jobs by seat.
+After a solo **Squads** or **Repair Docks** round, choose **Swap jobs** on the results screen to start a fresh round in the other role. In Pursuit this switches sides. In Pearl Chorus it switches your starting cylinder. **Replay** keeps your current job. To start in the original role, return to **Practice** and choose **Play**. In voyages, your seat determines your starting job. The solo role rotates between seats in Pursuit.
 
 ## Exploring Party Planet
 
@@ -26,7 +26,7 @@ The camera follows your pilot and the paths within a roll. It adjusts for Dial, 
 
 ## How to play
 
-Choose a tour in **Board rules** before playing solo, sharing a keyboard or hosting. Guests use the host's tour. Each turn ends in a different 14-second minigame. Orbit, Charted and Wingmates run for 93 turns and use every minigame once. Flash picks five different games from the same lineup. The turn counter and fuel target adjust to your tour.
+Choose a tour in **Board rules** before playing solo, sharing a keyboard or hosting. Guests use the host's tour. Each turn ends in a different 14-second minigame. Orbit, Charted and Wingmates run for 105 turns and use every minigame once. Flash picks five different games from the same lineup. The turn counter and fuel target adjust to your tour.
 
 | Tour | What changes |
 | --- | --- |
@@ -37,7 +37,7 @@ Choose a tour in **Board rules** before playing solo, sharing a keyboard or host
 
 Everyone starts by choosing a drop zone. **A · Palm Bay** puts Pip on your path and the first core four steps away. **B · Reef Cut** puts the core two steps away with a risk of sliding back. The crew uncovers the map as it travels.
 
-Use the controls shown on screen. In solo, practice and online play, the hints follow the input you use. Choose **Same device** for two players sharing a keyboard. In Glacier Run, Sentry Shift, Solar Saves, Keel Keepers, Burrow Ambush, Slipstream Sling, Spindle Sprint, Snore War, Halo Tailor, Sail Snails, Ember Ambulance, Copper Comets, Gondola Gap and Tiller Twins, move only left or right. Use A and D for Cat and the left and right arrows for Rabbit.
+Use the controls shown on screen. In solo, practice and online play, the hints follow the input you use. Choose **Same device** for two players sharing a keyboard. In Glacier Run, Sentry Shift, Solar Saves, Keel Keepers, Burrow Ambush, Slipstream Sling, Spindle Sprint, Snore War, Halo Tailor, Sail Snails, Ember Ambulance, Copper Comets, Gondola Gap, Tiller Twins, Bell Buoys, Kelp Post and all four Pursuit games, move only left or right. Use A and D for Cat and the left and right arrows for Rabbit.
 
 | Input | Drop, fork, stop or vote | Roll | Move or steer | Primary action | Alternate action |
 | --- | --- | --- | --- | --- | --- |
@@ -66,11 +66,11 @@ One pilot must pass the rocket and the crew must fill the tank by the last turn.
 
 | Human players | Orbit, Charted or Wingmates | Flash |
 | --- | --- | --- |
-| 1–4 | 169 fuel | 10 fuel |
-| 5 | 186 fuel | 10 fuel |
-| 6 | 203 fuel | 11 fuel |
-| 7 | 220 fuel | 12 fuel |
-| 8 | 237 fuel | 13 fuel |
+| 1–4 | 191 fuel | 10 fuel |
+| 5 | 210 fuel | 10 fuel |
+| 6 | 229 fuel | 11 fuel |
+| 7 | 248 fuel | 12 fuel |
+| 8 | 267 fuel | 13 fuel |
 
 ### Win Mission VIP
 
@@ -249,7 +249,38 @@ In Gondola Gap and Tiller Twins, finishers in the same 0.4-second time block tie
 - **Tiller Twins**. Tap Pump together once per pulse for extra speed. Lean left or right together toward the inside of each bend to take the shorter line. Skip a pulse to coast if you’re going too fast to avoid scraping. Pump or lean into a bend to help. Earn six points for first, five for a later finish or one per bend cleared if you fall short.
 - **Warren Wardens**. Split up and tap Prune near a root. Wait one second between cuts. A breach ends your crew’s run. Pilots who cut a root earn six points if the nursery stays intact. If every nursery falls, pruners on the last crews to fall earn five.
 
+### Repair Docks
+
+The twelve Repair Docks games last 14 seconds each. Follow the job and action shown for your pilot. On a shared keyboard, read P1 for Cat and P2 for Rabbit. Each pilot’s score counts toward the crew target. Reach it for two fuel on a voyage.
+
+#### Shipyard
+
+Helpers share their team’s score. Adjacent seats form pairs with a final trio for five or seven pilots. In Bell Buoys and Kelp Post, two pilots in a trio alternate tuning or receiving. In Coral Cutters and Dock Sparks, relief pilots take over a tool when it becomes available.
+
+- **Bell Buoys**. Both pilots move to a hollow. The Caster taps Cast. Once the shell lands, the Tuner lines up over it and taps Tune. An early strike breaks the shell. Earn one point per buoy.
+- **Coral Cutters**. The left and right cutters split up and tap Chip at separate seams. Raised seams take three hits. Clear all 18 chips for 20 points in the first finishing 0.4-second interval or 18 later. If you fall short, earn one per chip.
+- **Kelp Post**. The Sender reaches the pod and taps Send within 1.5 seconds. The Receiver catches in the landing ring and taps Stamp there during the last half second of flight or after the catch. Letters earn one point and heavy mail earns two.
+- **Dock Sparks**. The crew splits between two docks. Rear and Forward defenders face up or down and tap Deflect near an incoming spark to choose the return lane. Three leaks sink a dock. Fewer leaks wins five points. A tie earns two.
+
+#### Pursuit
+
+One pilot faces the rest of the crew. Helpers on the winning side earn five points each.
+
+- **Wake Chasers**. The Courier steers through reed gaps and cuts close to the bank to reach the lock. Pumps aim toward the low side and tap Vent once per stroke to catch up.
+- **Glimmer Trap**. The Trapper slides the jaws into place and taps Close 0.8 seconds before a crossing. Each jaw catches one Scout or log. Scouts steer before the first bend. One escape saves all active Scouts.
+- **Reef Runners**. Skiffs must steer into either gap in the first 2.5 seconds, even if they start inside one. Keep steering through all three passes. Coral slows you down. The Interceptor lines up the tow bar and taps Surge once per pass. One escaping Skiff wins for the crew.
+- **Pearl Barrage**. Launchers turn their chutes and tap Fire when loaded. Aim apart to avoid a clash. The Keeper can move to block or tap Stretch early once per volley to catch a shot in flight, even from the center. Four goals from eight pearls win for the Launchers.
+
+#### Lifelines
+
+- **Seed Caravan**. The Gardener and Guides weave through gaps. If you get caught, crawl toward help. A nearby pilot can tap Free within 2.4 seconds. Get home with the Gardener between 8 and 13.5 seconds for five points each.
+- **Relay Reef**. The Carrier aims at a Receiver near a rock tip and taps Pass. Catch the gauge near its landing spot or pick it up after a miss. Dodge the rush and deliver to the pump for five points per helper. Theft costs everyone their score.
+- **Moth Roundup**. Left and Right pilots steer around opposite sides of the hulls. A third pilot covers the center. Block the escape fan and touch the moth with a partner within two body lengths on the opposite side. A catch earns five points per helper.
+- **Pearl Chorus**. Watch the pearls cross the gold band. Use the primary action to Lift once during each tide’s 1.9-second window. Each cylinder rises for 0.6 seconds. When all cylinders first overlap, the crew catches the pearls in the band. Smooth pearls count one and ribbed pearls count two. Everyone shares the total across five tides.
+
 ## Try it out
+
+In **Shipyard**, try Bell Buoys as the Caster. Choose **Swap jobs** to tune instead and wait for the shell to land before tapping Tune. In **Pursuit**, try both sides of Pearl Barrage and check that Fire changes to Stretch when you play as Keeper. In **Lifelines**, watch the five Pearl Chorus results and check that every pilot shares the same total.
 
 In Practice, check that **Tremors**, **Trials** and **Outposts** each show four games. In Vane Whisper, release and steer again when a gust repeats. In Spritz Shift, aim inside the rim before tapping Spray and compare your score with the five trial results. In Tiller Twins, pump in time with your partner and compare your scores. Choose **Replay** to start again.
 
@@ -259,7 +290,7 @@ Choose **Partners** in Practice and check that four games appear. In Fog Flutes,
 
 Choose **Practice** and select Echo Code. Read the rules, then switch from mouse to keyboard and check that the controls change. Play a round and compare your score with the number of symbols you entered correctly. Choose **Replay** and check that the scores reset.
 
-On a phone, choose **Brain** in Practice and check that the grid shows four games. Select Nova Count and check that the rules and Play button are reachable. Tap Lower on the left or Higher on the right. Check that each correct answer adds one point. Return to Practice and choose **All** to check that all 93 games are available.
+On a phone, choose **Brain** in Practice and check that the grid shows four games. Select Nova Count and check that the rules and Play button are reachable. Tap Lower on the left or Higher on the right. Check that each correct answer adds one point. Return to Practice and choose **All** to check that all 105 games are available.
 
 In Practice, check that **Survival**, **Sport** and **Puzzle** each show four games. In Pulse Tide, miss a jump and check that you return for the next heat. In Gale Disc, check that a shorter throw leaves your score unchanged. In Fusion Drop, choose the stack that starts a chain and count one point per merge. Replay each game and check that the score resets.
 
@@ -271,13 +302,13 @@ To test a shared keyboard, choose **Same device**. Press A for Cat and 9 for Rab
 
 To test **Flash**, check the five-turn counter and starting core. Play all five games, then compare the final standings and choose **Rematch**.
 
-To test a full room, choose Orbit and invite seven guests. Wait for **8/8 players** before starting. Check eight independent rolls, play all 93 games and compare the final fuel and VIP standings across devices. Choose **Rematch** on all eight devices and confirm everyone returns to the drop zones together.
+To test a full room, choose Orbit and invite seven guests. Wait for **8/8 players** before starting. Check eight independent rolls, play all 105 games and compare the final fuel and VIP standings across devices. Choose **Rematch** on all eight devices and confirm everyone returns to the drop zones together.
 
 ## Development
 
 Run `python -m http.server 8000 --directory site` and open http://localhost:8000/. Use relative URLs so assets work under /Game02/.
 
-Run `node tests/games.mjs` to simulate all 93 games with one to eight people and a shared keyboard. Check bot fill, scoring, routes, timeouts and rematches.
+Run `node tests/games.mjs` to simulate all 105 games with one to eight people and a shared keyboard. Check bot fill, scoring, routes, timeouts and rematches.
 
 Run `node tests/circuit.mjs` for board decisions and tour variations. Run `node tests/board-view.mjs` for reach and framing from all 33 spaces.
 
@@ -299,9 +330,15 @@ Run `node tests/fieldwork.mjs`, `node tests/finals.mjs` and `node tests/squads.m
 
 Run `node tests/tremors.mjs`, `node tests/trials.mjs` and `node tests/outposts.mjs` to check the twelve weather station games. Run `node tests/timing15.mjs` to check guest timing, aim, tied responses and input across waves.
 
+Run `node tests/shipyard.mjs`, `node tests/pursuit.mjs` and `node tests/lifelines.mjs` to check the twelve Repair Docks games. Run `node tests/timing16.mjs` to compare host and guest inputs with simulated delays in both directions, including Pearl Chorus at different display rates.
+
+Run `node tests/docks-controls.mjs` to check that fresh gamepad inputs register after a round transition.
+
 Run `node tests/packet-size.mjs` to check eight-player Halo Tailor and Soap Skates messages against the bundled PeerJS size limit. This offline check measures serialized JSON before it reaches the WebRTC data channel.
 
 With Playwright and Chromium installed, run `node tests/weather-network.mjs http://localhost:8000/` to check guest inputs, private results and delayed responses in the weather station games. The test skips board travel, records scene data in place of rendering and simulates PeerJS delays. Use the online room checks below for real connections.
+
+With Playwright and Chromium installed, run `node tests/chorus-network.mjs http://localhost:8000/` to check Pearl Chorus with simulated delays of 350 ms each way, late frames and hidden tabs. Check that lifts stay private until the reveal.
 
 Run `node tests/independent-payout.mjs` to check Dew Divers credits in all tours and confirm Practice stays separate.
 
@@ -315,7 +352,9 @@ Run `node tests/inputs.mjs http://localhost:8000/ objectives` to check Fieldwork
 
 Run `node tests/inputs.mjs http://localhost:8000/ weather` to check Tremors, Trials and Outposts with keyboard, mouse and touch on desktop, tablet and phone. Run `node tests/inputs.mjs http://localhost:8000/ weather-pad` to check the same games with an emulated gamepad.
 
-Run `node tests/swap-jobs.mjs http://localhost:8000/` to check Swap jobs and Replay in solo Squad Practice.
+Run `node tests/inputs.mjs http://localhost:8000/ docks` to check the Repair Docks games on desktop, phone and tablet. Run `node tests/inputs.mjs http://localhost:8000/ docks-pad` for the gamepad checks.
+
+Run `node tests/swap-jobs.mjs http://localhost:8000/` to check Swap jobs and Replay in solo Squads and Repair Docks Practice. Add `docks` after the URL to check only the twelve Repair Docks games.
 
 Run `node tests/scout.mjs http://localhost:8000/` to check the Map preview, control hints for both local pilots and the two Charted options before voting.
 

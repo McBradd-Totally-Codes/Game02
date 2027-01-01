@@ -4,6 +4,9 @@
 import assert from 'node:assert/strict'
 import { games } from '../site/catalog.js'
 import { createPractice, stepParty } from '../site/game.js'
+import * as shipyard from '../site/challenges/shipyard.js'
+import * as pursuit from '../site/challenges/pursuit.js'
+import * as lifelines from '../site/challenges/lifelines.js'
 import * as trials from '../site/challenges/trials.js'
 import * as tremors from '../site/challenges/tremors.js'
 import * as outposts from '../site/challenges/outposts.js'
@@ -437,7 +440,8 @@ for (const id of ['knuckle', 'faultline', 'gimbal']) {
 // Exercise the release registry and the ready → play → final transitions.
 // All pre-existing games keep their inputs and unmodified event state.
 const timing = createTiming()
-const timedIds = new Set([...trials.games, ...tremors.games, ...outposts.games].map(g => g.id))
+const timedIds = new Set([trials, tremors, outposts, shipyard, pursuit, lifelines]
+  .flatMap(f => f.games.map(g => g.id)))
 for (const { id } of games) {
   const s = createPractice(id, 2)
   assert.equal(usesTiming({ id, phase: 'board' }), false)
@@ -463,4 +467,4 @@ for (const { id } of games) {
   assert.equal(timing.drain(s), null)
   assert.equal(timing.capture(0, right), undefined)
 }
-console.log('Input timing passed all 12 simulations, 1–8 humans, 350 ms each way and 48-tick transit.')
+console.log('Weather timing passed 12 simulations and checked the full timing registry, 1–8 humans, 350 ms each way and 48-tick transit.')

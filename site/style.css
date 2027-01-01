@@ -206,6 +206,12 @@ body:not([data-input=touch]) #controls small {
 #scores div {display:grid;place-items:center;min-width:4em;padding:.2em .5em}
 #scores b {font-size:1.4em;font-weight:400}
 #scores .mine {outline:3px solid white}
+#scores .pressed {position:relative}
+#scores .pressed::before {
+  content:'';position:absolute;left:50%;top:-.85em;transform:translateX(-50%);
+  border-inline:.48em solid transparent;border-top:.55em solid white;
+  filter:drop-shadow(0 2px 1px var(--ink))
+}
 #scores .hollow {color:var(--player);background:var(--ink);border-color:var(--player)}
 #scores .qualified {position:relative}
 #scores .qualified::after {
@@ -259,6 +265,42 @@ body:not([data-input=touch]) #controls small {
 .roundTeams {display:block;text-wrap:balance;margin-top:.18em}
 .roundTeams span {white-space:nowrap;margin-inline:.4em}
 .roundTeams .mine {color:var(--cyan)}
+.roundDecision {display:block;color:var(--cyan);margin-top:.14em}
+#party.repairDocks #result {font-size:clamp(28px,min(7vmin,8.2vw),84px);text-wrap:balance}
+#party.repairDocks #outcome {max-width:95vw;text-wrap:balance}
+#party.repairDocks:not(.circuitGame) #totals {width:min(94vw,26em);font-size:clamp(14px,2.5vmin,24px)}
+#party.repairDocks:not(.circuitGame) #totals div {text-align:left}
+#party.repairDocks #introHint {text-wrap:balance}
+#party.repairDocks #team {max-width:100%;white-space:normal;text-wrap:balance}
+@media (max-width: 700px) {
+  #party.repairDocks #team {font-size:13px}
+  #party.repairDocks #introHint {font-size:14px}
+  #party.repairDocks #duo div {font-size:13px}
+}
+@media (max-width: 375px) {
+  #party.repairDocks #controls #cue {font-size:13px;padding-inline:.3em}
+  #party.repairDocks #title {font-size:28px}
+  #party.repairDocks #finish button {padding-inline:.45em}
+  #party.repairDocks.largeCrew #scores {font-size:12px}
+  #party.repairDocks #outcome,#party.repairDocks #next {font-size:14px}
+}
+@media (max-height: 390px) and (orientation: landscape) {
+  #party.repairDocks #podium {gap:4px}
+  #party.repairDocks #result {font-size:24px}
+  #party.repairDocks #totals div {padding:.13em .48em}
+  #party.repairDocks #podium p {font-size:13px}
+  #party.repairDocks #intro {gap:3px}
+  #party.repairDocks #count,#party.repairDocks #title {font-size:26px}
+  #party.repairDocks #introHint {font-size:13px}
+  #party.repairDocks #controls #cue {font-size:13px;white-space:pre-line}
+  #party.repairDocks #team {font-size:12px}
+  #party.repairDocks #scores {font-size:13px}
+}
+@media (min-width: 560px) and (max-width: 740px) and (max-height: 480px) {
+  #party.repairDocks #team {max-width:45%}
+  #party.repairDocks #controls #cue {text-wrap:balance}
+  #party.repairDocks.largeCrew #scores {width:min(22em,100vw - 236px)}
+}
 .pilotRecap {display:flex;justify-content:center;flex-wrap:wrap;gap:.1em 1.2em;color:var(--sun);margin-top:.18em}
 #party:not(.circuitGame) #totals {width:min(92vw,19em)}
 #party:not(.circuitGame) #totals div {align-items:center;gap:.5em}

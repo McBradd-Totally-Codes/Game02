@@ -82,8 +82,10 @@ export async function squads({ game, read, until, move, act, miss }) {
         await wait(t => t.wave === wave && (t.first === 'in' ? t.age >= .8 : t.age >= 1.5 && t.out === 'good'))
         await act()
         await wait(t => t.in === 'good')
-        const end = await wait(t => t.phase === 'reveal')
-        if (end.leak) break
+        // The seal persists into the next squeeze. A busy renderer can
+        // skip the entire 150 ms reveal between two sampled frames.
+        const end = await wait(t => t.sealed > sealed || t.leak)
+        assert.equal(end.leak, false, 'Leak on squeeze ' + (wave + 1))
         assert.equal(end.sealed, ++sealed)
       }
     }

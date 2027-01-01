@@ -392,6 +392,11 @@ function replayPractice(swap = false) {
 $('swapJobs').onclick = () => {
   if (soloSquad() && party.phase === 'final') replayPractice(true)
 }
+// A flick on the static results backdrop can swallow the next tap in
+// Chromium. Cancel only that drag and let buttons handle native clicks.
+$('podium').addEventListener('touchmove', event => {
+  if (event.cancelable && event.touches.length === 1 && !event.target.closest('button')) event.preventDefault()
+}, { passive: false })
 $('again').onclick = () => {
   if (party.practice) return replayPractice()
   if (!room) return start()

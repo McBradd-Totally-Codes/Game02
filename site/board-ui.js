@@ -225,6 +225,8 @@ function showMap(s,seat,pilots) {
 
 export function mountBoard(pilots,press) {
   let mode='orbit', current, localSeat
+  const shortLandscape=matchMedia('(orientation:landscape) and (max-height:385px) and (max-width:550px)')
+  const narrow=matchMedia('(max-width:450px)')
   write($('modeName'),'Orbit · '+games.length+' turns')
   const rules=$('boardRules')
   const race=$('race')
@@ -297,8 +299,17 @@ export function mountBoard(pilots,press) {
       const localOffer=b.offers[seat]
       const initiative=b.order.find(i=>b.offers[i]==='core')
       const contested=localOffer==='core' && b.offers.filter(v=>v==='core').length>1
-      write($('task'),contested?'Core · '+pilots[initiative]+' picks first':title)
-      write($('turn'),modes[s.mode][0]+' · '+(s.leg+1)+'/'+s.lineup.length)
+      const task=contested?'Core · '+pilots[initiative]+' picks first':title
+      write($('task'),task)
+      // On short shared screens the task moves into the turn counter.
+      // Leave room for long game titles between the sound and map buttons.
+      const turn=$('turn')
+      const compact=s.local && shortLandscape.matches
+      const label=compact && narrow.matches?
+        ({drop:'Drop zone',roll:b.rolled?'Dice in!':'Roll',move:'Moving',fork:'Route',stop:'Stop',vote:'Vote',land:'Up next'})[b.stage]:task
+      if (s.local && turn.dataset.task!==label) turn.dataset.task=label
+      const prefix=compact?'':modes[s.mode][0]+' · '
+      write(turn,prefix+(s.leg+1)+'/'+s.lineup.length)
       write($('brief'),'◆ '+price(s)+' cr · Fuel '+s.fuel+'/'+s.fuelGoal+' · '+(s.launch?'Lap done':'Reach rocket'))
       if ($('atlas').open && current.phase==='board' && $('atlas').dataset.stage!==b.stage) $('atlas').close()
       const rival=c.flare?'Crater −8 cr':c.carrier>=0?'Pip · '+pilots[c.carrier]:c.finder>=0?'Win Pip next game':c.drone>=0?'Find Pip':'Last roll'

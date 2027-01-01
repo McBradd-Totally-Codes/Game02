@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { games } from '../site/catalog.js'
+import { challengeGames, familyFor } from '../site/challenges/index.js'
 import { beatOpen } from '../site/events.js'
 import { createParty, createPractice, jumpCue, stepParty } from '../site/game.js'
 import { drops, finish } from '../site/planet.js'
@@ -18,7 +19,7 @@ function until(state, condition, input, limit = 1500) {
 }
 
 function game(round, humans = 2) {
-  const state = createParty(humans === 1, [], 0, humans)
+  const state = createParty(humans === 1, [], 'orbit', humans)
   state.seed = 7
   state.round = round
   state.lineup = [round, ...state.lineup.filter(index => index !== round)]
@@ -105,10 +106,13 @@ console.log('Eight event mechanics passed')
 assert.throws(() => createPractice('missing'), RangeError)
 assert.throws(() => createPractice('stars', 9), RangeError)
 assert.equal(new Set(games.map(g => g.id)).size, games.length)
+assert.equal(challengeGames.length, 16)
+assert.equal(games.length, 17 + challengeGames.length)
+assert.deepEqual(games.filter(g => familyFor(g.id)), challengeGames)
 for (const [round, entry] of games.entries()) {
   assert.equal(entry.targets.length, 8)
   assert.ok(entry.targets.every(n => Number.isInteger(n) && n > 0))
-  for (const humans of [1, 2, 4, 8]) {
+  for (let humans = 1; humans <= 8; humans++) {
     const s = createPractice(entry.id, humans)
     assert.equal(s.practice, true)
     assert.equal(s.id, entry.id)
@@ -201,7 +205,7 @@ for (const size of [4, 5, 6, 7, 8]) {
 console.log('Jump cues, dash scoring, knockouts, simultaneous catches and nearest tags passed')
 
 function mission(humans) {
-  const s = createParty(humans === 1, [], 0, humans)
+  const s = createParty(humans === 1, [], 'orbit', humans)
   s.seed = 53
   const input = Array.from({ length: humans }, (_, i) => ({ choice: i % 2, action: true }))
   const count = Math.max(4, humans)
@@ -219,7 +223,7 @@ function mission(humans) {
     assert.equal(s.done[s.round], false)
     assert.equal(s.phase, 'board')
     assert.equal(s.id, games[s.round].id)
-    for (const key of ['stars', 'fish', 'gates', 'outline', 'zones', 'cells', 'docks', 'code', 'pads']) {
+    for (const key of ['stars', 'fish', 'gates', 'outline', 'zones', 'cells', 'docks', 'code', 'pads', 'event']) {
       assert.ok(!(key in s), 'Board retained ' + key)
     }
     assert.ok(s.players.every(p => !('answers' in p) && !('aim' in p)))
@@ -235,6 +239,10 @@ function mission(humans) {
     const points = s.players.map(p => p.points)
     const fuel = s.fuel
     const positions = s.players.map(p => p.node)
+    const challenge = familyFor(s.id)
+    if (challenge) {
+      assert.ok(s.event && s.players.every(p => p.score === 0), s.id + ' should start fresh')
+    }
     let frames = 0
     while (s.phase === 'play' && frames < 850) {
       play(s, input.map((_, seat) => ({
@@ -244,6 +252,11 @@ function mission(humans) {
       frames++
     }
     assert.equal(frames, 840)
+    if (challenge) {
+      const total = s.players.reduce((sum, p) => sum + p.score, 0)
+      assert.ok(s.players.every(p => Number.isInteger(p.score) && p.score >= 0), s.id)
+      assert.equal(s.lit[s.round], total >= s.targets[s.round], s.id + ' team target')
+    }
     assert.deepEqual(s.players.map(p => p.node), positions)
     assert.equal(s.fuel - fuel, s.lit[s.round] ? 2 : 0)
     assert.ok(s.done[s.round])
@@ -265,7 +278,7 @@ function mission(humans) {
   const snapshot = JSON.stringify(s)
   play(s, input)
   assert.equal(JSON.stringify(s), snapshot)
-  const next = createParty(humans === 1, s.winners, 0, humans)
+  const next = createParty(humans === 1, s.winners, 'orbit', humans)
   assert.deepEqual(next.players.map(p => p.badge), s.players.map((_, i) => s.winners.includes(i)))
   assert.equal(next.fuel, 0)
   assert.ok(next.players.every(p => !p.points && !p.laps))
@@ -288,7 +301,7 @@ for (let humans = 1; humans <= 8; humans++) {
 console.log('All ' + games.length + ' rounds, bot fill, rematches and scores passed for every crew size')
 
 function route(start, die) {
-  const s = createParty(false, [], 0, 4)
+  const s = createParty(false, [], 'orbit', 4)
   play(s, Array(4).fill({ choice: 0 }))
   s.players.forEach((p, i) => { p.node = start[i] })
   s.board.die = [...die]
@@ -326,7 +339,7 @@ function route(start, die) {
   assert.ok(s.players.every(p => p.laps === 1 && p.points === 3))
 }
 {
-  const s = createParty(false, [], 0, 8)
+  const s = createParty(false, [], 'orbit', 8)
   s.seed = 42
   // Each step can have a core or shop stop followed by a fork for another pilot.
   const timeout = 8 + games.length * (8 + .8 + 7 * (16 + .27) + 2 + 3 + 14 + 3)

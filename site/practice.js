@@ -1,5 +1,18 @@
 import { games } from './catalog.js'
+import { familyFor } from './challenges/index.js'
 import { bindings, prompt } from './input.js'
+
+const groups = {
+  all: ['All', 'M2 2h9v9H2zM13 2h9v9h-9zM2 13h9v9H2zM13 13h9v9h-9z'],
+  brain: ['Brain', 'M3 5h6a3.2 3.2 0 1 1 6 0h6v6a3.2 3.2 0 1 0 0 6v5H3v-6a3.2 3.2 0 1 0 0-6Z'],
+  flight: ['Flight', 'M1 9 23 1l-8 22-4-10 8-8-10 7Z'],
+  crew: ['Crew', 'M12 2a4 4 0 1 0 .01 0M4 6a3 3 0 1 0 .01 0M20 6a3 3 0 1 0 .01 0M6 22v-4a6 6 0 0 1 12 0v4ZM0 20v-3q0-4 6-4-2 2-2 7Zm24 0v-3q0-4-6-4 2 2 2 7Z'],
+  clash: ['Clash', 'M2 1l5 1 11 12 2-2 2 2-3 3 4 4-2 2-4-4-3 3-2-2 2-2L3 6ZM22 1l-1 5-5 5-3-4 4-5ZM8 13l3 3-1 2 2 2-2 2-3-3-4 4-2-2 4-4-3-3 2-2 2 2Z'],
+  classic: ['Classics', 'M12 1l3.5 7 7.5 1-5.5 5.5 1.5 8L12 19l-7 3.5 1.5-8L1 9l7.5-1Z']
+}
+
+const family = game => familyFor(game.id) || 'classic'
+const badge = key => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${groups[key][1]}"/></svg>${groups[key][0]}`
 
 const rules = {
   stars: 'Run over gold stars for a point each. Dash through a cluster or bump a rival away from the next star.',
@@ -28,29 +41,43 @@ export function mountPractice({ start, back }) {
       <div class="practiceHead">
         <button class="paper" id="practiceBack">Back</button>
         <h2>Practice</h2>
-        <span>Solo vs 3 bots</span>
+        <span id="practiceCount" role="status"></span>
+      </div>
+      <div class="practiceFilters" role="group" aria-label="Filter games">
+        ${Object.keys(groups).map(key => `
+          <button data-practice-filter="${key}">${badge(key)}</button>
+        `).join('')}
       </div>
       <div class="practiceList" role="group" aria-label="Choose a minigame">
         ${games.map((game, index) => `
-          <button data-practice-round="${index}" aria-pressed="false">${game.title}</button>
+          <button data-practice-round="${index}" data-goal="${game.goal}" aria-label="${game.title}" aria-pressed="false">${game.title}</button>
         `).join('')}
       </div>
       <div class="practiceDetails">
-        <div aria-live="polite">
+        <div class="practiceInfo" aria-live="polite">
+          <div class="practiceMeta"><span id="practiceFamily"></span>Solo vs 3 bots</div>
           <h2 id="practiceTitle"></h2>
           <p id="practiceRules"></p>
           <p id="practiceControls"></p>
         </div>
-        <button class="gold" id="practiceStart">Play <small>14 sec</small></button>
+        <button class="gold" id="practiceStart">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3Q5 1 7 2L22 11Q24 12 22 13L7 22Q5 23 5 21Z"/></svg>
+          Play <small>14 sec</small>
+        </button>
       </div>
     </div>`
 
   const buttons = [...guide.querySelectorAll('[data-practice-round]')]
+  const list = guide.querySelector('.practiceList')
+  const filters = [...guide.querySelectorAll('[data-practice-filter]')]
+  const count = guide.querySelector('#practiceCount')
+  const category = guide.querySelector('#practiceFamily')
   const title = guide.querySelector('#practiceTitle')
   const description = guide.querySelector('#practiceRules')
   const hints = guide.querySelector('#practiceControls')
   let selected = 0
   let device = 'keyboard'
+  const navigating = () => device === 'keyboard' || device === 'gamepad'
 
   function setDevice(next) {
     device = bindings[next] ? next : 'keyboard'
@@ -62,24 +89,49 @@ export function mountPractice({ start, back }) {
     selected = round
     buttons[selected].setAttribute('aria-pressed', 'true')
     const game = games[selected]
+    category.innerHTML = badge(family(game))
     title.textContent = game.title
-    description.textContent = rules[game.id]
+    description.textContent = game.rule || rules[game.id]
     setDevice(device)
+    buttons[selected].scrollIntoView({ block: 'nearest' })
   }
 
-  buttons.forEach((button, index) => {
+  function filter(key, round = selected) {
+    for (const button of filters) {
+      button.setAttribute('aria-pressed', button.dataset.practiceFilter === key)
+    }
+    buttons.forEach((button, index) => {
+      button.hidden = key !== 'all' && key !== family(games[index])
+    })
+    const visible = buttons.filter(button => !button.hidden).length
+    list.classList.toggle('shortList', visible <= 4)
+    count.textContent = visible + ' games'
+    select(buttons[round].hidden ? buttons.findIndex(button => !button.hidden) : round)
+  }
+
+  filters.forEach(button => {
     button.onclick = () => {
-      select(index)
-      if (device === 'keyboard' || device === 'gamepad') guide.querySelector('#practiceStart').focus()
+      filter(button.dataset.practiceFilter)
+      if (navigating()) buttons[selected].focus()
+    }
+  })
+  buttons.forEach((button, index) => {
+    button.onfocus = () => {
+      if (navigating() && selected !== index) select(index)
+    }
+    button.onclick = () => {
+      if (selected !== index) select(index)
+      if (navigating()) guide.querySelector('#practiceStart').focus()
     }
   })
   guide.querySelector('#practiceBack').onclick = back
   guide.querySelector('#practiceStart').onclick = () => start(selected)
 
   return {
-    open(round = selected, input = device) {
+    open(round, input = device) {
       device = input
-      select(round)
+      if (round === undefined || buttons[round].hidden) filter('all', round)
+      else select(round)
       buttons[selected].focus()
     },
     setDevice

@@ -20,6 +20,20 @@ function randomCode() {
   return Array.from(letters, n => String.fromCharCode(65 + n % 26)).join("");
 }
 
+// Keep the puzzle visible, but withhold its solution and the bots' plans.
+// Restore the recipient's own ballot so their on-screen choice stays locked.
+function privateQuestion(state) {
+  const { answer, count, order, streak, ...event } = state.event;
+  const masked = state.players.map(({ lapses, ...player }) => ({
+    ...player, choice: -1, value: 0, target: -1
+  }));
+  return seat => {
+    const players = masked.slice();
+    players[seat] = state.players[seat];
+    return { ...state, event, players };
+  };
+}
+
 export function openRoom({ code = "", onCode, onRoster, onMessage, onClose }) {
   code = code.trim().toUpperCase();
   const host = !code;
@@ -52,10 +66,19 @@ export function openRoom({ code = "", onCode, onRoster, onMessage, onClose }) {
   }
 
   function send(data) {
+    // Guests see locks and reveals. Keep the pending votes on the host.
+    const state = host && data.state;
+    let question;
+    if (state?.event && state.id === "bluff") {
+      const { picks, ...event } = state.event;
+      data = { ...data, state: { ...state, event } };
+    } else if (state?.event?.phase === "play" && (state.id === "census" || state.id === "decoder")) {
+      question = privateQuestion(state);
+    }
     let sent = false;
     for (const [wire, link] of links) {
       if (link.ready && wire.open) {
-        wire.send(data);
+        wire.send(question ? { ...data, state: question(link.seat) } : data);
         sent = true;
       }
     }
@@ -145,7 +168,7 @@ export function openRoom({ code = "", onCode, onRoster, onMessage, onClose }) {
   function connect(Peer) {
     if (closed) return;
     if (host) code = randomCode();
-    const address = "game02-party-v8-" + code;
+    const address = "game02-party-v9-" + code;
     const current = host ? new Peer(address) : new Peer();
     peer = current;
     current.on("error", error => {

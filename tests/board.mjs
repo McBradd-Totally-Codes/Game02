@@ -48,6 +48,8 @@ const select=async i=>{
 }
 try {
   await capture('menu')
+  // Keep other pilots from buying at the relocated dock on this turn.
+  await page.evaluate(()=>{Math.random=()=>1/64})
   await page.click('#solo')
   await capture('drop')
   await page.keyboard.press('g')
@@ -93,7 +95,8 @@ try {
   }
   await page.keyboard.press('Space')
   await stage('stop')
-  await page.keyboard.press('a')
+  // Save credits for the shop even when Cat has first pick at the core.
+  await page.keyboard.press('b')
   await stage('fork')
   await capture('gate')
   await page.keyboard.press('a')
@@ -114,6 +117,14 @@ try {
     await page.tap('#local')
     assert.equal(await page.evaluate(()=>read().mode),'pairs')
     await capture('pairs'+width)
+    if (height<=385) {
+      const label=await page.evaluate(()=>{
+        const turn=document.querySelector('#turn')
+        return [getComputedStyle(turn,'::after').content,turn.getBoundingClientRect().left-document.querySelector('#mute').getBoundingClientRect().right]
+      })
+      assert.match(label[0],/Drop zone/)
+      assert.ok(label[1]>0,'Compact task overlaps sound control')
+    }
     await page.keyboard.press('a')
     await page.keyboard.press('9')
     await stage('roll')
@@ -136,11 +147,21 @@ try {
   await page.tap('#roll')
   await stage('vote')
   await capture('vote')
-  const voted=await page.evaluate(()=>read().lineup[1])
-  const title=await page.evaluate(async id=>(await import('./catalog.js')).games[id].title,voted)
-  assert.ok((await page.locator('#pilot1 [data-choice="1"]').textContent()).includes(title))
+  const options=await page.evaluate(async()=>{
+    const {games}=await import('./catalog.js')
+    return read().lineup.slice(0,2).map(id=>({id,title:games[id].title}))
+  })
+  for (const [i,option] of options.entries()) {
+    assert.ok((await page.locator('#pilot1 [data-choice="'+i+'"]').textContent()).includes(option.title))
+  }
   await choose(1)
   await stage('land')
+  // The shuffle changes how bots vote. Ties follow the captain's ballot.
+  const {choices,captain}=await page.evaluate(()=>read().board)
+  assert.equal(choices[0],1)
+  assert.ok(choices.every(n=>n===0||n===1))
+  const a=choices.filter(n=>n===0).length, b=choices.length-a
+  const {id:voted,title}=options[a===b?choices[captain]:Number(b>a)]
   assert.equal(await page.evaluate(()=>read().round),voted)
   assert.equal(await page.locator('#task').textContent(),'Next · '+title)
   await page.waitForFunction(()=>read().phase==='ready')

@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { games } from '../site/catalog.js'
+import { familyFor } from '../site/challenges/index.js'
+import { challenges } from './challenges-inputs.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 const url = process.argv[2] || 'http://localhost:8000/'
-const browser = await chromium.launch()
-const errors = []
+const suite = process.argv[3] || 'all'
+assert.ok(['all', 'classic', 'challenges'].includes(suite), 'Expected all, classic or challenges')
+const args = process.platform === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : []
+const browser = await chromium.launch({ args })
 
 // Expose a standard controller to the browser's usual poll loop. Keep it idle
 // until the test uses it, including on devices with a touchscreen.
@@ -68,6 +72,7 @@ async function fit(page, label, selectors) {
 }
 
 async function run(name, width, height, touch, test) {
+  const errors = []
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, isMobile: touch })
   page.setDefaultTimeout(10_000)
   page.on('pageerror', error => errors.push(String(error)))
@@ -80,13 +85,13 @@ async function run(name, width, height, touch, test) {
     await page.goto(url, { timeout: 30_000 })
     await page.evaluate(async () => {
       window.getParty = (await import('./main.js')).getParty
-      // Seed a first-turn Reef Cut fork and a repeated Echo Code symbol.
+      // Seed a core and shop stop on the fuel trail and a repeated Echo Code symbol.
       Math.random = () => 3 / 16
       await document.fonts.ready
       await poll()
     })
     await fit(page, 'menu', '#solo,#host,#join,#local,#practice,#inputHint')
-    await test(page)
+    await test(page, touch)
     assert.deepEqual(errors, [])
     console.log(name, 'passed')
   } catch (error) {
@@ -116,7 +121,11 @@ async function practice(page, id, touch = false) {
   await mode(page, touch ? 'touch' : 'mouse')
   assert.equal(await page.textContent('#practiceTitle'), game.title)
   assert.match(await page.innerText('#practiceRules'), /point/i)
-  await prompt(page, '#practiceControls', touch ? /drag|button/i : /point|click/i)
+  await prompt(page, '#practiceControls', touch ? /drag|button|tap/i : /point|click/i)
+  if (game.control === 'choice') {
+    const hints = (await page.innerText('#practiceControls')).toLowerCase()
+    for (const label of [game.primary, game.secondary]) assert.ok(hints.includes(label.toLowerCase()), hints)
+  }
   await fit(page, 'guide-' + id, '#practiceTitle,#practiceRules,#practiceControls,#practiceBack,#practiceStart')
   await pick('#practiceStart')
   await page.locator('#intro').waitFor()
@@ -126,7 +135,11 @@ async function practice(page, id, touch = false) {
   const steering = ['move', 'steer'].includes(game.control)
   assert.equal(await page.isVisible('#moveHint'), steering)
   assert.equal(await page.isVisible('#action'), game.control !== 'steer')
-  assert.equal(await page.isVisible('#alt'), ['alternate', 'echo'].includes(game.control))
+  assert.equal(await page.isVisible('#alt'), ['alternate', 'echo', 'choice'].includes(game.control))
+  if (game.control === 'choice') {
+    assert.equal(await page.textContent('#action span'), game.primary)
+    assert.equal(await page.textContent('#alt span'), game.secondary)
+  }
 }
 
 async function controller(page) {
@@ -296,7 +309,7 @@ async function desktop(page) {
   await page.click('#practice')
   assert.equal(await page.locator('[data-practice-round]').count(), games.length)
   for (const { id, control } of games) {
-    if (['fishing', 'balloon', 'echo'].includes(id)) continue // exercised on touch
+    if (familyFor(id) || ['fishing', 'balloon', 'echo'].includes(id)) continue
     console.log('Practicing', id)
     await practice(page, id)
     if (id === 'relay') {
@@ -349,10 +362,19 @@ async function desktop(page) {
 }
 
 try {
-  await run('Controller', 1280, 720, false, controller)
-  await run('Phone', 360, 640, true, phone)
-  await run('Tablet', 1024, 768, true, hybrid)
-  await run('Desktop', 1366, 768, false, desktop)
+  if (suite !== 'challenges') {
+    await run('Controller', 1280, 720, false, controller)
+    await run('Phone', 360, 640, true, phone)
+    await run('Tablet', 1024, 768, true, hybrid)
+    await run('Desktop', 1366, 768, false, desktop)
+  }
+  if (suite !== 'classic') {
+    const check = (page, touch) => challenges(page, touch, { practice, fit, press, mode, prompt })
+    await Promise.all([
+      run('Challenge desktop', 1366, 768, false, check),
+      run('Challenge phone', 360, 640, true, check)
+    ])
+  }
 } finally {
   await browser.close()
 }

@@ -5,6 +5,7 @@ import { bindings, createControls, padCode, prompt } from './input.js'
 import { mountPractice } from './practice.js'
 import { openRoom } from './net.js'
 import { games } from './catalog.js'
+import { challengeCue } from './challenges/index.js'
 import { mountBoard, results, stakes } from './board-ui.js'
 
 const $ = id => document.getElementById(id)
@@ -22,6 +23,13 @@ const shared = () => !!party && !room && humans === 2
 const tick = 1 / 60
 const active = () => party && party.phase !== 'final'
 export const getParty = () => structuredClone(party)
+
+// Only timed challenges have multiple independent questions in one minigame.
+function challengeTurn() {
+  if (party.phase !== 'play') return
+  const turn = party.event?.wave ?? party.event?.round
+  if (turn != null) return party.id + ':' + turn
+}
 
 const practice = mountPractice({
   start(round) {
@@ -189,8 +197,11 @@ function connect(code = '') {
         }
         remote.x = axis(message.x)
         remote.z = axis(message.z)
-        if (message.action === true) press('action', -1, sender)
-        else if (message.alt === true) press('alt', -1, sender)
+        // Movement and releases remain valid even if the associated tap arrived late.
+        if (message.turn === challengeTurn()) {
+          if (message.action === true) press('action', -1, sender)
+          else if (message.alt === true) press('alt', -1, sender)
+        }
       } else if (party && !active()) {
         if (!seat && message.type === 'again') requestRematch(sender)
         if (seat && message.type === 'ready') rematchCount(message.count)
@@ -329,19 +340,22 @@ function hints(device = controls.device) {
   const game = games[party.round]
   const [move, primary, alt] = bindings[shared() ? 'keyboard' : device]
   const tap = device === 'touch'
-  const dual = ['alternate', 'echo'].includes(game.control)
   const motion = ['move', 'steer'].includes(game.control)
-  const p1 = game.control === 'echo' ? 'Sun Space · Moon F' :
-    [motion && 'WASD', game.action && (dual ? 'Space / F' : 'Space')].filter(Boolean).join(' + ')
-  const p2 = game.control === 'echo' ? 'Sun Enter · Moon Shift' :
-    [motion && 'Arrows', game.action && (dual ? 'Enter / Shift' : 'Enter')].filter(Boolean).join(' + ')
-  writeText('keys1', p1.replace(' · ', '\n'))
-  writeText('keys2', p2.replace(' · ', '\n'))
-  writeText('introHint', shared() ? 'P1 ' + p1 + ' · P2 ' + p2 : prompt(game, device))
+  const alternating = game.control === 'alternate'
+  const echo = game.control === 'echo'
+  const action = echo ? 'Sun' : game.primary ?? (game.id === 'relay' ? 'Load' : game.action)
+  const secondary = echo ? 'Moon' : game.secondary
+  if (shared()) {
+    const pair = (direction, key, other) => secondary ? action + ' ' + key + '\n' + secondary + ' ' + other :
+      [motion && direction, action && (alternating ? key + ' / ' + other : key)].filter(Boolean).join(' + ')
+    const p1 = pair('WASD', 'Space', 'F'), p2 = pair('Arrows', 'Enter', 'Shift')
+    writeText('keys1', p1)
+    writeText('keys2', p2)
+    writeText('introHint', 'P1 ' + p1.replace('\n', ' · ') + '\nP2 ' + p2.replace('\n', ' · '))
+  } else writeText('introHint', prompt(game, device))
   writeText('moveHint', game.control === 'steer' ? prompt(game, device) : move)
-  const action = game.control === 'echo' ? 'Sun' : game.id === 'relay' ? 'Load' : game.action
-  $('action').firstElementChild.textContent = tap && game.control === 'alternate' ? 'Right' : action
-  $('alt').firstElementChild.textContent = game.control === 'echo' ? 'Moon' : tap ? 'Left' : game.action
+  $('action').firstElementChild.textContent = tap && alternating ? 'Right' : action
+  $('alt').firstElementChild.textContent = secondary ?? (tap ? 'Left' : game.action)
   $('action').lastElementChild.textContent = tap ? 'Tap' : primary
   $('alt').lastElementChild.textContent = tap ? 'Tap' : alt
   $('roll').lastElementChild.textContent = shared() ? 'Space' : tap ? 'Tap' : device === 'mouse' ? 'Click' : primary
@@ -374,7 +388,7 @@ function changePhase() {
   show('exit', !final)
   if (scores) podium(final)
   const {title, goal, control} = games[party.round]
-  const dual = control === 'alternate' || control === 'echo'
+  const dual = ['alternate', 'echo', 'choice'].includes(control)
   const steering = control === 'move' || control === 'steer'
   show('duo', shared())
   show('moveHint', steering && !shared())
@@ -419,20 +433,29 @@ function guide(player) {
   const ready = p => !p.cooldown && !p.stun && (id !== 'dance' || beatOpen(party, p))
   const activeSide = playing && alternating && ready(player)
   const secondSide = shared() && playing && alternating && ready(party.players[1])
+  const partnerTurn = playing && (id === 'duet' || id === 'forge')
+  const yourTurn = partnerTurn && player.ready
+  const theirTurn = partnerTurn && shared() && party.players[1].ready
   $('action').disabled = !canAct && !alternating
-  $('alt').disabled = echo && !canAct
+  $('alt').disabled = (echo || control === 'choice') && !canAct
   if (id === 'relay') {
     const label = player.carry ? 'Drop' : 'Load'
     if ($('action').firstElementChild.textContent !== label) $('action').firstElementChild.textContent = label
   }
-  $('action').classList.toggle('next', activeSide && player.next === 0)
-  $('alt').classList.toggle('next', activeSide && player.next === 1)
+  const indicated = activeSide ? player.next : yourTurn ? (id === 'duet' ? 0 : player.part) : -1
+  $('action').classList.toggle('next', indicated === 0)
+  $('alt').classList.toggle('next', indicated === 1)
+  if (shared()) {
+    $('keys1').classList.toggle('next', yourTurn)
+    $('keys2').classList.toggle('next', theirTurn)
+  }
   if (shared() && alternating) {
     writeText('keys1', (activeSide ? 'Tap ' : 'Next ') + (player.next ? 'F' : 'Space'))
     writeText('keys2', (secondSide ? 'Tap ' : 'Next ') + (party.players[1].next ? 'Shift' : 'Enter'))
   }
   let cue = ''
   if (playing) {
+    cue = challengeCue(party, seat, shared())
     if (id === 'tag') cue = it === seat && !shared() ? 'You’re it!' : pilots[it] + ' is it!'
     const [, primary, alt] = bindings[controls.device]
     if (id === 'signals') cue = green ? (shared() || controls.device === 'touch' ? 'Tap' : primary) + ' to run!' : 'Stop!'
@@ -446,8 +469,9 @@ function guide(player) {
     if ((id === 'runner' || id === 'laser' && !shared()) && jumpCue(party, player)) cue = 'Jump!'
   }
   writeText('cue', cue)
-  $('cue').classList.toggle('stop', id === 'signals' && !green)
-  $('cue').classList.toggle('wait', alternating && !activeSide && !secondSide)
+  const coast = id === 'boost' && !shared() && (player.warning || player.stun)
+  $('cue').classList.toggle('stop', id === 'signals' && !green || !!coast)
+  $('cue').classList.toggle('wait', alternating && !activeSide && !secondSide || partnerTurn && !yourTurn && !theirTurn)
   show('path', !party.practice && !cue)
 }
 
@@ -495,7 +519,12 @@ function update() {
       if (party.phase !== 'play' && !canRoll(i)) pending[i].length = 0
       if (pending[i].length) inputs[i][pending[i].shift()] = true
     }
+    const turn = challengeTurn()
     stepParty(party, inputs, tick)
+    // The remaining taps in every queue were pressed before this tick.
+    if (turn !== challengeTurn()) {
+      for (const queue of pending) queue.length = 0
+    }
     for (const input of inputs) {
       input.action = input.alt = false
       input.choice = -1
@@ -543,6 +572,8 @@ function canRoll(index) {
 
 function press(key, choice = -1, index = seat) {
   if (!active()) return
+  // An early Build tap must not count if the part arrives while it is in flight.
+  if (party.phase === 'play' && party.id === 'forge' && !party.players[index].ready) return
   const local = inputs[index]
   if (party.phase === 'board') {
     if (key === 'choice') {
@@ -557,7 +588,7 @@ function press(key, choice = -1, index = seat) {
   }
   local[key] = key === 'choice' ? choice : true
   if (seat) {
-    room.send({ type: 'input', decision: decision(index), ...local })
+    room.send({ type: 'input', decision: decision(index), turn: challengeTurn(), ...local })
     local.action = local.alt = false
     local.choice = -1
   }

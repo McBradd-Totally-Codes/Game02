@@ -325,28 +325,54 @@ for (const [mode,leg] of [['flash',0],['flash',1],['orbit',0]]) {
   assert.equal(s.players[0].cores,1)
 }
 for(const mode of ['orbit','chart','pairs','flash']) {
-  for(const humans of [1,2,5,8]) {
+  for(let humans=1;humans<=8;humans++) {
     const s=createParty(humans===1,[],mode,humans)
     const input=Array.from({length:humans},(_,i)=>({choice:i%2,action:true}))
     s.local=humans===2
     s.seed=1337
     const count=mode==='flash'?5:games.length
+    assert.equal(s.mode,mode)
+    assert.equal(s.lineup.length,count)
+    const fullGoal=Math.round((20+2*Math.max(0,humans-4))*games.length/11)
+    assert.equal(s.fuelGoal,Math.ceil(fullGoal*count/games.length))
+    const played=[]
     for(let n=0;n<count;n++) {
       const before=s.players.map(p=>p.miles)
       until(s,()=>s.phase==='play',input)
       assert.ok(s.players.every((p,i)=>p.miles===before[i]+s.board.arrived[i]))
       assert.equal(s.leg,n)
+      // Charted votes can change the next game during the board phase.
+      assert.equal(s.id,games[s.lineup[n]].id)
+      assert.equal(s.done[s.round],false)
+      played.push(s.round)
+      const cores=s.players.map(p=>p.cores)
       until(s,()=>s.phase!=='play',input)
       assert.ok(s.players.every(p=>p.credits>=0&&p.gear.length<=3))
+      assert.equal(s.done[s.round],true)
+      if(n===count-1) {
+        const awards=s.circuit.awards
+        assert.equal(awards.length,mode==='flash'||mode==='chart'?1:2)
+        assert.equal(new Set(awards.map(a=>a.stat)).size,awards.length)
+        for(const {stat,seats} of awards) {
+          const record=Math.max(...s.players.map(p=>p[stat]))
+          assert.deepEqual(seats,s.players.flatMap((p,i)=>p[stat]===record?[i]:[]))
+          for(const i of seats) cores[i]++
+        }
+      }
+      assert.deepEqual(s.players.map(p=>p.cores),cores)
       if(n<count-1) until(s,()=>s.phase==='board')
     }
     assert.equal(s.phase,'final')
+    assert.deepEqual(played,s.lineup)
+    assert.deepEqual(s.done,games.map((_,i)=>played.includes(i)))
     assert.equal(s.done.filter(Boolean).length,count)
     assert.equal(new Set(s.lineup).size,count)
+    assert.equal(s.launch,s.players.some(p=>p.laps>0))
+    assert.equal(s.success,s.launch&&s.fuel>=s.fuelGoal)
     assert.deepEqual(s.winners,champions(s))
     assert.deepEqual(JSON.parse(JSON.stringify(s)),s)
     if (mode==='chart') assert.equal(s.circuit.awards[0].stat,'miles')
     if (mode==='pairs') assert.equal(standings(s).length,s.players.length/2)
   }
 }
-console.log('Solar Circuit purchases, paths, challenge, gear, votes, duels, awards and 16 full voyages passed')
+console.log('Solar Circuit purchases, paths, challenge, gear, votes, duels and awards passed for 1–8 humans across all full tours and five-turn Flash')

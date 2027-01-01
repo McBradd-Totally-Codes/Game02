@@ -2,11 +2,9 @@ import { games } from './catalog.js'
 import { newTurn, forecast, pass, buy, challenge, cost, price, kind, exit,
   raid, prize, log, late, items, distance, gateOpen, team } from './circuit.js'
 import { nodes, drops, finish } from './planet.js'
+import { random } from './random.js'
 
-export function random(s) {
-  s.seed = (Math.imul(s.seed, 1664525) + 1013904223) >>> 0
-  return s.seed / 4294967296
-}
+export { random }
 
 const roll = s => 1 + Math.floor(random(s) * 6)
 const pipTime = .26

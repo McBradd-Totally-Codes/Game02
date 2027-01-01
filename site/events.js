@@ -1,4 +1,5 @@
 import { extraGames, setupExtra, stepExtra } from './extras.js'
+import { familyFor, setupChallenge, stepChallenge } from './challenges/index.js'
 
 const extraIds = new Set(extraGames.map(game => game.id))
 const turn = Math.PI * 2
@@ -16,8 +17,9 @@ function route(size, radius, star = false) {
 export const laneWidth = count => Math.min(2, 7.8 / (count - 1))
 export const goalRadius = id => id === 'motor' ? 1.35 : 1.25
 
-export function setupEvent(s) {
-  if (extraIds.has(s.id)) return setupExtra(s)
+export function setupEvent(s, random) {
+  if (familyFor(s.id)) return setupChallenge(s, random)
+  if (extraIds.has(s.id)) return setupExtra(s, random)
   const count = s.players.length
   s.fish = []
   // The first human in initiative order starts the chase. Solo always goes first.
@@ -223,6 +225,7 @@ function tap(s, p, input) {
 }
 
 export function stepEvent(s, inputs, dt, random) {
+  if (familyFor(s.id)) return stepChallenge(s, inputs, dt, random)
   if (extraIds.has(s.id)) return stepExtra(s, inputs, dt, random)
   const elapsed = 14 - s.remaining
   if (s.id === 'fishing') swim(s, elapsed, dt)

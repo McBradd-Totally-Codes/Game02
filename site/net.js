@@ -44,6 +44,19 @@ function guestView({ seed, ...state }) {
   }
   const { private: plans, ...event } = state.event;
   state.event = event;
+  if (state.id === "hem") {
+    // Only the local wheel draws stitches. Eight full seams can exceed
+    // PeerJS's JSON limit even after the game ends, during standings.
+    return ownBallot(state, state.players.map(p => ({ ...p, seam: [] })));
+  }
+  if (state.id === "suds") {
+    // A full rink can carry 136 wake points. Compact only the displayed
+    // coordinates. Keep the warning timestamps and host collision data exact.
+    const coord = n => Math.round(n * 1e5) / 1e5;
+    state.players = state.players.map(p => ({
+      ...p, trail: p.trail.map(([x, z, time]) => [coord(x), coord(z), time])
+    }));
+  }
   if (state.id === "spritz" && event.phase !== "reveal") {
     // A locked nozzle would give away a rival's hit before the trial ends.
     return ownBallot(state, state.players.map(p => ({ ...p, aim: { x: 0, z: 0 } })));

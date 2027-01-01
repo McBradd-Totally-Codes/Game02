@@ -5,6 +5,7 @@ import { stepGondola, stepVapor } from './outposts.js'
 const instruments = new Set(['inlay', 'caliper', 'gondola', 'vapor'])
 const duration = { whisker: 90, spritz: 96, vane: 144 }
 const tick = seconds => Math.floor(seconds * 60 + 1e-8)
+export const usesPrediction = id => instruments.has(id) || id in duration
 
 // Local changes are already chronological. Apply them once, at the same
 // fixed steps as host replay, independently of display refresh and sync rate.
@@ -45,14 +46,18 @@ export function createPrediction(timing) {
   function view(state, local, now = performance.now()) {
     const { id, event: e } = state
     const motion = instruments.has(id)
-    if (!motion && !duration[id] || e.phase === 'reveal') return state
+    if (!usesPrediction(id) || e.phase === 'reveal') return state
     const event = { ...e }, players = state.players.slice()
     for (const i of local) {
       const p = players[i], wave = e.wave ?? 0
       let lane = lanes[i]
       if (!lane || lane.round !== e.roundId || lane.wave !== wave) {
         lane = lanes[i] = { id, round: e.roundId, wave, token: e.token }
-        if (motion) Object.assign(lane, { player: structuredClone(p), tick: 0, stick: {}, edges: [] })
+        // A pilot joining the view late starts at the pose in this snapshot.
+        // Replaying from zero would carry them along a moving tray twice.
+        if (motion) Object.assign(lane, {
+          player: structuredClone(p), tick: Math.min(792, tick(e.time)), stick: {}, edges: []
+        })
       }
       // The first frame of a new cue precedes present(). Never reuse the
       // preceding clock, even if a client missed the short reveal between.
@@ -61,7 +66,7 @@ export function createPrediction(timing) {
       lane.token = e.token
       if (age == null && e.phase === 'transit') continue
       if (motion) {
-        const end = Math.min(792, tick(age ?? 0))
+        const end = age == null ? lane.tick : Math.min(792, tick(age))
         event.tick = end
         event.time = end / 60
         event.phase = end < 792 ? 'live' : 'transit'

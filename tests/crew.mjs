@@ -70,8 +70,19 @@ export async function voyage(url, count, mode = 'orbit') {
     delete expected.event?.private
     for (const p of expected.players) delete p.lapses
     if (result.id === 'bluff') delete expected.event.picks
-    for (const guest of states.slice(1)) {
-      assert.deepEqual({ ...guest, remaining: result.remaining }, expected, before.id)
+    if (result.id === 'suds') {
+      // Guest trails round only the display coordinates. JSON sends -0 as 0.
+      const coordinate = x => Math.round(x * 1e5) / 1e5 || 0
+      for (const p of expected.players) {
+        p.trail = p.trail.map(([x, z, t]) => [coordinate(x), coordinate(z), t])
+      }
+    }
+    for (let seat = 1; seat < states.length; seat++) {
+      // Only the local tailor's 60-point seam travels with the standings.
+      // checkObjective still checks every seam on the authoritative host.
+      const players = result.id === 'hem' ? expected.players.map((p, i) =>
+        i === seat ? p : { ...p, seam: [] }) : expected.players
+      assert.deepEqual({ ...states[seat], remaining: result.remaining }, { ...expected, players }, before.id)
     }
     assert.equal(result.id, before.id)
     assert.equal(result.done[result.round], true)

@@ -5,13 +5,13 @@ export const games = [
     id: 'inlay', title: 'River Inlay', goal: 'Trace the copper river from spring to bay!',
     rule: 'Follow 60 marks in order. Score 2 points for the center or 1 for the edge. Skips earn zero. Stray copper costs 1 point per mark spacing. Highest score after 13.2 seconds wins.',
     control: 'steer', action: '', unit: 'points', lane: false, color: 0xd77443,
-    targets: [332, 240, 220, 200, 250, 300, 350, 400]
+    targets: [300, 255, 220, 200, 250, 300, 350, 400]
   },
   {
     id: 'caliper', title: 'Antenna Orchard', goal: 'Make your tree match the survey model!',
     rule: 'Slide each dish left, right, up or down. Tap Next to cycle dishes. Each dish earns 8 points minus 1 per stop off. Untouched trees score zero. Highest total after 13.2 seconds wins.',
     control: 'move', action: 'Next', unit: 'points', lane: false, color: 0x9abc57,
-    targets: [100, 88, 84, 80, 100, 120, 140, 160]
+    targets: [91, 90, 84, 80, 100, 120, 140, 160]
   },
   {
     id: 'whisker', title: 'Whisker Watch', goal: 'Beat your rival to the right repair!',
@@ -118,26 +118,31 @@ function drawCopper(p, input, dt) {
 
 const error = (dish, model) => Math.abs(dish[0] - model[0]) + Math.abs(dish[1] - model[1])
 const stop = value => Math.abs(value) < .35 ? 0 : Math.sign(value)
+
+// Each axis has its own initial stop and hold delay. Next disarms any
+// direction still held on that axis until the pilot releases or reverses.
+function dishStep(direction, previous, repeat, dt, next) {
+  if (!direction || next) return [0, 0]
+  if (direction !== previous) return [direction, .32]
+  if (!repeat) return [0, 0]
+  return repeat > dt + 1e-8 ? [0, repeat - dt] : [direction, .19]
+}
+
 function adjustTree(e, p, input, dt) {
   const x = stop(axis(input.x)), up = stop(-axis(input.z))
-  if (input.action) {
-    p.dish = (p.dish + 1) % 4
-    p.repeat = .32
-  } else if (x || up) {
-    p.repeat -= dt
-    const change = x !== p.dx || up !== p.up
-    if (change || p.repeat <= 1e-8) {
-      const before = p.dishes[p.dish]
-      const after = [clamp(before[0] + x, 0, 4), clamp(before[1] + up, 0, 4)]
-      if (error(before, after)) {
-        p.dishes[p.dish] = after
-        p.preview = 32 - p.dishes.reduce((sum, dish, i) => sum + error(dish, e.model[i]), 0)
-      }
-      p.repeat = change ? .32 : .19
-    }
-  } else p.repeat = 0
+  const [horizontal, repeatX] = dishStep(x, p.dx, p.repeatX, dt, input.action)
+  const [vertical, repeatUp] = dishStep(up, p.up, p.repeatUp, dt, input.action)
   p.dx = x
   p.up = up
+  p.repeatX = repeatX
+  p.repeatUp = repeatUp
+  if (input.action) p.dish = (p.dish + 1) % 4
+  if (!horizontal && !vertical) return
+  const before = p.dishes[p.dish]
+  const after = [clamp(before[0] + horizontal, 0, 4), clamp(before[1] + vertical, 0, 4)]
+  if (!error(before, after)) return
+  p.dishes[p.dish] = after
+  p.preview = 32 - p.dishes.reduce((sum, dish, i) => sum + error(dish, e.model[i]), 0)
 }
 
 // Shared by the local instrument preview and the authoritative host.
@@ -161,10 +166,11 @@ function instrumentBot(s, p, bot, random) {
   }
   const errors = p.dishes.map((dish, j) => error(dish, e.model[j]))
   if (!Math.max(...errors)) return {}
-  bot.wait = e.time + .36 + random(s) * .42
+  // A bot compares the two trees again after every adjustment or switch.
+  bot.wait = e.time + .88 + random(s) * .72
   if (errors[p.dish] < Math.max(...errors)) return { action: true }
   const dish = p.dishes[p.dish], goal = e.model[p.dish]
-  const sign = random(s) < .13 ? -1 : 1
+  const sign = random(s) < .19 ? -1 : 1
   return { x: Math.sign(goal[0] - dish[0]) * sign, z: Math.sign(dish[1] - goal[1]) * sign }
 }
 
@@ -410,8 +416,11 @@ export function setup(s, random = seeded) {
   }
   if (s.id === 'inlay' || s.id === 'caliper') {
     e.private.logs = []
-    e.private.bots = s.players.map(() => ({
-      wait: .32 + .38 * random(s), turn: 0, pace: .71 + .19 * random(s)
+    // Rotate slow, medium and quick tracers so a solo pilot never faces
+    // three fast opponents or receives three unusually easy ones.
+    const first = s.id === 'inlay' ? Math.floor(3 * random(s)) : 0
+    e.private.bots = s.players.map((_, i) => ({
+      wait: .32 + .38 * random(s), turn: 0, pace: .56 + .05 * ((first + i) % 3) + .06 * random(s)
     }))
     if (s.id === 'inlay') {
       for (const p of s.players) Object.assign(p, {
@@ -421,13 +430,18 @@ export function setup(s, random = seeded) {
     } else {
       const pick = () => Math.floor(5 * random(s))
       e.model = Array.from({ length: 4 }, () => [pick(), pick()])
+      // Pick a comparable amount of work on every branch, even for a
+      // model at the center or the corner of its five-by-five grid.
       const initial = e.model.map(model => {
-        const dish = [pick(), pick()]
-        if (!error(dish, model)) dish[0] = (dish[0] + 2) % 5
-        return dish
+        const options = []
+        for (let x = 0; x < 5; x++) for (let y = 0; y < 5; y++) {
+          const stops = error([x, y], model)
+          if (stops === 3 || stops === 4) options.push([x, y])
+        }
+        return options[Math.floor(random(s) * options.length)]
       })
       for (const p of s.players) Object.assign(p, {
-        dishes: structuredClone(initial), dish: 0, repeat: 0, dx: 0, up: 0, preview: 0
+        dishes: structuredClone(initial), dish: 0, repeatX: 0, repeatUp: 0, dx: 0, up: 0, preview: 0
       })
     }
   } else if (s.id === 'whisker') {

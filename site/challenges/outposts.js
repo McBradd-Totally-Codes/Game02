@@ -5,19 +5,19 @@ export const games = [
     id: 'gondola', title: 'Gondola Gap', goal: 'Jump across four freight trays!',
     rule: 'Walk left or right. Tap Jump to land on a level tray. A fall ends your run. Reach the tower for 6 points if first or 5 later. Times tie in 0.4 s blocks. Short of the tower, earn 1 per tray.',
     control: 'move', horizontal: true, action: 'Jump', unit: 'points', lane: false,
-    color: 0xc47b2f, targets: [13, 12, 10, 9, 11, 13, 15, 17]
+    color: 0xc47b2f, targets: [17, 14, 10, 9, 11, 13, 15, 17]
   },
   {
     id: 'vapor', title: 'Vent Crawl', goal: 'Reach the hatch ahead of the frost!',
     rule: 'Steer uphill. Ride the sliding shutters or walk around the water. Falling or touching frost before the hatch ends your run. Everyone who escapes earns 5 points.',
     control: 'steer', action: '', unit: 'points', lane: false,
-    color: 0x268d89, targets: [10, 10, 10, 10, 15, 15, 20, 20]
+    color: 0x268d89, targets: [15, 15, 10, 10, 15, 15, 20, 20]
   },
   {
     id: 'tiller', title: 'Tiller Twins', goal: 'Race the canal in a reed boat!',
-    rule: 'Tap Pump together once per pulse. Lean into bends or coast to avoid scraping. Helpers earn 6 for first, 5 for finishing later or 1 per bend if short. Times tie in 0.4 s blocks.',
+    rule: 'Tap Pump together once per pulse. Lean to take the inside line. Coast to avoid scraping. Helpers earn 6 for first, 5 for finishing later or 1 per bend if short. Times tie in 0.4 s blocks.',
     control: 'move', horizontal: true, action: 'Pump', unit: 'points', lane: false,
-    color: 0x4b8ac0, targets: [12, 12, 11, 10, 13, 15, 18, 20]
+    color: 0x4b8ac0, targets: [14, 14, 11, 10, 13, 15, 18, 20]
   },
   {
     id: 'warren', title: 'Warren Wardens', goal: 'Keep roots out of the nursery!',
@@ -222,7 +222,8 @@ function crossingBot(id, p, tick, plans) {
     const [x, depth] = aim.find(([, end]) => d < end - eps) || aim.at(-1)
     return towards(x - p.x, d - depth, 1)
   }
-  const wait = 36 + Math.round(plan.bias * (plan.miss < .21 ? 16 : 3))
+  // Allow for ordinary reaction variation and the occasional misjudged swing.
+  const wait = 36 + Math.round(plan.bias * (plan.miss < .21 ? 18 : 9))
   if (d >= 1.7 - eps && tick <= 102 + wait) return {}
   if (p.rider !== -1) return { z: -1 }
   return towards(-p.x, -Math.min(.7, 8 - d), 1)
@@ -339,7 +340,7 @@ function tillerBot(s, t, seat, wave) {
     plan.cadence = wave && last >= 1 && last <= 84 ? Math.max(plan.wait, Math.min(80, last + Math.round(plan.bias * 6))) : plan.wait
   }
   const deliberate = plan.miss > .18
-  const coast = close && deliberate && (t.speed + 1.25) ** 2 * bend.curve > 2
+  const coast = close && deliberate && (t.speed + 1.25) ** 2 * bend.curve > 2.25
   return { x: close && deliberate ? bend.turn : 0,
     action: tick - wave * 84 === plan.cadence && !coast }
 }
@@ -381,7 +382,10 @@ function row(s, t, inputs) {
     t.speed *= .35
     t.roll = 0
   }
-  t.distance += t.speed / hz
+  // The unsteered boat travels a longer arc around the outside of a
+  // bend. Both pilots leaning inward gives full forward progress.
+  const insideLine = inside ? Math.max(0, bend.turn * t.rudder) : 1
+  t.distance += t.speed * (.68 + .32 * insideLine) / hz
   if (inside && t.distance >= bend.end) t.bends++
   if (t.distance >= finishLine) {
     t.distance = finishLine
@@ -421,9 +425,16 @@ function pruneBot(s, t, seat, roots, reserved) {
   if (!root) return {}
   const lane = root.lane, target = tunnels[lane]
   reserved.add(lane)
-  const mistake = plan[Math.floor(root.id / 3)].miss < .13
-  const action = tick >= t.retract[lane] && distance(p, lane) < (mistake ? .39 : .22)
-  return { ...towards(target.x - p.x, target.z - p.z, runSpeed), action }
+  // Telegraph the chosen lane before committing. Re-aiming after a
+  // partner takes a tip also takes time, so splitting up saves ground.
+  const aim = plan[Math.floor(root.id / 3)]
+  if (aim.id !== root.id) {
+    aim.id = root.id
+    aim.ready = tick + Math.ceil(aim.wait * 1.5)
+  }
+  if (tick < aim.ready) return { intent: lane }
+  const action = tick >= t.retract[lane] && distance(p, lane) < (aim.miss < .13 ? .39 : .22)
+  return { ...towards(target.x - p.x, target.z - p.z, runSpeed), action, intent: lane }
 }
 
 function defend(s, t, inputs) {
@@ -444,7 +455,8 @@ function defend(s, t, inputs) {
     if (move.x || move.z) p.angle = Math.atan2(move.x, move.z)
     const near = { x: p.x + move.x * .45, z: p.z + move.z * .45 }
     const aim = roots.slice().sort((a, b) => distance(near, a.lane) - distance(near, b.lane))[0]
-    p.intent = aim && (Math.hypot(move.x, move.z) > .15 || distance(p, aim.lane) <= reach) ? aim.lane : -1
+    const goal = aim && (Math.hypot(move.x, move.z) > .15 || distance(p, aim.lane) <= reach)
+    p.intent = seat < s.humans ? (goal ? aim.lane : -1) : (orders[i].intent ?? -1)
     p.cooldown = Math.max(0, p.cut + 60 - tick) / hz
     if (!orders[i].action || p.cooldown) return
     p.cut = tick

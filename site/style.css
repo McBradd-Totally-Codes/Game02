@@ -209,7 +209,7 @@ body:not([data-input=touch]) #controls small {
 #scores .hollow {color:var(--player);background:var(--ink);border-color:var(--player)}
 #scores .qualified {position:relative}
 #scores .qualified::after {
-  content:'✓';position:absolute;top:-.58em;right:-.4em;
+  content:'✓';position:absolute;top:-.58em;right:-.1em;z-index:1;
   display:grid;place-items:center;width:1.14em;height:1.14em;box-sizing:border-box;border-radius:50%;
   color:var(--ink);background:var(--sun);border:2px solid;font:bold 1em/1 sans-serif
 }
@@ -319,7 +319,9 @@ body:not([data-input=touch]) #controls small {
     padding:.22em 0;line-height:1.1
   }
   .largeCrew #scores b {font-size:1.12em}
-  .largeCrew #scores .qualified::after {position:static;border:1px solid}
+  .largeCrew #scores .qualified::after {
+    top:-.62em;right:-.12em;border:1px solid;font-size:.86em
+  }
 }
 @media (min-width:540px), (orientation:landscape) {
   .largeCrew #totals {
@@ -354,7 +356,7 @@ body:not([data-input=touch]) #controls small {
   #duo div {max-width:17vw}
   #duo span {padding-inline:.22em}
   #party:not(.largeCrew) #scores div {padding-inline:.35em}
-  .largeCrew #scores {width:min(24em,100vw - 220px);font-size:12px;gap:4px}
+  .largeCrew #scores {width:min(24em,100vw - 210px);font-size:12px;gap:4px}
 }
 /* Show choices in reading order, including on hybrid devices that switch mid-round. */
 #controls[data-control=choice] #action {right:auto;left:max(var(--side),env(safe-area-inset-left))}

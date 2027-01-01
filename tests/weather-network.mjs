@@ -79,7 +79,7 @@ try {
     await advance(guest, 0)
   }
   const player = () => host.evaluate(() => state().players[1])
-  async function start(id) {
+  async function start(id, backlog = 0, skip = 0) {
     await host.evaluate(id => {
       window.game = id
       document.querySelector('#host').click()
@@ -93,12 +93,41 @@ try {
     await input() // accepted
     await host.evaluate(() => document.querySelector('#start').click())
     await sync() // roster, lock and countdown
-    // Leave a small fraction in the accumulator for floating point drift.
-    await step(180.01)
+    await host.evaluate(backlog => {
+      advance(179.01)
+      elapse(1 + backlog)
+      advance(0)
+      // Leave a small fraction in the accumulator for floating point drift.
+      advance(.01)
+    }, backlog)
+    if (skip) await host.evaluate(ticks => {
+      advance(ticks)
+      packets.splice(0, packets.length - 1)
+    }, skip)
     await sync()
     assert.deepEqual(await guest.evaluate(() => [state().id, state().phase]), [id, 'play'])
     assert.ok(!(await guest.evaluate(() => 'private' in state().event || 'seed' in state())))
   }
+
+  // One slow frame spans the bend and seven subsequent ticks. No player
+  // could see the bend during that backlog. Preserve a 300 ms response
+  // even when each leg of the connection takes another 350 ms.
+  await start('whisker')
+  await host.evaluate(() => {
+    advance(Math.round(scene.event.private.onset * 60) - 1)
+    elapse(8)
+    advance(0)
+  })
+  const bend = await take(host)
+  await step(21)
+  await send(guest, bend)
+  await advance(guest, 0)
+  await advance(guest, 18)
+  await guest.keyboard.press((await view(guest)).event.bend ? 'Enter' : 'Space')
+  await step(39)
+  await input()
+  await step(82)
+  assert.equal((await player()).claim, 18, 'A slow frame at the bend consumed the response window')
 
   for (const id of ['whisker', 'spritz']) {
     await start(id)
@@ -184,11 +213,14 @@ try {
   // Local instruments respond before feedback from the host. Reconcile
   // the complete player state after the delayed edges, including a release.
   for (const id of ['inlay', 'caliper', 'gondola', 'vapor']) {
-    await start(id)
+    // A 13-tick frame at the countdown boundary must not age out the
+    // first direction, which arrives 42 ticks after first presentation.
+    await start(id, id === 'inlay' ? 12 : 0)
     const before = await player()
     if (id === 'caliper') await guest.keyboard.press('Space')
     const key = id === 'vapor' ? 'w' : 'd'
     await guest.keyboard.down(key)
+    const movement = await take(guest)
     await advance(guest, 12)
     await guest.keyboard.up(key)
     const preview = (await view(guest)).player
@@ -197,12 +229,32 @@ try {
     else assert.ok(preview.x > before.x)
     assert.deepEqual(await player(), before)
     await step(42)
+    await send(host, movement)
+    await step(12)
     await input()
     await step(2)
-    await advance(guest, 32)
+    await advance(guest, 44)
     await sync()
     assert.deepEqual((await view(guest)).player, await player(), id + ' replay diverged from preview')
   }
+
+  // A tab that did not draw the first second needs to pick up at the
+  // latest snapshot. Starting from zero makes every later edge too old.
+  await start('inlay', 0, 61)
+  assert.equal(Math.round((await view(guest)).event.time * 60), 61)
+  await guest.keyboard.down('d')
+  await input()
+  await advance(guest, 18)
+  await step(18)
+  assert.ok((await player()).preview > 0, 'Late first draw lost the whole stroke')
+  assert.equal((await player()).preview, (await view(guest)).player.preview)
+  await guest.keyboard.up('d')
+  await input()
+
+  await start('gondola', 0, 804)
+  assert.equal((await view(guest)).event.phase, 'transit')
+  await guest.keyboard.press('Space')
+  assert.deepEqual(await take(guest), [], 'First draw in transit cannot start a late crossing')
 
   await start('vane')
   await guest.keyboard.down('d')

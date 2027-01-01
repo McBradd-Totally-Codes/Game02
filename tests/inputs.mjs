@@ -482,8 +482,10 @@ try {
       ['keyboard', 1366, 768], ['mouse', 1280, 720],
       ['tablet', 1024, 768], ['phone', 320, 568], ['landscape', 568, 320]
     ]
-    const layout = pad ? 'gamepad' : name === 'weather' && process.argv[4]
-    const devices = layout ? [...layouts, ['gamepad', 1280, 800]].filter(([id]) => id === layout) : layouts
+    // A focused weather probe accepts a layout (or "all") and game ID.
+    const layout = pad ? 'gamepad' : name === 'weather' ? process.argv[4] : null
+    const devices = !layout || layout === 'all' ? layouts :
+      [...layouts, ['gamepad', 1280, 800]].filter(([id]) => id === layout)
     assert.ok(devices.length, 'Unknown layout ' + layout)
     // The README's Python preview has a small socket backlog. Stagger
     // module downloads but keep all five real-time games running together.

@@ -124,6 +124,53 @@ for (const hz of [30, 60, 120]) {
 const neutral = {}
 const next = { action: true }
 const right = { x: 1 }, left = { x: -1 }, up = { z: -1 }, down = { z: 1 }
+const diagonal = { x: Math.SQRT1_2, z: -Math.SQRT1_2 }
+
+// Adding or releasing a second key must not move the held axis again.
+// Check the predicted motion against a guest's delayed input replay.
+for (const gap of [1, 2]) {
+  for (const first of [right, up]) for (const last of [right, up]) {
+    const s = create('caliper')
+    const [local, guest] = s.players
+    for (const p of [local, guest]) p.dishes[0] = [0, 0]
+    const changes = [[0, first], [gap, diagonal], [gap + 6, last], [2 * gap + 6, neutral]]
+    play(s, 60, t => {
+      const input = changes.findLast(([at]) => at <= t)[1]
+      const edges = changes.flatMap(([at, move], seq) =>
+        t === at + 42 ? [{ seq, response: at / 60, ...move }] : [])
+      return [input, { edges }]
+    })
+    assert.deepEqual(local.dishes[0], [1, 1])
+    assert.deepEqual(guest, local)
+  }
+}
+{
+  const s = create('caliper')
+  const [p] = s.players
+  p.dishes[0] = [0, 0]
+  p.dishes[1] = [2, 2]
+  play(s, 2, [right])
+  play(s, 18, [diagonal])
+  assert.deepEqual(p.dishes[0], [1, 1])
+  play(s, 2, [diagonal])
+  assert.deepEqual(p.dishes[0], [2, 1])
+  play(s, 1, [diagonal])
+  assert.deepEqual(p.dishes[0], [2, 2])
+  play(s, 10, [diagonal])
+  assert.deepEqual(p.dishes[0], [3, 2])
+  play(s, 1, [{ ...diagonal, action: true }])
+  play(s, 45, [diagonal])
+  assert.deepEqual(p.dishes[1], [2, 2], 'held axes cannot shift the new dish')
+  play(s, 1, [right])
+  play(s, 1, [diagonal])
+  assert.deepEqual(p.dishes[1], [2, 3], 'release rearms only the released axis')
+  play(s, 1, [left])
+  assert.deepEqual(p.dishes[1], [1, 3], 'reversing a held direction moves immediately')
+  play(s, 1, [neutral])
+  play(s, 1, [diagonal])
+  assert.deepEqual(p.dishes[1], [2, 4])
+}
+
 function treePlan(p, target) {
   const plan = []
   for (let i = 0; i < 4; i++) {
@@ -349,6 +396,39 @@ for (const game of games) {
       assert.deepEqual(s.players, repeated.players)
       assert.ok(s.players.some(p => p.score))
     }
+  }
+}
+
+// Partial work should sometimes beat the bots. Completing the job must
+// improve the odds, and the team target should still reward active play.
+for (const id of ['inlay', 'caliper']) {
+  const game = games.find(g => g.id === id)
+  for (const humans of [1, 2]) {
+    let partialWins = 0, outrightPerfect = 0, fueled = 0
+    for (let seed = 0; seed < 32; seed++) {
+      const s = create(id, humans, Math.imul(seed, 912347) >>> 0)
+      const p = s.players[0], model = s.event.model
+      if (model) {
+        model.forEach(([x, y], i) => {
+          const [u, v] = p.dishes[i]
+          assert.ok([3, 4].includes(Math.abs(x - u) + Math.abs(y - v)))
+        })
+      }
+      const plan = model ? treePlan(p, model) : []
+      play(s, 840, t => {
+        const input = model ? p.dish === 2 ? {} : plan[t] : trace(t, 45)
+        return Array(humans).fill(input)
+      })
+      const bots = scores(s).slice(humans)
+      const target = game.targets[humans - 1]
+      assert.ok(bots.reduce((a, b) => a + b, 0) < target)
+      if (winners(s).includes(0)) partialWins++
+      if (Math.max(...bots) < (model ? 32 : 120)) outrightPerfect++
+      if (scores(s).reduce((a, b) => a + b, 0) >= target) fueled++
+    }
+    assert.ok(partialWins >= 4 && partialWins <= 28, id + ' partial wins: ' + partialWins)
+    assert.ok(outrightPerfect >= 24)
+    assert.ok(fueled >= 26)
   }
 }
 

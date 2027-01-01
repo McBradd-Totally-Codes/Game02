@@ -122,10 +122,13 @@ export async function finish(page) {
     let offset = 0
     performance.now = () => clock() + offset
     try {
-      while (offset < 15000 && getParty().phase === 'play') {
+      // A fresh timed cue discards the part of a long frame before its
+      // first draw. Allow an extra second per wave beyond the 14 s round.
+      while (offset < 22000 && getParty().phase === 'play') {
         offset += 1000
         await poll()
       }
+      if (getParty().phase === 'play') throw new Error(getParty().id + ' did not finish before clock reset')
     } finally {
       performance.now = clock
     }

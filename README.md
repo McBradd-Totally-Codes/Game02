@@ -226,7 +226,7 @@ Adjacent seats form pairs, with a final trio for five or seven pilots. In a trio
 
 ### Tremors
 
-The last pilot standing wins five points. If several pilots survive to the horn, each earns five. If the last group falls together after anyone has survived a hazard or knocked out a rival, they share the win for five each. If everyone falls on the first hazard, nobody scores.
+Survive the first break, fold or gust to qualify, even if you’re already the last pilot standing. In the first three games, your boots stay on the starting float or ramp until you steer. If nobody clears the first hazard, nobody scores. After that, the last pilot standing wins five points. If the last pilots fall together or several survive to the horn, each earns five.
 
 - **Faultline Ferry**. Floats break away every three seconds. Move off fading floats and shoulder rivals aside.
 - **Knuckle Springs**. Move inward before the ramps fold at 2.5 seconds. Bump rivals at your height. Tap Plant once per hop to grip the ramp. Plant from higher up to turn more sharply.
@@ -236,7 +236,7 @@ The last pilot standing wins five points. If several pilots survive to the horn,
 ### Trials
 
 - **River Inlay**. Steer from the spring to the bay through 60 marks in order. Earn two points for a center hit or one for an edge. Skipped marks earn zero. Lose one point for every mark spacing of copper laid outside the channel. The highest score at 13.2 seconds wins.
-- **Antenna Orchard**. Match the four dishes to the model before 13.2 seconds. Move the selected dish horizontally or vertically and tap Next to cycle through them. Each dish starts at eight points and loses one per stop away from its target. An untouched tree scores zero.
+- **Antenna Orchard**. Match the four dishes to the model before 13.2 seconds. Move the selected dish horizontally or vertically and tap Next to cycle through them. A held direction stops moving the dish when you tap Next. Release and steer again or reverse direction to move the new dish. Each dish starts at eight points and loses one per stop away from its target. An untouched tree scores zero.
 - **Whisker Watch**. Watch two warm-ups. Wait for the live bend, then choose Curl or Fan within 1.5 seconds. One early tap gives a warning. A second early tap or a wrong choice loses the duel. The first correct pilot in each pair earns five points. Exact ties share the win. A bot faces the last pilot in an odd crew.
 - **Spritz Shift**. Aim from the hub toward the jagged crack. Once your aim is inside the rim, tap Spray within 1.6 seconds. An early spray or a miss costs that trial. The first hit earns one point. Exact ties share the point. Win the most of five trials.
 
@@ -246,7 +246,7 @@ In Gondola Gap and Tiller Twins, finishers in the same 0.4-second time block tie
 
 - **Gondola Gap**. Walk left or right and tap Jump to land on each of four level trays. A fall ends your run. Reach the tower first for six points or later for five. If you fall short, earn one point per tray reached.
 - **Vent Crawl**. Steer uphill. Ride the sliding shutters or walk around the water. Falling or touching frost before the hatch ends your run. Everyone who escapes earns five points.
-- **Tiller Twins**. Tap Pump together once per pulse for extra speed. Lean into bends or coast to avoid scraping. Pump or lean into a bend to help. Earn six points for first, five for a later finish or one per bend cleared if you fall short.
+- **Tiller Twins**. Tap Pump together once per pulse for extra speed. Lean left or right together toward the inside of each bend to take the shorter line. Skip a pulse to coast if you’re going too fast to avoid scraping. Pump or lean into a bend to help. Earn six points for first, five for a later finish or one per bend cleared if you fall short.
 - **Warren Wardens**. Split up and tap Prune near a root. Wait one second between cuts. A breach ends your crew’s run. Pilots who cut a root earn six points if the nursery stays intact. If every nursery falls, pruners on the last crews to fall earn five.
 
 ## Try it out
@@ -298,6 +298,10 @@ Run `node tests/partners.mjs`, `node tests/showdown.mjs` and `node tests/instinc
 Run `node tests/fieldwork.mjs`, `node tests/finals.mjs` and `node tests/squads.mjs` to check those minigames. Run `node tests/timing13.mjs` to check input timing.
 
 Run `node tests/tremors.mjs`, `node tests/trials.mjs` and `node tests/outposts.mjs` to check the twelve weather station games. Run `node tests/timing15.mjs` to check guest timing, aim, tied responses and input across waves.
+
+Run `node tests/packet-size.mjs` to check eight-player Halo Tailor and Soap Skates messages against the bundled PeerJS size limit. This offline check measures serialized JSON before it reaches the WebRTC data channel.
+
+With Playwright and Chromium installed, run `node tests/weather-network.mjs http://localhost:8000/` to check guest inputs, private results and delayed responses in the weather station games. The test skips board travel, records scene data in place of rendering and simulates PeerJS delays. Use the online room checks below for real connections.
 
 Run `node tests/independent-payout.mjs` to check Dew Divers credits in all tours and confirm Practice stays separate.
 

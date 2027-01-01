@@ -8,6 +8,7 @@ import * as trials from '../site/challenges/trials.js'
 import * as tremors from '../site/challenges/tremors.js'
 import * as outposts from '../site/challenges/outposts.js'
 import { createTiming, usesTiming } from '../site/challenges/timing.js'
+import { createPrediction } from '../site/challenges/predict.js'
 
 const idle = { x: 0, z: 0 }, right = { x: 1, z: 0 }, up = { x: 0, z: -1 }
 const ms = ticks => ticks * 1000 / 60
@@ -191,6 +192,53 @@ for (const id of ['gondola', 'vapor', 'caliper', 'inlay']) {
   until(840)
   for (const p of s.players.slice(1)) assert.deepEqual(p, s.players[0], id)
   if (id === 'caliper') assert.equal(s.players[0].dish, 2)
+}
+
+// A tab hidden for the first second opens on the moving course as it is
+// now. The visible snapshot is already 60 steps into the round. Start the
+// host and two guests there, including a full 48 ticks of network delay.
+for (const id of ['gondola', 'vapor', 'caliper', 'inlay']) {
+  const { s, clients, until, accept } = room(id, 4)
+  until(60)
+  const expected = [], messages = []
+  for (const [i, lag] of [0, 21, 24].entries()) {
+    const client = clients[i], preview = createPrediction(client)
+    const at = t => ms(t + lag) + i * 50000
+    const initial = preview.view(s, [i], at(60))
+    const send = (t, m) => {
+      assert.ok(m)
+      assert.equal(Math.floor(m.response * 60 + 1e-8), t, id + ' first visible course tick')
+      preview.record(i, m)
+      messages.push({ i, m, receipt: t + 2 * lag })
+    }
+    send(60, client.present(s, i, right, at(60)))
+    assert.equal(initial.event.time, 1)
+    assert.deepEqual(initial.players[i], s.players[i])
+    const tap = id === 'gondola' || id === 'caliper' ? 'action' : undefined
+    send(72, client.capture(i, idle, tap, at(72)))
+    send(90, client.capture(i, right, undefined, at(90)))
+    send(120, client.capture(i, idle, undefined, at(120)))
+    assert.equal(client.present(structuredClone(s), i, idle, at(121)), undefined)
+    send(791, client.capture(i, right, tap, at(791)))
+    assert.equal(client.capture(i, idle, undefined, at(792)), undefined)
+    expected[i] = preview.view(s, [i], at(792)).players[i]
+  }
+  for (const { i, m, receipt } of messages.sort((a,b) => a.receipt - b.receipt)) {
+    until(receipt)
+    assert.ok(accept(i, m), id + ' movement rejected after refocus')
+  }
+  assert.equal(clients[3].present(s, 3, right, ms(839)), undefined)
+  assert.equal(clients[3].elapsed(3, ms(839)), null)
+  until(840)
+  expected.forEach((pilot, i) => {
+    for (const key of ['x', 'y', 'z', 'tray', 'fallen', 'caught', 'trace', 'dishes', 'dish', 'preview']) {
+      assert.deepEqual(pilot[key], s.players[i][key], id + ' prediction mismatch on ' + key)
+    }
+    if (id === 'inlay' || id === 'caliper') {
+      assert.ok(pilot.preview > 0)
+      assert.equal(s.players[i].score, pilot.preview)
+    }
+  })
 }
 
 for (const id of ['tiller', 'knuckle', 'warren', 'faultline', 'gimbal']) {

@@ -196,6 +196,35 @@ assert.deepEqual(crossing(20).scores, [5, 0, 5, 0])
 assert.deepEqual(crossing(60).scores, [0, 0, 5, 0])
 assert.equal(crossing(60).time, 12)
 
+// Steer toward the visible green floats. Their positions move with
+// the banks. The same escapes should allow both sole and shared wins.
+{
+  function ferryRuns(humans) {
+    const totals = { human: 0, sole: 0, all: 0 }
+    for (let i = 0; i < 64; i++) {
+      const s = round('faultline', humans, Math.imul(912347, i))
+      while (!s.event.done && s.tick < 840) {
+        const refuge = deck(s.event).filter(tile => tile.drop === 15)
+        const moves = s.players.slice(0, humans).map((p, j) => {
+          const tile = refuge[1 - j]
+          return { x: tile.x - p.x, z: tile.z - p.z }
+        })
+        advance(s, moves)
+      }
+      const winners = result(s).winners
+      if (winners.includes(0)) totals.human++
+      if (winners.length === 1 && winners[0] === 0) totals.sole++
+      if (winners.length === s.players.length) totals.all++
+    }
+    return totals
+  }
+  const solo = ferryRuns(1), shared = ferryRuns(2)
+  assert.ok(solo.human > 48 && shared.human > 48)
+  assert.ok(solo.sole > 0 && solo.sole < solo.human)
+  assert.ok(solo.all < 32 && shared.all < 32)
+  console.log('Faultline Ferry, 64 starts per group', { solo, shared })
+}
+
 // The same near-lip contact gives three outcomes depending on approach.
 function hit(speed, tangent = false, plant = false) {
   const s = round('knuckle')

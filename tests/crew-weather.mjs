@@ -64,10 +64,12 @@ function hidden(s, i) {
 async function whisker({ crew, everyone, press }) {
   // A warm-up press has no effect. One early edge warns, a second forfeits.
   await everyone((page, i) => press(page, i))
-  await everyone(async (page, i) => {
+  await everyone(async page => {
     const { players, event } = await at(page, 5.25)
     assert.equal(event.phase, 'cold')
     assert.ok(players.every(p => !p.warning && !p.locked))
+  })
+  await everyone(async (page, i) => {
     if (i === 0 || i === 2) await press(page, i)
     if (i === 2) await press(page, i, true)
   })
@@ -197,7 +199,9 @@ async function caliper({ crew, everyone, press }) {
     const s = await at(page, .35)
     const [x, y] = s.players[i].dishes[0]
     const [u, v] = s.event.model[0]
-    const dx = Math.sign(u - x), dy = Math.sign(v - y)
+    // Two separate keydowns can advance the first axis again if a
+    // simulation step lands between them. Request exactly one stop.
+    const dx = Math.sign(u - x), dy = dx ? 0 : Math.sign(v - y)
     const release = await steer(page, i === crew.length - 1, dx, -dy)
     await page.waitForTimeout(95)
     await release()
@@ -282,7 +286,8 @@ async function tiller({ crew, everyone, press }) {
       if (t.finish) break
       assert.equal(t.wave, wave)
       const next = t.bends === 1 ? 'ArrowRight' : 'ArrowLeft'
-      if (held !== next) {
+      // The phone handles Pump while its partner takes the rudder.
+      if (i !== crew.length - 1 && held !== next) {
         if (held) await page.keyboard.up(held)
         await page.keyboard.down(next)
         held = next

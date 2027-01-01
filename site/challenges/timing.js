@@ -70,9 +70,13 @@ export function createTiming() {
       old.observedPhase = e.phase
       return
     }
+    // A course may already be moving when the tab becomes visible. Start
+    // at the displayed pilot's completed step, while reactions always
+    // measure from the first visible cue.
+    const offset = privateMotion.has(id) ? tick(e.time) * 1000 / 60 : 0
     local[i] = {
       ...a, id, observedPhase: e.phase, seq: a.roundId === old?.roundId ? old.seq : 0,
-      at: e.phase === 'live' ? now : null, history: [], stick: id === 'vane' ? axes(id, input) : null
+      at: e.phase === 'live' ? now - offset : null, history: [], stick: id === 'vane' ? axes(id, input) : null
     }
     if (id !== 'vane' && id !== 'whisker') {
       return capture(i, input, undefined, now)

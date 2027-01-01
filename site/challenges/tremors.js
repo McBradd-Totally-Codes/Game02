@@ -130,17 +130,25 @@ export function deck(e, t = e.finishedAt ?? e.time) {
 const beneath = (tiles, p) => tiles.find(tile =>
   Math.abs(p.x - tile.x) <= 1 + eps && Math.abs(p.z - tile.z) <= 1 + eps)
 
-function ferryBot(batch, p, tiles, bot) {
+function ferryBot(s, batch, p, bot, random) {
+  const e = s.event
+  // Some riders react to a long gold vein, others wait for the last
+  // red stretch. Reading it too late leaves little room for a detour.
+  if (bot.wave !== e.wave) {
+    bot.wave = e.wave
+    bot.notice = Math.max(.57, .5 + random(s) + bot.error)
+  }
+  const tiles = deck(e)
   const here = beneath(tiles, p)
-  if (!here) return {}
+  if (!here || here.drop === 15 || here.drop - e.time > bot.notice) return {}
   const route = new Map([[here, null]])
   let best = here, value = -Infinity
   // Flood fill by full shared edge. A path across the empty seam does not
   // become available again until its two banks actually meet.
   for (const tile of route.keys()) {
     const crowd = batch.filter(q => q !== p && distance(q, tile) < 1.5).length
-    const merit = tile.drop - .25 * distance(p, tile) - crowd + bot.error * Math.sin(tile.id)
-    if (merit > value) {
+    const merit = tile.drop - .25 * distance(p, tile) - 1.5 * crowd + bot.error * Math.sin(tile.id)
+    if (tile.drop > here.drop && merit > value) {
       value = merit
       best = tile
     }
@@ -148,7 +156,7 @@ function ferryBot(batch, p, tiles, bot) {
       if (!route.has(other) && distance(tile, other) <= 2 + eps) route.set(other, route.get(tile) || other)
     }
   }
-  return approach(p, route.get(best) || best, 2)
+  return approach(p, route.get(best) || best)
 }
 
 function ferry(s, batch, moves, dt) {
@@ -440,10 +448,10 @@ export function step(s, inputs, dt, random = seeded) {
     if (p.out) return
     const bot = e.private.bots[i]
     if (bot && e.time >= bot.wait) {
-      if (s.id === 'faultline') bot.input = ferryBot(batch, p, deck(e), bot)
+      if (s.id === 'faultline') bot.input = ferryBot(s, batch, p, bot, random)
       if (s.id === 'knuckle') bot.input = springBot(e, batch, p, bot)
       if (s.id === 'gimbal') bot.input = rainBot(e, p, bot, s, random)
-      bot.wait = e.time + .12 + .14 * random(s)
+      bot.wait = s.id === 'faultline' ? e.time + .27 + .28 * random(s) : e.time + .12 + .14 * random(s)
     }
     moves.set(p, bot ? { ...bot.input } : inputs[i] || {})
     if (bot) bot.input.action = false

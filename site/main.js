@@ -13,7 +13,7 @@ import { canWind, throwNow } from './challenges/showdown.js'
 import { role, swapJobs, trimOpen, valveOpen } from './challenges/squads.js'
 import { nextGap } from './challenges/finals.js'
 import { createTiming, usesTiming } from './challenges/timing.js'
-import { createPrediction } from './challenges/predict.js'
+import { createPrediction, usesPrediction } from './challenges/predict.js'
 import { mountBoard, results, stakes } from './board-ui.js'
 import { pilotResult, roundTitle, teamLabel } from './round-results.js'
 
@@ -900,9 +900,17 @@ function update() {
     }
     const wave = resetWave()
     stepParty(party, timing.drain(party) ?? samples, tick)
-    if (timing.sync(party) && room) {
-      room.send({ type: 'sync', state: party })
-      sinceSync = 0
+    if (timing.sync(party)) {
+      // A long frame may cross the onset of a new cue. Time accumulated
+      // before we could show or send it cannot spend its response window.
+      if (party.event.phase === 'live' && usesPrediction(party.id)) {
+        elapsed = 0
+        last = performance.now()
+      }
+      if (room) {
+        room.send({ type: 'sync', state: party })
+        sinceSync = 0
+      }
     }
     resetSteering(wave)
     // Flush before a fresh tap for the next wave can join the old queue.

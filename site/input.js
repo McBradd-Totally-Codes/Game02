@@ -1,4 +1,4 @@
-import { controlsFor, role } from './challenges/index.js'
+import { controlsFor, familyFor, role } from './challenges/index.js'
 
 const $ = id => document.getElementById(id)
 const direction = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
@@ -19,6 +19,11 @@ const horizontal = {
 }
 
 const pointerHints = {
+  corkscrew: 'Point at the arrow',
+  dimple: 'Point to tilt',
+  geode: 'Point at a stone',
+  tessera: 'Point at a plug',
+  capstan: 'Point along the strip',
   vane: 'Point from center',
   inlay: 'Point along the river',
   caliper: 'Point to slide',
@@ -32,11 +37,43 @@ export function motionHint(game, device) {
 }
 
 export const newFork = p => p.fork >= 0 && !p.fans.some(f => f.fork === p.fork)
+export const craterGame = id => ['rimworks', 'prospectors', 'hollows'].includes(familyFor(id))
+export const requiresNeutral = game => !!game.jobs || craterGame(game.id)
+
+// The wire still accepts valid earlier responses during transit. Apply
+// these local limits only to the view actually displayed to this pilot.
+function watching(s, p) {
+  if (s.event.phase !== 'live' || p.finish != null || p.locked || p.out) return true
+  if (s.id === 'prismpress') return p.seal >= 0 || p.tick >= 774
+  if (s.id === 'corkscrew') return p.tick >= 744
+  if (s.id === 'pumice') return p.tick >= 720
+  return false
+}
+
+export function craterTap(s, i) {
+  const p = s.players[i]
+  if (watching(s, p)) return false
+  switch (s.id) {
+    // A premature strike can spend the current rebound.
+    case 'pumice': return p.tick >= 72 && p.air < 150 && p.used !== Math.floor(p.air / 30)
+    case 'sipper': return !p.stun && (p.lift === 0 || p.lift === 11)
+    // Even the final recoil or drop step belongs to the previous plug.
+    case 'tessera': return !p.retry && !p.seating
+    case 'scarline':
+    case 'geode':
+    case 'facet':
+    case 'prismpress': return true
+    default: return false
+  }
+}
 
 // Keep the catalog intact for Practice and the map. During a round each
 // pilot sees only the controls for their current job or tool.
 export function pilotGame(game, s, seat) {
   if (!s.event) return game
+  if (craterGame(s.id) && watching(s, s.players[seat])) {
+    return { ...game, control: 'watch', action: '', job: role(s, seat) }
+  }
   if (s.id === 'choir') {
     const p = s.players[seat]
     if (p.samples >= 2 && !newFork(p)) return { ...game, action: 'Open' }
@@ -50,6 +87,7 @@ export function pilotGame(game, s, seat) {
 // change tools mid-round, so these describe only the two starting jobs.
 export function jobActions(game) {
   return ({
+    bellows: ['Push right', 'Push left'],
     chime: ['Cast', 'Tune'], parcelwing: ['Send', 'Stamp'],
     wake: ['Steer', 'Vent'], glimmer: ['Close', 'Steer'], reefway: ['Surge', 'Steer'],
     sluice: ['Stretch', 'Fire'], relayreef: ['Pass', 'Receive']
@@ -79,10 +117,11 @@ export function sharedPrompt(game, index, event) {
     [game.horizontal ? 'A/D' : 'WASD', 'Space', 'F']
   if (!event && game.jobs) return preview(game, move, primary)
   const first = !event && game.id === 'copper' ? 'Pass/Shoot' :
+    !event && game.id === 'sipper' ? 'Rise/Hide' :
     !event && game.id === 'choir' ? 'Listen/Open' : actionLabel(game, event, index)
   const second = game.control === 'echo' ? 'Moon' : game.secondary
   if (game.control === 'watch') return 'Watch'
-  if (game.jobs && first) return (game.control === 'move' ? move + '\n' : '') + first + ' · ' + primary
+  if ((game.jobs || craterGame(game.id)) && first) return (game.control === 'move' ? move + '\n' : '') + first + ' · ' + primary
   if (game.id === 'snore' || game.control === 'move' && [
     'choir', 'dewdrop', 'luggage', 'lodestone', 'molt', 'snail', 'ember', 'copper',
     'knuckle', 'caliper', 'spritz', 'gondola', 'tiller', 'warren'
@@ -100,6 +139,7 @@ export function prompt(game, device, event, index) {
   const [, primary, alternate] = bindings[device]
   const move = motionHint(game, device)
   if (!event && game.jobs) return preview(game, move, primary)
+  if (!event && game.id === 'sipper') return move + ' · ' + primary + ' to rise or hide'
   if (game.control === 'watch') return game.jobs ? 'Watch the crew' : 'Watch for your turn'
   if (game.id === 'caliper') return move + ' · ' + primary + ' for next dish'
   if (game.id === 'copper' && !event) return move + ' · ' + primary + ' to pass or shoot'

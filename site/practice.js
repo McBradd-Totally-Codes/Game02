@@ -29,11 +29,14 @@ const groups = {
   shipyard: ['Shipyard', 'M5 1h3v12H5zM16 1h3v12h-3zM1 6h22v4H1zM1 15h22l-4 6H5z'],
   pursuit: ['Pursuit', 'M1 3h6l8 9-8 9H1l8-9ZM10 3h6l8 9-8 9h-6l8-9Z'],
   lifelines: ['Lifelines', 'M9 2h6v7h7v6h-7v7H9v-7H2V9h7Z'],
+  rimworks: ['Rimworks', 'M1 21 8 8h8l7 13ZM10 10l-2 6 4-2 4 2-2-6ZM6 2l4 4H7L3 2ZM11 1h2v5h-2ZM15 6l3-4h3l-4 4Z'],
+  prospectors: ['Prospectors', 'M7 2h10l6 7L12 22 1 9ZM5 8h4l2-4H8ZM13 4l2 4h4l-3-4ZM5 10l6 8-2-8ZM15 10l-2 8 6-8Z'],
+  hollows: ['Hollows', 'M1 21V11L7 3h10l6 8v10h-5v-9l-3-4-2 6-3-5-4 5v7Z'],
   classic: ['Classics', 'M12 1l3.5 7 7.5 1-5.5 5.5 1.5 8L12 19l-7 3.5 1.5-8L1 9l7.5-1Z']
 }
 
 const family = game => familyFor(game.id) || 'classic'
-const badge = key => `<svg aria-hidden="true" viewBox="0 0 24 24"><path fill-rule="${['rescue', 'fieldwork', 'squads'].includes(key) ? 'evenodd' : 'nonzero'}" d="${groups[key][1]}"/></svg>${groups[key][0]}`
+const badge = key => `<svg aria-hidden="true" viewBox="0 0 24 24"><path fill-rule="${['rescue', 'fieldwork', 'squads', 'rimworks', 'prospectors'].includes(key) ? 'evenodd' : 'nonzero'}" d="${groups[key][1]}"/></svg>${groups[key][0]}`
 
 const rules = {
   stars: 'Run over gold stars for a point each. Dash through a cluster or bump a rival away from the next star.',

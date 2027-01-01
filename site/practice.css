@@ -36,7 +36,7 @@
 .practiceFilters {
   grid-column:1/-1;
   display:grid;
-  grid-template-columns:repeat(8,minmax(0,1fr));
+  grid-template-columns:repeat(9,minmax(max-content,1fr));
   gap:.35em;
 }
 .practiceFilters button,.practiceList button {
@@ -54,6 +54,12 @@
   color:var(--cream);
 }
 .practiceFilters svg,#practiceFamily svg {width:1.1em;height:1.1em;fill:currentColor;flex:none}
+@media (min-width: 960px) {
+  .practiceFilters button {font-size:clamp(13px,min(.72em,1.5vw),20px)}
+}
+@media (max-height: 650px) {
+  .practiceFilters svg {display:none}
+}
 .practiceFilters button[aria-pressed=true] {--color:var(--sun);color:var(--ink)}
 .practiceList {
   grid-row:3 / 5;

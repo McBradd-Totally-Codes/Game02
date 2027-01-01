@@ -1,7 +1,8 @@
 import { createParty, createPractice, replayPractice, stepParty, jumpCue, readyPilot } from './game.js'
 import { beatOpen } from './events.js'
 import { drawWorld, groundPoint } from './world.js'
-import { actionLabel, bindings, createControls, motionHint, newFork, padCode, pilotGame, prompt, sharedPrompt } from './input.js'
+import { actionLabel, bindings, craterGame, craterTap, createControls, motionHint, newFork,
+  padCode, pilotGame, prompt, requiresNeutral, sharedPrompt } from './input.js'
 import { mountPractice, practiceJobs } from './practice.js'
 import { mountBrief } from './briefing.js'
 import { openRoom } from './net.js'
@@ -15,6 +16,7 @@ import { trimOpen, valveOpen } from './challenges/squads.js'
 import { nextGap } from './challenges/finals.js'
 import { createTiming, usesTiming } from './challenges/timing.js'
 import { createPrediction, usesPrediction } from './challenges/predict.js'
+import { pulses } from './challenges/motion.js'
 import { mountBoard, results, stakes } from './board-ui.js'
 import { jobLabel, pilotResult, roundDetail, roundTitle, teamLabel } from './round-results.js'
 
@@ -50,7 +52,7 @@ function resetTiming() {
 function forward(index, packet) {
   if (!packet) return
   // Echo the local press on the pilot's tile. Only the host can confirm a hit.
-  if (packet.action && games[party.round].jobs) pressedUntil[index] = performance.now() + 180
+  if (packet.action && (games[party.round].jobs || craterGame(party.id))) pressedUntil[index] = performance.now() + 180
   prediction.record(index, packet)
   if (seat) room.send(packet)
   else timing.receive(party, index, packet)
@@ -527,17 +529,23 @@ function podium(final) {
 }
 
 let displayedPrompts
-function pilotPrompts() {
-  const game = games[party.round]
-  return [pilotGame(game, party, seat), shared() && pilotGame(game, party, 1)]
+function pilotPrompts(view) {
+  const game = games[view.round]
+  return [pilotGame(game, view, seat), shared() && pilotGame(game, view, 1)]
 }
 
-function refreshPrompts() {
-  if (pilotPrompts().some((game, i) => game && (game.control !== displayedPrompts[i].control ||
-    game.action !== displayedPrompts[i].action || game.job !== displayedPrompts[i].job))) hints()
+function refreshPrompts(view = party) {
+  if (pilotPrompts(view).some((game, i) => game && (game.control !== displayedPrompts[i].control ||
+    game.action !== displayedPrompts[i].action || game.job !== displayedPrompts[i].job))) hints(controls.device, view)
 }
 
-function hints(device = controls.device) {
+// Switching devices during a private course must keep the visible pilot's
+// verb and lock, even when the last host snapshot is several frames behind.
+function promptView() {
+  return party?.phase === 'play' && displayed?.phase === 'play' && displayed.id === party.id ? displayed : party
+}
+
+function hints(device = controls.device, view = promptView()) {
   const joining = !$('online').hidden && !$('joinForm').hidden
   const tip = {
     touch: 'Tap to select',
@@ -551,7 +559,7 @@ function hints(device = controls.device) {
   if (!$('practiceGuide').hidden) practice.setDevice(device)
   if (!party) return
   if (party.phase === 'brief') return briefing.render(party, seat, shared(), device)
-  displayedPrompts = pilotPrompts()
+  displayedPrompts = pilotPrompts(view)
   const [game, second] = displayedPrompts
   const { control } = game
   const steering = control === 'move' || control === 'steer'
@@ -564,11 +572,11 @@ function hints(device = controls.device) {
   const tap = device === 'touch'
   const alternating = game.control === 'alternate'
   const echo = game.control === 'echo'
-  const action = actionLabel(game, party.event, seat)
+  const action = actionLabel(game, view.event, seat)
   const secondary = echo ? 'Moon' : game.secondary
   if (shared()) {
-    const p1 = sharedPrompt(game, 0, party.event)
-    const p2 = sharedPrompt(second, 1, party.event)
+    const p1 = sharedPrompt(game, 0, view.event)
+    const p2 = sharedPrompt(second, 1, view.event)
     writeText('keys1', p1)
     writeText('keys2', p2)
     const line = (i, keys) => 'P' + (i + 1) + (game.jobs && party.event ? ' ' + jobLabel(party, i) + ' · ' : ' ') +
@@ -577,9 +585,9 @@ function hints(device = controls.device) {
   } else {
     const job = soloJobs() ? practiceJobs[party.id][jobIndex(party)] + ' · ' :
       game.jobs && party.event ? jobLabel(party, seat) + ' · ' : ''
-    writeText('introHint', job + prompt(game, device, party.event, seat))
+    writeText('introHint', job + prompt(game, device, view.event, seat))
   }
-  writeText('moveHint', game.control === 'steer' ? prompt(game, device, party.event, seat) : motionHint(game, device))
+  writeText('moveHint', game.control === 'steer' ? prompt(game, device, view.event, seat) : motionHint(game, device))
   $('action').firstElementChild.textContent = tap && alternating ? 'Right' : action
   $('alt').firstElementChild.textContent = secondary ?? (tap ? 'Left' : game.action)
   $('action').lastElementChild.textContent = tap ? 'Tap' : primary
@@ -599,9 +607,11 @@ function changePhase() {
   if (!reading) briefing.hide()
   sentReady = false
   if (phase !== 'play' || skippedCountdown) {
+    $('keys1').classList.remove('cooling')
+    $('keys2').classList.remove('cooling')
     // A held direction from the board or last job must not earn a badge.
     // Once centered, pilots can aim during the countdown and keep that aim.
-    controls.reset(skippedCountdown || wasBrief || phase === 'ready' && !!games[party.round].jobs)
+    controls.reset(skippedCountdown || wasBrief || phase === 'ready' && requiresNeutral(games[party.round]))
     if (phase !== 'play') resetTiming()
   }
   previous = null
@@ -627,7 +637,7 @@ function changePhase() {
   show('exit', !final)
   if (scores) podium(final)
   const {title, goal} = games[party.round]
-  $('party').classList.toggle('repairDocks', !!games[party.round].jobs && phase !== 'board' && !reading)
+  $('party').classList.toggle('compactRound', (!!games[party.round].jobs || craterGame(party.id)) && phase !== 'board' && !reading)
   $('party').dataset.game = party.id
   show('duo', shared())
   $('cue').textContent = ''
@@ -642,18 +652,21 @@ function readyGoal(goal) {
   const solo = party.event?.solo
   if (solo == null || !games[party.round].jobs) return goal
   if (shared() && (solo === 0 || solo === 1)) return {
+    bellows: 'Sweep left to fill, then right to pump!',
     wake: 'Reach the lock or catch the courier!',
     glimmer: 'Trap every scout or keep one free!',
     reefway: 'Sweep all skiffs or get one through!',
     sluice: 'Four goals beat the keeper!'
   }[party.id]
   if (solo === seat) return {
+    bellows: 'Push the divider right into the crew stop!',
     wake: 'Steer through the gaps to the lock!',
     glimmer: 'Close ahead of the scouts to catch them all!',
     reefway: 'Sweep every skiff before one escapes!',
     sluice: 'Keep the crew under four goals!'
   }[party.id]
   return {
+    bellows: 'Push the divider left into the operator stop!',
     wake: 'Vent on the low side to catch the courier!',
     glimmer: 'Keep one scout free to save your crew!',
     reefway: 'Steer into a gap to get one skiff through!',
@@ -769,12 +782,14 @@ function claimExpired() {
 function timedGuide(view) {
   const { id, event: e, players } = view
   const docks = !!games[view.round].jobs
-  if (docks) refreshPrompts()
+  const crater = craterGame(id)
+  if (docks || crater) refreshPrompts(view)
   const duel = id === 'whisker'
   const contest = duel || id === 'spritz'
   function available(i) {
     const p = players[i]
     if (e.done || p.out || e.phase === 'transit' || e.phase === 'reveal') return false
+    if (crater) return craterTap(view, i)
     if (docks) return !!displayedPrompts[shared() ? i : 0].action && !p.locked
     if (contest) return !p.locked
     if (id === 'knuckle') return !p.planted && e.time - p.hop * 1.2 < .84
@@ -790,6 +805,9 @@ function timedGuide(view) {
     if (!available(i)) return false
     if (duel) return e.phase === 'live'
     const cue = challengeCue(view, i, false)
+    if (id === 'pumice') return players[i].ready
+    if (id === 'tessera') return players[i].arm >= 0
+    if (id === 'sipper') return cue.startsWith('Hide!')
     if (docks) return /^(Cast!|Tune!|Chip!|Send!|Stamp!|Deflect!|Vent!|Fire!|Free P|Pass P)/.test(cue)
     return ['Plant', 'Jump!', 'Pump!', 'Prune!', 'Spray!'].includes(cue)
   }
@@ -799,24 +817,41 @@ function timedGuide(view) {
   $('action').classList.toggle('next', timely(seat) && (!duel || e.bend === 0))
   $('alt').classList.toggle('next', duel && timely(seat) && e.bend === 1)
   if (shared()) {
+    for (const i of [0, 1]) {
+      $('keys' + (i + 1)).classList.toggle('cooling', crater && !!displayedPrompts[i].action && !available(i))
+    }
     $('keys1').classList.toggle('next', timely(0))
     $('keys2').classList.toggle('next', timely(1))
   }
   const team = e.teams?.[pilot.crew]
-  const spectator = !shared() && (docks ? displayedPrompts[0].control === 'watch' :
+  const spectator = !shared() && (docks || crater ? displayedPrompts[0].control === 'watch' :
     pilot.out || e.done || pilot.fallen || pilot.caught || pilot.finish || team?.finish || team?.breach)
   $('controls').classList.toggle('spectator', !!spectator)
-  let cue = challengeCue(view, seat, shared())
-  if (id === 'chorus' && e.phase === 'live') {
+  let cue
+  if (e.phase === 'live' && (pulses[id] || id === 'prismpress' || id === 'sipper')) {
+    const status = i => {
+      const p = players[i]
+      if (pulses[id] && p.locked) return id === 'geode' && shared() ? 'Sent' : 'Locked'
+      if (id === 'prismpress' && p.locked && p.seal < 0) return 'Closing'
+      if (id === 'sipper' && p.lift > 0 && p.lift < 11) return p.rising ? 'Rising' : 'Hiding'
+      // A shared monitor must not disclose a pilot's queued cut or stone.
+      return shared() && (id === 'geode' || id === 'scarline') && !p.out ?
+        id === 'scarline' ? '← 1 · 3 →' : e.count === 4 ? '← ↑ → ↓' : '← ↑ →' :
+        challengeCue(view, i, false)
+    }
+    cue = shared() ? 'P1 ' + status(0) + ' · P2 ' + status(1) : status(seat)
+  } else if (id === 'chorus' && e.phase === 'live') {
     const lift = i => players[i].locked ? 'Lift sent' : 'Lift together'
     cue = shared() ? 'P1 ' + lift(0) + ' · P2 ' + lift(1) : lift(seat)
-  }
+  } else cue = challengeCue(view, seat, shared())
   if (shared() && compactPrompts.matches) cue = cue.replace(' · P2 ', '\nP2 ')
   writeText('cue', cue)
-  const stop = /Warning|Miss|Move in!/.test(cue) || docks && /Seed lost|Stolen|Cracked|Docked|Dodge!/.test(cue)
+  const stop = /Warning|Miss|Move in!/.test(cue) || docks && /Seed lost|Stolen|Cracked|Docked|Dodge!/.test(cue) ||
+    crater && /Hit|Hide!|Dodge!|Ridge|Edge|Retry|Time up|Out$/.test(cue)
   $('cue').classList.toggle('stop', stop)
   $('cue').classList.toggle('wait', !stop && !!(spectator || ['cold', 'transit', 'warmup'].includes(e.phase) ||
-    docks && /Wait|Cooling|Recharge|Aim next|Lift sent/.test(cue)))
+    docks && /Wait|Cooling|Recharge|Aim next|Lift sent/.test(cue) ||
+    crater && /Locked|Closing|Glide|Rising|Hiding|Turning/.test(cue)))
   show('path', !party.practice && !cue)
 }
 
@@ -894,12 +929,16 @@ function guide(player) {
 }
 
 function teamScore() {
-  if (games[party.round].jobs) {
+  if (games[party.round].jobs || craterGame(party.id)) {
     const target = party.targets[party.round], e = party.event
     const team = e.teams?.[party.players[seat].crew]
     if (party.phase === 'final' || party.phase === 'break') {
       const total = party.players.reduce((sum, p) => sum + p.score, 0)
       return 'Crew · ' + total + '/' + target + ' pts' + (total >= target ? ' ★' : '')
+    }
+    if (!games[party.round].jobs) {
+      const goal = 'Crew goal · ' + target + ' ' + games[party.round].unit
+      return pulses[party.id] && phase === 'play' ? 'Pass ' + (e.wave + 1) + '/4 · ' + goal : goal
     }
     const jobs = shared() ? 'P1 ' + jobLabel(party, 0) + ' · P2 ' + jobLabel(party, 1) :
       jobLabel(party, seat) + (team ? ' · ' + teamLabel(party, seat) : '')
@@ -931,6 +970,17 @@ function teamScore() {
 // Points and fuel remain host-only awards at the end of the course.
 function tileValue(s, p) {
   if (s.phase === 'play') {
+    if (s.id === 'corkscrew') return p.turns
+    if (s.id === 'bellows') return p.strokes
+    if (s.id === 'pumice') return Math.floor(p.distance * 10)
+    if (s.id === 'dimple') return (p.face * 2 + p.balls.filter(b => b.seat >= 0).length) + '/4'
+    if (s.id === 'prismpress') return p.preview
+    if (s.id === 'sipper') return Math.floor(p.exposed / 6)
+    if (s.id === 'tessera') return p.fitted + '/4'
+    if (s.id === 'capstan') return Math.floor(p.wound * 100 / (6 * Math.PI)) + '%'
+    if (s.id === 'scarline' || s.id === 'geode' || s.id === 'drumfoot') {
+      return p.out ? 'Out' : p.score || 'In'
+    }
     if (s.id === 'chime' || s.id === 'parcelwing') return s.event.teams[p.crew].total
     if (s.id === 'bore') return s.event.teams[p.crew].chips
     if (s.id === 'rebound') return s.event.teams[p.crew].leaks
@@ -978,8 +1028,10 @@ function paint() {
     const p = displayed.players[i]
     const finished = timed && (p.finish || p.helped && displayed.event.teams?.[p.crew]?.finish)
     score.parentElement.classList.toggle('pressed', !!pressedUntil[i] && performance.now() < pressedUntil[i])
-    score.parentElement.classList.toggle('hollow', p.helped === false || !!(timed && (p.caught && !p.helped || p.fallen)))
-    score.parentElement.classList.toggle('qualified', !!(p.fitted || p.reunited || finished))
+    const hollow = craterGame(party.id) && party.id !== 'bellows' ? !!p.out :
+      p.helped === false || !!(timed && (p.caught && !p.helped || p.fallen))
+    score.parentElement.classList.toggle('hollow', hollow)
+    score.parentElement.classList.toggle('qualified', !!(party.id !== 'tessera' && p.fitted || p.reunited || finished))
     const value = String(tileValue(displayed, p))
     if (score.textContent !== value) score.textContent = value
   }
@@ -1114,6 +1166,7 @@ function press(key, choice = -1, index = seat, packet) {
   // Returning from a hidden tab can skip every countdown frame. Ignore
   // local gameplay taps until repaint, but keep serving connected pilots.
   if (!active() || staleLocalInput() && localSeats().includes(index)) return
+  if (usesTiming(party) && craterGame(party.id) && key === 'action' && !craterTap(promptView(), index)) return
   if (usesTiming(party)) return forward(index, timing.capture(index, inputs[index], key))
   if (party.phase !== 'board' && party.phase !== 'play') return
   if (party.phase === 'play' && games[party.round].control === 'steer') return

@@ -7,6 +7,9 @@ import { createPractice, stepParty } from '../site/game.js'
 import * as shipyard from '../site/challenges/shipyard.js'
 import * as pursuit from '../site/challenges/pursuit.js'
 import * as lifelines from '../site/challenges/lifelines.js'
+import * as rimworks from '../site/challenges/rimworks.js'
+import * as prospectors from '../site/challenges/prospectors.js'
+import * as hollows from '../site/challenges/hollows.js'
 import * as trials from '../site/challenges/trials.js'
 import * as tremors from '../site/challenges/tremors.js'
 import * as outposts from '../site/challenges/outposts.js'
@@ -440,7 +443,7 @@ for (const id of ['knuckle', 'faultline', 'gimbal']) {
 // Exercise the release registry and the ready → play → final transitions.
 // All pre-existing games keep their inputs and unmodified event state.
 const timing = createTiming()
-const timedIds = new Set([trials, tremors, outposts, shipyard, pursuit, lifelines]
+const timedIds = new Set([trials, tremors, outposts, shipyard, pursuit, lifelines, rimworks, prospectors, hollows]
   .flatMap(f => f.games.map(g => g.id)))
 for (const { id } of games) {
   const s = createPractice(id, 2)

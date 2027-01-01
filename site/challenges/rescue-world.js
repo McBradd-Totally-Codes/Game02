@@ -242,19 +242,17 @@ function keel(root,{T,build,group,glow,white,dark}){
     bubble.material.color.setHex(e.level?mint:gold)
     hold.scale.x=Math.min(1,Math.max(.001,e.stable/.4))
     const size=Math.max(19/frame.unit,Math.min(.68,38/frame.unit))
-    tags.forEach((pair,i)=>{
-      const index=i?i-1:seat,p=s.players[index]
-      const other=s.players[1-index]
-      const side=i&&p.x!==other.x?Math.sign(p.x-other.x):
-        Math.abs(p.x)<1?Math.sign(e.target)*(i===2?-1:1):-Math.sign(p.x)
-      pair.forEach((tag,j)=>{
-        tag.visible=!!s.local===!!i&&side===sides[j]
-        if(!tag.visible)return
-        frame.pilots[index]={x:p.x,y:p.y,z:p.z,noMarker:true}
-        tag.position.set(p.x+side*(size+.46),p.y+.76,p.z)
-        tag.scale.set(2*size,size,1)
-      })
-    })
+    for(const pair of tags)for(const tag of pair)tag.visible=false
+    for(let j=0;j<(s.local?2:1);j++){
+      const index=s.local?j:seat,p=s.players[index]
+      let side=Math.abs(p.x)<1?Math.sign(e.target):-Math.sign(p.x)
+      if(s.local)side=Math.sign(p.x-s.players[1-j].x)||(j?-side:side)
+      const tag=tags[s.local?j+1:0][side>0?1:0]
+      tag.visible=true
+      frame.pilots[index]={x:p.x,y:p.y,z:p.z,noMarker:true}
+      tag.position.set(p.x+side*(size+.46),p.y+.76,p.z)
+      tag.scale.set(2*size,size,1)
+    }
   }
 }
 

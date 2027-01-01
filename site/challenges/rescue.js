@@ -50,9 +50,12 @@ function attempt(p, success) {
   if (!success) p.stun = .32
 }
 
-function walk(p, input, dt, inner) {
+function walk(p, input, dt, relay) {
   const x = input.x || 0, z = input.z || 0
-  const speed = 5.8 / Math.max(1, Math.hypot(x, z))
+  // Let both partners release a held direction after the pass cue
+  // without running through each other before the tap arrives.
+  const speed = (relay && p.ready ? 3 : 5.8) / Math.max(1, Math.hypot(x, z))
+  const inner = relay ? 1.15 : 0
   p.vx = speed * x
   p.vz = speed * z
   if (x || z) p.angle = Math.atan2(x, z)
@@ -93,9 +96,9 @@ function fire(s, inputs) {
 }
 
 // Advancing the first sender also rotates the extra resting seat.
-function pairs(n, wave) {
+function pairs(n, first) {
   return Array.from({ length: Math.floor(n / 2) }, (_, index) => {
-    const from = (wave + index * 2) % n
+    const from = (first + index * 2) % n
     return { from, to: (from + 1) % n }
   })
 }
@@ -187,8 +190,11 @@ function start(s, wave, random) {
     e.cracked = e.failed = e.smash = false
   }
   if (s.id === 'spark') {
-    e.next = wave < 6 ? pairs(n, wave + 1) : []
-    e.links = pairs(n, wave).map(pair => ({ ...pair, used: false, success: false, flight: 0 }))
+    // Seven rests divide evenly among seven pilots. For five, draw the
+    // first sender so the two extra rests don't always hit seats 1 and 5.
+    const first = wave ? e.next[0].from : n === 5 ? Math.floor(random(s) * n) : 0
+    e.next = wave < 6 ? pairs(n, first + 1) : []
+    e.links = pairs(n, first).map(pair => ({ ...pair, used: false, success: false, flight: 0 }))
     s.players.forEach((p, i) => {
       Object.assign(p, radial(3.8, turn * i / n), { partner: -1, sender: false, moved: false, vx: 0, vz: 0 })
       p.angle = Math.atan2(-p.x, -p.z)
@@ -291,11 +297,14 @@ export function step(s, inputs, dt, random = seeded) {
     for (const key of ['shield', 'pulse', 'stun']) p[key] = Math.max(0, p[key] - dt)
     const input = actions[i]
     if (s.id === 'keel') {
-      p.vx = 5.2 * clamp(input.x || 0, 1)
+      // Slow near the mark so a digital release 350 ms after "Hold!"
+      // still leaves the weight within the 1.6-unit balance window.
+      const speed = Math.abs(p.x - e.target) <= .95 ? 3.1 : 5.2
+      p.vx = speed * clamp(input.x || 0, 1)
       p.x = clamp(p.x + p.vx * dt, 3.8)
       return
     }
-    walk(p, input, dt, s.id === 'spark' ? 1.15 : 0)
+    walk(p, input, dt, s.id === 'spark')
     if (s.id === 'spark' && !p.moved) p.moved = distance(p, radial(3.8, turn * i / s.players.length)) >= .32
   })
   // A tap on the last visible frame belongs to this wave. Advance the

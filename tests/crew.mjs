@@ -789,15 +789,15 @@ export async function voyage(url, count, mode = 'orbit') {
     }
     if (s.id === 'spark') {
       const { from, to } = s.event.links[0]
-      assert.deepEqual([from, to], [0, 1])
-      const [a, b] = s.players
+      assert.equal(to, (from + 1) % s.players.length)
+      const a = s.players[from], b = s.players[to]
       const middle = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }
       await Promise.all([from, to].map(i => approach(i, () => middle)))
-      await press(host, from)
-      await scored(2)
+      await press(crew[from], from)
+      await host.waitForFunction(() => getParty().event.links[0].used || getParty().event.wave > 0)
       const { event, players } = await state(host)
       assert.ok(event.wave === 0 && event.links[0].success)
-      assert.deepEqual(players.slice(0, 2).map(p => p.score), [1, 1])
+      assert.deepEqual([players[from].score, players[to].score], [1, 1])
       return
     }
     if (s.id === 'keel') {

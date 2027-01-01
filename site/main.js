@@ -14,6 +14,7 @@ import { roundTitle, teamLabel } from './round-results.js'
 
 const $ = id => document.getElementById(id)
 const canvas = $('stage')
+const compactPrompts = matchMedia('(max-width: 559px)')
 const neutral = () => ({ x: 0, z: 0, action: false, alt: false, choice: -1 })
 const axis = n => Number.isFinite(n) ? Math.max(-1, Math.min(1, n)) : 0
 
@@ -560,6 +561,7 @@ function guide(player) {
     if (id === 'relay' && !shared()) cue = player.carry ? 'Deliver to a dock' : 'Load a fuel cell'
     if ((id === 'runner' || id === 'laser' && !shared()) && jumpCue(party, player)) cue = 'Jump!'
   }
+  if (shared() && compactPrompts.matches) cue = cue.replace(' · P2 ', '\nP2 ')
   writeText('cue', cue)
   const coast = id === 'boost' && !shared() && (player.warning || player.stun)
   $('cue').classList.toggle('stop', id === 'signals' && !green || !!coast)

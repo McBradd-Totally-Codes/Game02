@@ -77,7 +77,7 @@ for (let humans = 2; humans <= 8; humans++) {
 }
 
 {
-  const s = game('spark', 5)
+  const s = game('spark', 5, 2000)
   const [a, b, c, d] = s.players
   assert.match(cue(s, 4), /Rest/)
   place(a, b)
@@ -96,6 +96,21 @@ for (let humans = 2; humans <= 8; humans++) {
   advance(s, 119, [{}, tap, tap])
   assert.deepEqual(scores(s), [0, 1, 1, 0, 0])
   assert.ok(s.players.every(p => !p.used))
+}
+
+{
+  const rests = new Set()
+  for (const seed of [1, 500, 1000, 1500, 2000]) {
+    const s = game('spark', 5, seed)
+    assert.deepEqual(s.event.links, game('spark', 5, seed).event.links, 'seed fixes the first sender')
+    rests.add(s.players.findIndex(p => p.partner < 0))
+    for (let beat = 1; beat < 7; beat++) {
+      const preview = s.event.next
+      advance(s, 120)
+      assert.deepEqual(s.event.links.map(({ from, to }) => ({ from, to })), preview)
+    }
+  }
+  assert.equal(rests.size, 5, 'any seat can rest first')
 }
 
 {
@@ -178,6 +193,37 @@ function drive(s, p, i, delay, waits) {
   const distance = Math.hypot(dx, dz)
   const scale = distance < (s.id === 'lasso' ? .15 : 1.1) ? 0 : 1 / distance
   return { x: dx * scale, z: dz * scale, action: waits[i] >= delay }
+}
+
+// Delaying only the initial movement misses simultaneous overshoots.
+// Everyone sees the same cue, holds the keys for another 21 frames
+// (350 ms), then releases and taps. Apply this to every direction change.
+for (const id of ['spark', 'keel']) {
+  for (let humans = 1; humans <= 8; humans++) {
+    const s = game(id, humans)
+    for (let beat = 0; beat < 7; beat++) {
+      const pending = []
+      const sent = new Set()
+      for (let frame = 0; frame < 120; frame++) {
+        pending.push(s.players.slice(0, humans).map((p, i) => {
+          if (id === 'keel') return { x: cue(s, i) === 'Hold!' ? 0 : Math.sign(s.event.target - p.x) }
+          if (p.partner < 0 || p.used) return {}
+          if (p.ready) {
+            if (!p.sender || sent.has(i)) return {}
+            sent.add(i)
+            return tap
+          }
+          const q = s.players[p.partner]
+          const dx = q.x - p.x, dz = q.z - p.z
+          const key = d => Math.abs(d) > .38 * Math.hypot(dx, dz) ? Math.sign(d) : 0
+          return { x: key(dx), z: key(dz) }
+        }))
+        stepParty(s, frame < 21 ? [] : pending.shift(), dt)
+      }
+    }
+    assert.ok(scores(s).slice(0, humans).every(n => n > 0), id + ' delayed release ' + scores(s))
+    assert.ok(s.lit[s.round], id + ' delayed team goal ' + humans)
+  }
 }
 
 for (const { id, targets } of games) {

@@ -41,7 +41,7 @@ export function setup(s, random) {
   const e = s.event = {}
   s.players.forEach((p, i) => {
     const angle = seatAngle(s, i)
-    Object.assign(p, point(s.id === 'curl' ? 5.2 : 3.3, angle))
+    Object.assign(p, point(s.id === 'curl' ? 5.5 : 3.3, angle))
     p.angle = Math.atan2(-p.x, -p.z)
     p.pulse = p.dash = p.cooldown = p.shield = p.stun = p.wait = p.vx = p.vz = 0
     if (s.id === 'bluff') {

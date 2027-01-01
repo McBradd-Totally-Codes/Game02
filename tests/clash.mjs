@@ -183,5 +183,14 @@ for (const { id } of games) {
     assert.equal(s.fuel, 0)
     assert.deepEqual(JSON.parse(JSON.stringify(s.event)), s.event)
   }
+  let idleWins = 0
+  for (let sample = 1; sample <= 12; sample++) {
+    const s = game(id, 1, 48277 + 67361 * sample)
+    advance(s, 840)
+    assert.equal(s.players[0].score, 0, 'idle human in ' + id)
+    assert.ok(scores(s).some(n => n > 0), 'bots play ' + id)
+    if (s.lit[s.round]) idleWins++
+  }
+  assert.ok(idleWins <= 3, id + ' bots carried an idle pilot ' + idleWins + ' of 12 times')
 }
 console.log('Clash rules, collision symmetry and 14-second practice passed for 1–8 humans')

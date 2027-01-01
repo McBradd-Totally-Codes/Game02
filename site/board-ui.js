@@ -349,7 +349,8 @@ export function mountBoard(pilots,press) {
       currentDevice=device
       const rival=c.flare?'Crater −8 cr':c.carrier>=0?'Pip · '+pilots[c.carrier]:c.finder>=0?'Win Pip next game':c.drone>=0?'Find Pip':'Last roll'
       const goal=s.mode==='chart'?'Most steps +1 ◆':late(s)?'Final stretch · Sale!':b.stage==='drop'?'Buy cores at ◆':'Most cores wins'
-      const hint=device==='gamepad'?'LB / RB to zoom':device==='touch'?'Pinch to zoom · Tap a friend':'Scroll to zoom · Click a friend'
+      const hint=s.local?'+ / − to zoom · 0 to reset':device==='gamepad'?'LB / RB to zoom':
+        device==='touch'?'Pinch to zoom · Tap a friend':'Scroll to zoom · Click a friend'
       write($('rewards'),b.stage==='drop'?goal+' · '+hint:goal+' · '+zone(s)+' gate · '+rival)
     }
   }

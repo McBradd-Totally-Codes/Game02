@@ -175,7 +175,7 @@ dialog button {font-size:.95em;min-height:42px}
   background:linear-gradient(to bottom,#090f32cf,transparent 23%,transparent 74%,#090f32e8)
 }
 #party:has(#board:not([hidden])) #path {filter:drop-shadow(0 1px 3px #091433ab)}
-#board #task,#board .station p,#board .station output {text-shadow:0 1px 2px var(--ink),0 0 5px var(--ink)}
+#board #task,#board .station p,#board .station output {text-shadow:0 1px 2px #000c}
 #board .station p,#board .station output {padding:.18em .68em;border-radius:1em;background:#101a43ed}
 @media(max-height:425px) {
   #boardCamera {gap:7px;top:45%}

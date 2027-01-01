@@ -245,5 +245,3 @@ export function friends(root,{build,group,glow,satin}){
   }
   return {animate,residents}
 }
-
-

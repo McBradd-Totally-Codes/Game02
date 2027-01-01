@@ -1,6 +1,6 @@
 import { createParty, createPractice, stepParty, jumpCue } from './game.js'
 import { beatOpen } from './events.js'
-import { drawWorld, groundPoint, resetBoardCamera } from './world.js'
+import { drawWorld, groundPoint } from './world.js'
 import { actionLabel, bindings, createControls, motionHint, padCode, prompt, sharedPrompt } from './input.js'
 import { mountPractice } from './practice.js'
 import { openRoom } from './net.js'
@@ -254,7 +254,6 @@ $('joinForm').onsubmit = event => {
 }
 
 function start(state) {
-  resetBoardCamera(canvas)
   document.activeElement.blur()
   controls.reset()
   phase = null
@@ -583,6 +582,7 @@ function teamScore() {
 }
 
 function paint() {
+  const firstFrame = phase === null
   if (phase !== party.phase) changePhase()
   // During the silent count even a hidden, ticking output can announce the time.
   const counting = phase === 'play' && party.id === 'nap' && party.event.phase === 'play'
@@ -609,7 +609,7 @@ function paint() {
     if (score.textContent !== value) score.textContent = value
   }
   resizeCanvas()
-  drawWorld(canvas, party, seat)
+  drawWorld(canvas, party, seat, firstFrame)
 }
 
 // Only the host advances physics. Keep a hidden host tab in sync too.

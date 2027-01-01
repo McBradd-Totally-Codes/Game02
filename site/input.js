@@ -340,8 +340,8 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
         if (pressed(9)) return back()
         if (pressed(8)) $('mute').click()
         if (arena()) move(state().id === 'burrow' && sample.waitForNeutral ? 0 : sample.x, sample.z)
+        if (state().phase === 'board' && pressed(12)) return $('chartButton').click()
         if (state().phase === 'board') {
-          if (pressed(12)) return $('chartButton').click()
           if (pressed(13)) return $('follow').click()
           if (pressed(4)) return $('zoomOut').click()
           if (pressed(5)) return $('zoomIn').click()

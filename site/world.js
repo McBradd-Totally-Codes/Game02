@@ -227,7 +227,7 @@ function framePlayfield(canvas,camera,state,id,boardView,seat,t) {
   const singleRow=teams>=3&&w/height>(teams===3?2.3:2.55)
   // A steeper view separates distant players in portrait. Lanes are mostly
   // viewed face-on so balloons, lights and jump height are easy to read.
-  const pitch=board?(w>h?.705:.82):id==='maze'?.95:lanes?.71:Math.max(partners?.76:.65,Math.min(.88,.55+.31*height/w))
+  const pitch=board?.74:id==='maze'?.95:lanes?.71:Math.max(partners?.76:.65,Math.min(.88,.55+.31*height/w))
   const lift=Math.sqrt(1-pitch*pitch)
   if(camera.position.y!==30*pitch){
     camera.position.set(0,30*pitch,30*lift)
@@ -350,16 +350,13 @@ function golfer(p,right) {
   return {x,y:p.y,z}
 }
 
-export function resetBoardCamera(canvas) {
-  worlds.get(canvas)?.boardView?.clear()
-}
-
-export function drawWorld(canvas,state,localIndex=0) {
+export function drawWorld(canvas,state,localIndex=0,firstFrame=false) {
   const w=canvas.width,h=canvas.height
   if (!w||!h||!canvas.clientWidth||!canvas.clientHeight) return
   if (!worlds.has(canvas)) worlds.set(canvas,initialize(canvas))
   const world=worlds.get(canvas)
   const {scene,field,camera,renderer,stage,players,stars,beam,pointers,backdrop}=world
+  if(firstFrame)world.boardView?.clear()
   const count=state.players.length
   // Keep a whole pilot, including their FX and shadow, in one visibility group.
   while(players.length<count){

@@ -18,7 +18,9 @@ button:disabled {filter:saturate(.45) brightness(.75);cursor:default}
 input {background:#fffdf4;caret-color:#195daa}
 input::placeholder {color:#5d6381;opacity:1}
 ::selection {background:var(--cyan);color:var(--ink)}
-:focus-visible {outline:4px solid white;outline-offset:4px}
+:focus-visible,body[data-input=gamepad] :focus {
+  outline:4px solid white;outline-offset:2px;z-index:2
+}
 @media (hover:hover) {
   button:hover:enabled {transform:translateY(-3px);filter:brightness(1.08)}
 }
@@ -26,86 +28,168 @@ button:active:enabled {transform:translateY(4px);box-shadow:inset 0 4px #191e484
 .gold {--color:var(--sun)}
 .paper {--color:var(--cream)}
 #join {--color:var(--coral)}
+#practice {--color:#bfa3ff}
 #menu {
   background:#173586 url('./art/moon.webp') right center / 100% 100% no-repeat;
-  display:flex;align-items:center;padding:0 0 8vh 4vw;
+  display:flex;align-items:center;padding-left:max(4vw,env(safe-area-inset-left))
 }
-#lobby {width:min(34vw,66vh);display:grid;text-align:center;gap:.6em;justify-items:center;position:relative}
-h1 {width:110%;line-height:0}
+#lobby {
+  width:clamp(224px,35vw,68dvh);display:grid;text-align:center;
+  gap:clamp(8px,1.8dvh,20px);justify-items:center;position:relative
+}
+h1 {width:min(108%,67dvh);line-height:0}
 h1 img {width:100%;display:block}
-#choices,#online,#joinForm {display:grid;gap:.6em;width:100%;justify-items:stretch}
-#choices,#online {width:94%;max-width:17em}
+h1 span {
+  display:inline-block;background:var(--ink);font-size:clamp(14px,2.8vmin,26px);padding:.25em 1.1em;
+  line-height:1.1;letter-spacing:.07em;transform:rotate(-4deg) translateY(-.55em);border-radius:.55em;text-transform:uppercase
+}
+#choices,#online,#joinForm {display:grid;gap:clamp(10px,1.95dvh,22px);width:100%;justify-items:stretch}
+#choices,#online {width:min(100%,17em)}
 p,label,#code,#count,#result,header,small {text-shadow:0 2px 2px var(--ink)}
 button small {text-shadow:none}
+#pitch {font-size:clamp(13px,2.6vmin,23px);text-wrap:balance;text-shadow:0 2px 3px var(--ink)}
 #solo {font-size:1.3em}
-.pair {display:flex;gap:.4em}
-.pair>* {flex:1 1 0}
+.pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.52em}
+#choices button,#online button {min-height:44px}
+.extras button {font-size:max(14px,.83em);padding:.34em}
+#local {flex-direction:column;gap:.12em}
+#local small {font-size:max(12px,.72em);text-transform:none}
 #code {display:block;letter-spacing:.08em;color:var(--sun);font-size:2.2em;user-select:text;-webkit-user-select:text}
 #roomCode {letter-spacing:.12em;text-align:center;padding-inline:0}
-#back {justify-self:center;font-size:.8em;padding-inline:1.5em}
-#error {font-size:.8em;background:var(--ink);padding:.5em .8em;border-radius:.5em}
-@media (max-aspect-ratio: 5/4) {
+#back {font-size:.88em;padding-inline:1.35em}
+.roomButtons {display:flex;align-items:center;justify-content:center;gap:.6em}
+#roster {font-size:.92em}
+#error,.hint {background:var(--ink);padding:.32em .8em;border-radius:.55em;text-wrap:balance}
+#error {font-size:max(14px,.8em)}
+#inputHint,#podium #finishHint {font-size:clamp(13px,2.1vmin,21px)}
+.hint:empty,#finish[hidden] + #finishHint {display:none}
+@media (max-aspect-ratio:5/4) {
   #menu {background-size:auto 100%;background-position:35% center}
   #menu::after {content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#14296795,transparent 67%)}
-  #lobby {width:35vw;font-size:clamp(16px,2.6vw,26px)}
+  #lobby {font-size:clamp(16px,2.6vw,26px)}
 }
-@media (max-aspect-ratio: 9/10) {
+@media (max-aspect-ratio:9/10) {
   #menu {display:block;padding:0;background:#101b42}
   #menu::after {
     background:linear-gradient(#101b42,transparent 22%,transparent 75%,#101b42),url('./art/moon.webp') 95% 50% / auto 100% no-repeat;
-    height:min(62dvh,101vw);top:9%;bottom:auto
+    height:min(61dvh,105vw);top:9%;bottom:auto
   }
-  #lobby {width:100%;height:100%;font-size:inherit;display:flex;align-items:center;justify-content:flex-end;flex-direction:column;padding:0 0 max(6dvh,env(safe-area-inset-bottom))}
+  #lobby {
+    width:100%;height:100%;display:flex;align-items:center;justify-content:flex-end;flex-direction:column;
+    font-size:clamp(18px,2.65dvh,28px);padding-bottom:max(3dvh,env(safe-area-inset-bottom));gap:12px
+  }
   h1 {position:absolute;top:max(1%,env(safe-area-inset-top));left:2%;width:min(62vw,36dvh)}
-  #choices,#online {width:min(85vw,19em)}
-  #choices p,#online p,#online label {font-size:1.1em}
+  #choices,#online {width:min(90vw,18em);gap:clamp(10px,1.38dvh,16px)}
+  #pitch {font-size:clamp(15px,4.45vw,24px)}
   #choices button,#online button {min-height:48px}
   #error {position:absolute;top:39%;max-width:90%}
+  #online:has(#waiting:not([hidden])) {background:#111839ed;padding:.8em;border-radius:1em}
 }
-@media (max-aspect-ratio: 3/5) and (min-height:640px) {
-  #menu::after {top:auto;bottom:24%;height:min(56dvh,104vw)}
-  h1 {left:50%;transform:translateX(-50%);width:min(88vw,42dvh);top:2%}
-  #choices,#online {font-size:clamp(18px,2.6dvh,28px)}
+@media (max-aspect-ratio:3/5) {
+  #menu::after {height:min(53dvh,104vw);top:18%}
+  h1 {left:50%;transform:translateX(-50%);width:min(88vw,42dvh)}
 }
-@media (min-aspect-ratio: 19/10) {
-  #menu {background:linear-gradient(#0b1334,#192d66);padding-left:calc((100vw - 140dvh)/2)}
+@media (max-aspect-ratio:9/10) and (max-height:740px) {
+  #menu::after {top:14%;height:54dvh}
+  h1 {width:min(78vw,35dvh)}
+  #pitch {background:var(--ink);padding:.25em;border-radius:.55em}
+  #choices button {min-height:44px}
+  #lobby {gap:9px}
+}
+@media (min-aspect-ratio:19/10) {
+  #menu {background:linear-gradient(#0b1334,#192d66);padding-left:max(env(safe-area-inset-left),50vw - 70dvh)}
   #menu::after {
     content:'';position:absolute;inset:0 0 0 auto;z-index:-1;width:180dvh;
     background:url('./art/moon.webp') right center / 100% 100% no-repeat;
     mask-image:linear-gradient(90deg,transparent,#000 23%)
   }
 }
-@media (max-height:510px) {
-  #menu {padding-bottom:3vh}
-  #lobby {font-size:clamp(16px,4.2vh,21px);gap:5px}
-  h1 {width:min(100%,62vh)}
+@media (max-height:540px) {
+  #lobby {font-size:clamp(16px,4vh,20px);gap:6px}
+  h1 {width:min(100%,60dvh)}
+  @media (max-aspect-ratio:9/10) {
+    h1 {width:32dvh}
+  }
   #choices,#online {max-width:100%;gap:9px}
-  #choices button {padding-inline:.35em}
+  #choices button {padding-inline:.3em}
+  #inputHint {padding:.25em .45em}
+  #error {position:absolute;top:0;left:0;right:0}
+}
+@media (max-height:405px) {
+  h1 {width:min(92%,48dvh)}
+  h1 span {font-size:12px;white-space:nowrap;padding-inline:.6em}
+  #choices #solo {font-size:1.1em;gap:.24em}
+  #choices button {padding-block:.24em}
+  #pitch {font-size:13px;background:var(--ink);border-radius:.55em;padding:.2em 0}
+}
+@media (max-height:335px) {
+  h1 {width:37dvh}
+  #choices {gap:8px}
+  #lobby {gap:4px}
+  #inputHint {font-size:12px}
+}
+/* Leave the entry field and Join above overlay keyboards that keep the layout viewport tall. */
+@media (pointer:coarse) and (max-aspect-ratio:9/10) {
+  #menu:has(#online:not([hidden]) #joinForm:not([hidden]))::after {top:auto;bottom:5%}
+  #menu:has(#online:not([hidden]) #joinForm:not([hidden])) #lobby {justify-content:flex-start;padding-top:max(11dvh,env(safe-area-inset-top))}
+  #menu:has(#online:not([hidden]) #joinForm:not([hidden])) h1 {display:none}
+  #menu:has(#online:not([hidden]) #joinForm:not([hidden])) #online {background:var(--ink);padding:.6em;border-radius:1em}
 }
 @media (max-height:290px),(max-width:500px) and (max-height:510px) {
   #lobby:has(#online:not([hidden])) h1 {display:none}
-  #menu:has(#online:not([hidden]) #joinForm:not([hidden])) {justify-content:center;padding:0}
-  #lobby:has(#online:not([hidden])) {width:100%}
+  #menu:has(#online:not([hidden])) {display:flex;justify-content:center;padding:0}
+  #lobby:has(#online:not([hidden])) {width:100%;height:auto}
   #online {width:min(84vw,18em);background:var(--ink);padding:.45em;border-radius:1em}
+}
+@media (max-height:275px) {
+  #lobby h1 {display:none}
+  #online {padding:.26em;gap:6px}
+  #joinForm {gap:5px}
+  #code {font-size:1.55em}
+}
+@media (max-height:155px) {
+  #online:has(#joinForm:not([hidden])) {width:min(96vw,23em);grid-template-columns:1fr auto;align-items:end}
+  #back {padding-inline:.6em}
 }
 #party,#stage,#steer,#action {touch-action:none}
 #stage {display:block;width:100%;height:100%}
 #party {--top:max(1.7dvh,env(safe-area-inset-top));--bottom:max(3dvh,env(safe-area-inset-bottom))}
 header {position:absolute;inset:var(--top) max(var(--edge),env(safe-area-inset-right)) auto max(var(--edge),env(safe-area-inset-left));display:flex;align-items:center;justify-content:space-between;z-index:2}
-#exit,#mute {font-size:clamp(15px,2.2vmin,22px);min-height:40px;padding:.35em .6em}
+#exit,#mute {font-size:clamp(15px,2.2vmin,22px);min-width:44px;min-height:44px;padding:.35em .6em}
 #clock {padding:.25em .55em;border-radius:1em;background:var(--ink);min-width:3em;text-align:center}
 #intro,#podium {position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.5em;background:#1214379e}
-#intro {pointer-events:none;padding-bottom:10dvh}
+#intro {pointer-events:none;padding:0 4vw 9dvh}
 h2 {color:var(--sun);font:clamp(34px,8vmin,92px)/1 Lilita,sans-serif;text-transform:uppercase;-webkit-text-stroke:.13em var(--ink);paint-order:stroke fill;text-shadow:0 .1em var(--ink)}
 #count {font-size:clamp(36px,9vmin,80px);line-height:1.15}
-#goal {font-size:clamp(16px,3.6vmin,33px)}
+#goal {font-size:clamp(16px,3.6vmin,33px);text-wrap:balance;max-width:36em}
+#introHint {font-size:clamp(15px,2.9vmin,27px);color:var(--cyan)}
+#introHint,#goal {line-height:1.24}
 #steer {position:absolute;inset:0 50% 0 0}
 #stick {position:absolute;pointer-events:none;width:98px;height:98px;border:3px solid #fff9;background:#10153e77;border-radius:50%;transform:translate(-50%,-50%);display:grid;place-items:center;z-index:1}
 #stick i {width:44px;height:44px;border-radius:50%;background:#fff;border:3px solid var(--ink)}
-#moveHint,#action {position:absolute;bottom:var(--bottom);z-index:1;min-height:clamp(62px,10vmin,116px);font-size:clamp(16px,2.6vmin,25px)}
-#moveHint {pointer-events:none;display:grid;place-items:center;left:max(4vw,env(safe-area-inset-left));text-shadow:0 2px 3px var(--ink)}
-#action {right:max(4vw,env(safe-area-inset-right));flex-direction:column;gap:.15em;min-width:4.8em;border-radius:2.5em}
-.touch {display:none}
+#controls {--control-size:clamp(62px,10vmin,116px);--side:4vw}
+#moveHint,#controls button {
+  position:absolute;bottom:var(--bottom);z-index:1;min-height:var(--control-size);
+  font-size:clamp(16px,2.6vmin,25px);text-align:center
+}
+#moveHint,#alt {left:max(var(--side),env(safe-area-inset-left))}
+#moveHint {max-width:23vw;text-wrap:balance;pointer-events:none;display:grid;place-items:center;text-shadow:0 2px 3px var(--ink)}
+#action {right:max(var(--side),env(safe-area-inset-right))}
+#controls button {flex-direction:column;gap:.15em;min-width:4.8em;border-radius:2.5em;touch-action:none}
+body[data-input=touch] #controls small {display:none}
+body[data-input=touch] #moveHint::before {
+  content:'';width:1.65em;aspect-ratio:1;border:2px solid var(--cream);border-radius:50%;
+  background:radial-gradient(circle,var(--cream) 34%,#1118399e 36%);align-self:end
+}
+/* Keep a live hit target when someone swaps straight from keys to a touchscreen. */
+body:not([data-input=touch]) #controls button {
+  background:var(--ink);color:var(--color,var(--cyan));border-radius:.7em;
+  padding:.3em .42em;box-shadow:none;gap:.22em
+}
+body:not([data-input=touch]) #controls small {
+  font-size:max(13px,.9em);background:var(--cream);color:var(--ink);text-transform:none;
+  border-radius:.3em;padding:.18em .42em;min-width:1.8em
+}
 .p0 {--player:var(--cyan)}
 .p1 {--player:var(--coral)}
 .p2 {--player:var(--sun)}
@@ -123,23 +207,22 @@ h2 {color:var(--sun);font:clamp(34px,8vmin,92px)/1 Lilita,sans-serif;text-transf
 #totals {width:min(85vw,17em);display:grid;gap:.38em}
 #totals div {display:flex;justify-content:space-between;padding:.3em .72em}
 #totals b {font-weight:400;white-space:pre}
-#finish {display:flex;gap:.5em;justify-content:center;font-size:clamp(15px,2.5vmin,24px)}
-@media (pointer:coarse),(max-width:680px) {
-  .keys {display:none}
-  .touch {display:inline}
-}
-@media (max-aspect-ratio: 6/5) {
-  #scores {bottom:calc(var(--bottom) + clamp(78px,12vmin,140px))}
-  #moveHint {left:8vw}
-  #action {right:8vw}
+#finish button {min-height:44px}
+#finish {display:flex;gap:.6em;justify-content:center;font-size:clamp(15px,2.5vmin,24px)}
+@media (max-aspect-ratio:6/5),(max-width:465px) {
+  #controls {--side:8vw}
+  #party #controls #moveHint {max-width:35vw}
+  #scores {bottom:calc(var(--bottom) + var(--control-size) + 18px)}
 }
 @media (max-height:470px) {
   #scores div {display:flex;gap:.4em;padding:.24em .5em;min-width:0}
   #scores b {font-size:1.1em}
-  #moveHint,#action {min-height:46px;bottom:max(13px,env(safe-area-inset-bottom))}
+  #controls {--control-size:50px;--bottom:max(13px,env(safe-area-inset-bottom))}
+  #controls button {font-size:15px}
+  #intro {gap:.26em;padding:0 2vw}
+  #introHint {font-size:14px}
   #podium {font-size:16px;gap:.5em}
   #totals div {padding:.2em .62em}
-  #intro {padding:0}
 }
 @media (prefers-reduced-motion:reduce) {button {transition:none}}
 .options {display:flex;gap:5px}
@@ -149,62 +232,35 @@ h2 {color:var(--sun);font:clamp(34px,8vmin,92px)/1 Lilita,sans-serif;text-transf
   #clock {font-size:16px}
   #exit,#mute {font-size:14px;padding:.28em .42em}
 }
-h1 span {display:inline-block;background:var(--ink);font-size:clamp(14px,2.8vmin,26px);padding:.25em 1.1em;line-height:1.1;letter-spacing:.07em;color:var(--cream);transform:rotate(-4deg) translateY(-.55em);border-radius:.55em;text-transform:uppercase}
 #path,#team,#routes {position:absolute;left:50%;transform:translateX(-50%);text-align:center}
-#team {top:calc(var(--top) + max(6vmin,44px));white-space:nowrap;background:var(--ink);padding:.2em .6em;border-radius:1em;font-size:clamp(14px,2.1vmin,22px)}
+#party:has(#podium:not([hidden])) header {visibility:hidden}
+#team {z-index:1;top:calc(var(--top) + max(7.3vmin,51px));white-space:nowrap;background:var(--ink);padding:.2em .6em;border-radius:1em;font-size:clamp(14px,2.1vmin,22px)}
 #podium p {font-size:clamp(15px,2.6vmin,25px)}
 @media (max-height:480px) and (orientation:landscape) {
-  #team {left:auto;right:calc(4vw + 3.2em);top:calc(var(--top) + .55em);transform:none}
+  #team {left:auto;right:calc(max(var(--edge),env(safe-area-inset-right)) + 64px);top:calc(var(--top) + .7em);transform:none}
   #podium {gap:.3em}
 }
-#alt {position:absolute;left:max(4vw,env(safe-area-inset-left));bottom:var(--bottom);min-height:clamp(62px,10vmin,116px);font-size:clamp(16px,2.6vmin,25px);min-width:4.8em;border-radius:2.5em;gap:.15em;flex-direction:column;z-index:1;touch-action:none}
 #controls[data-control=alternate] button:not(.next) {filter:brightness(.74)}
 #controls button.next {outline:4px solid white;outline-offset:3px}
-#controls[data-control=steer] #steer {right:0}
 #cue {position:absolute;top:var(--top);left:50%;transform:translateX(-50%);font-size:clamp(16px,3vmin,28px);color:var(--ink);background:#98ff98;padding:.36em .9em;border:3px solid var(--ink);border-radius:2em;white-space:nowrap}
 #cue:empty {display:none}
 #cue.stop {background:var(--coral)}
 #cue.wait {background:var(--cream)}
 @media (max-width:415px) {
-  #cue {left:54%;font-size:15px}
+  #cue {left:56%;font-size:15px;padding-inline:.55em}
 }
-@media (max-aspect-ratio:6/5) {
-  #alt {left:8vw}
-}
-@media (max-height:470px) {
-  #alt {min-height:46px;bottom:max(13px,env(safe-area-inset-bottom))}
-}
-#choices #local {font-size:.78em;min-height:38px;justify-self:center;padding-inline:1.2em}
-#local small {font-size:max(12px,.75em)}
-.roomButtons {display:flex;align-items:center;justify-content:center;gap:.6em}
-#roster {font-size:.92em}
 #duo {position:absolute;inset:auto max(3vw,env(safe-area-inset-right)) var(--bottom) max(3vw,env(safe-area-inset-left));display:flex;justify-content:space-between;z-index:1;pointer-events:none}
 #duo div {text-align:center;font-size:clamp(14px,2.5vmin,24px);color:var(--player);text-shadow:0 2px 1px var(--ink)}
+#controls[data-control=echo] #duo span {white-space:pre-line}
 #duo span {display:block;background:var(--player);color:var(--ink);text-shadow:none;border-radius:.6em;margin-top:.22em;padding:.33em .65em}
-@media (max-height:420px) and (orientation:landscape) {
-  h1 {width:min(96%,48vh)}
-  #choices #solo {font-size:1.1em;gap:.24em}
-  #choices #local {min-height:31px;padding-inline:.65em}
-  #lobby:has(#choices:not([hidden])) {width:max(210px,min(34vw,66vh))}
-  #choices {width:100%}
-}
-@media (max-height:300px) and (orientation:landscape) {
-  #menu:has(#choices:not([hidden])) {padding-left:2vw}
-  #choices {gap:7px}
-  h1 span {font-size:12px;white-space:nowrap;padding-inline:.6em}
-}
-@media (max-aspect-ratio:9/10) {
-  #lobby {padding-bottom:max(3.4dvh,env(safe-area-inset-bottom))}
-  #choices {gap:.46em}
-  #online:has(#waiting:not([hidden])) {background:#111839ed;padding:.8em;border-radius:1em}
-}
 @media (max-width:565px) {
   #duo div {font-size:13px}
 }
 
 /* Two short rows leave room for a thumb on either side of the score strip. */
-.largeCrew #scores {font-size:clamp(14px,min(2.45vmin,1.86vw),23px)}
-.largeCrew #totals .mine {outline:3px solid white}
+.largeCrew #scores {font-size:clamp(14px,min(2.45vmin,1.75vw),23px)}
+.largeCrew #moveHint {max-width:13vw}
+#totals .mine {outline:3px solid white}
 @media (max-width:920px), (max-aspect-ratio:6/5) {
   .largeCrew #scores {
     display:grid;grid-template-columns:repeat(4,1fr);gap:6px;
@@ -231,23 +287,44 @@ h1 span {display:inline-block;background:var(--ink);font-size:clamp(14px,2.8vmin
   .largeCrew #totals div {padding:.12em .55em}
   .largeCrew #result {font-size:28px}
 }
+@media (max-height:480px) and (max-width:700px) and (orientation:landscape) {
+  #controls #cue {left:41%;font-size:14px}
+  #party:has(#controls:not([hidden])) #path {left:41%;font-size:14px}
+  #team {font-size:13px}
+  #moveHint {max-width:6em;text-wrap:balance;font-size:14px}
+  #duo div {max-width:22vw}
+}
 @media (max-width:559px) and (orientation:landscape) {
-  #controls #cue {left:43%;font-size:14px}
-  #team {font-size:12px;right:4.7em}
+  #team {top:calc(var(--top) + 45px);left:50%;right:auto;transform:translateX(-50%);font-size:12px}
+  #party:has(#controls:not([hidden])) #path,#controls #cue {left:55%;font-size:14px}
+  #controls #cue {padding-inline:.5em}
   #controls #action,#controls #alt {font-size:14px;min-width:4em;padding-inline:.4em}
   #controls #alt,#moveHint {left:12px}
-  #moveHint {width:60px;text-align:center;font-size:14px}
+  #moveHint {width:60px}
   #controls #action {right:12px}
-  .largeCrew #scores {width:min(24em,100vw - 158px);font-size:13px}
-  #party:has(#controls:not([hidden])) #path {left:42%;font-size:14px}
+  #duo div {max-width:17vw}
+  #duo span {padding-inline:.22em}
+  #party:not(.largeCrew) #scores div {padding-inline:.35em}
+  .largeCrew #scores {width:min(24em,100vw - 220px);font-size:12px;gap:4px}
+}
+/* Account for landscape browser bars on the shortest phones. */
+@media (max-height:310px) {
+  #intro {gap:3px;padding-bottom:12px}
+  #title,#count {font-size:27px}
+  #goal {font-size:15px}
+  #party #podium {gap:4px}
+  #party #result {font-size:25px}
+  #totals {font-size:14px;gap:4px}
+  #party #totals div {padding:.08em .55em}
+  #podium #finishHint {padding-block:.16em}
 }
 @media (max-width:375px) {
+  #controls #cue {font-size:14px;padding-inline:.4em}
   .largeCrew #scores {font-size:13px}
   .largeCrew #podium {gap:.45em}
   .largeCrew #totals {font-size:16px}
   .largeCrew #finish button {padding-inline:.5em}
 }
-#pitch {font-size:clamp(14px,2.3vmin,23px);text-shadow:0 2px 3px var(--ink);text-wrap:balance}
 #path {display:grid;justify-items:center;font-size:clamp(16px,2.9vmin,28px);white-space:nowrap}
 #party:has(#board:not([hidden])) #path {top:0}
 #turn {text-transform:uppercase;color:var(--sun);text-shadow:0 2px 1px var(--ink)}
@@ -266,12 +343,13 @@ h1 span {display:inline-block;background:var(--ink);font-size:clamp(14px,2.8vmin
 .station {display:grid;justify-items:center;align-content:start;gap:.31em;max-width:100%;min-width:0}
 .station p,.station output {font-size:clamp(15px,2.55vmin,27px);color:var(--player);text-shadow:0 2px 3px var(--ink)}
 .station output {color:var(--cream);align-self:center}
-.station button {pointer-events:auto;min-height:2.65em;gap:.42em}
+.station button {pointer-events:auto;min-height:max(44px,2.65em);gap:.42em}
 .station .gold {padding-inline:1.5em;font-size:clamp(18px,3vmin,30px)}
 .routes {display:flex;gap:.45em;justify-content:center}
 .routes button {font-size:clamp(16px,2.6vmin,25px);padding:.45em .8em}
 .routes button:nth-child(2) {--color:var(--coral)}
 .routes button[aria-pressed=true] {outline:3px solid white}
+.routes b:empty {display:none}
 .routes b {flex:none;background:var(--ink);color:white;padding:.2em;font-weight:400;border-radius:50%;min-width:1.45em}
 .routes small {display:block;margin-top:.22em;font-size:max(12px,.77em);text-transform:none}
 .shared .station {width:min(45vw,480px)}
@@ -283,9 +361,9 @@ h1 span {display:inline-block;background:var(--ink);font-size:clamp(14px,2.8vmin
 @media (max-width:480px) and (orientation:portrait) {
   #brief {font-size:13px}
   #party:has(#board:not([hidden])) #path {top:2px}
-  #party:has(#board:not([hidden])) #brief {margin-top:1.7em;background:var(--ink);border-radius:1em;padding:.33em .76em}
+  #party:has(#board:not([hidden])) #brief {margin-top:2.35em;background:var(--ink);border-radius:1em;padding:.33em .76em}
   #rewards {background:var(--ink);border-radius:1em;padding:.24em .65em}
-  #path {left:54%}
+  #path {left:56%}
   #routes {gap:.5em}
   .shared .station {width:47vw}
   .shared .routes {flex-direction:column;gap:7px}
@@ -296,7 +374,7 @@ h1 span {display:inline-block;background:var(--ink);font-size:clamp(14px,2.8vmin
   #routes {bottom:max(10px,env(safe-area-inset-bottom));gap:.2em}
   #task {font-size:18px}
   .station {gap:.15em}
-  .station button {min-height:38px;padding-block:.26em}
+  .station button {min-height:44px;padding-block:.26em}
   .station p,.station output {font-size:14px}
   .station .gold {font-size:16px}
   .routes button {font-size:15px}

@@ -10,6 +10,7 @@ const body = .48
 const pickup = .85
 const firstSpeed = 1.65
 const averageSpeed = 6 * TAU / duration
+const beamSpeed = elapsed => firstSpeed + 2 * (averageSpeed - firstSpeed) * elapsed / duration
 
 function spawn(p, seat, distance, count) {
   const angle = (seat + .5) * TAU / count
@@ -38,36 +39,73 @@ function reset(s) {
   Object.assign(s, { phase: 'ready', remaining: 3, radius, beam: 0, stars: [], winners: [] })
   s.players.forEach((p, i) => {
     spawn(p, i, 3.3, s.players.length)
-    Object.assign(p, { score: 0, wait: 0, target: -1, pass: false })
+    Object.assign(p, { score: 0, wait: 0, target: -1, pass: false, shield: 0 })
   })
   if (!['stars', 'laser', 'bumper'].includes(s.id)) setupEvent(s)
   if (s.id === 'stars') for (let i = 0; i < 8; i++) scatter(s)
 }
 
+function beginLeg(s) {
+  // Snapshots are sent to every guest. Don't carry past courses, answers or
+  // effects into the next game. Keep the last scores until its countdown.
+  if (s.leg) {
+    for (const key of ['stars', 'fish', 'gates', 'outline', 'zones', 'cells', 'docks', 'code', 'pads']) {
+      delete s[key]
+    }
+    s.players = s.players.map(({ points, node, laps, bonus, badge, score }) =>
+      ({ points, node, laps, bonus, badge, score }))
+  }
+  s.round = s.lineup[s.leg]
+  s.id = games[s.round].id
+  board(s)
+}
+
 export function createParty(solo, previousWinners = [], pack = 0, humanCount = solo ? 1 : 2) {
   const humans = Number.isInteger(humanCount) ? Math.min(maxHumans, Math.max(1, humanCount)) : (solo ? 1 : 2)
+  return setupParty(humans, previousWinners)
+}
+
+export function createPractice(id, humanCount = 1) {
+  const round = games.findIndex(game => game.id === id)
+  if (round < 0) throw new RangeError('Unknown practice game')
+  if (!Number.isInteger(humanCount) || humanCount < 1 || humanCount > maxHumans) throw new RangeError('Invalid crew size')
+  return setupParty(humanCount, [], round)
+}
+
+function setupParty(humans, previousWinners, practiceRound = -1) {
+  const practice = practiceRound >= 0
   const s = {
-    humans, solo: humans === 1, leg: 0, seed: Math.floor(Math.random() * 4294967296),
-    fuel: 0, fuelGoal: 20 + 2 * Math.max(0, humans - 4), launch: false, success: false,
+    humans, solo: humans === 1, practice, local: practice && humans === 2,
+    leg: 0, seed: Math.floor(Math.random() * 4294967296),
+    fuel: 0, fuelGoal: Math.round((20 + 2 * Math.max(0, humans - 4)) * games.length / 11),
+    launch: false, success: false,
     done: games.map(() => false), lit: games.map(() => false),
     targets: games.map(game => game.targets[humans - 1]),
-    lineup: games.map((_, i) => i),
+    lineup: practice ? [practiceRound] : games.map((_, i) => i),
     players: Array.from({ length: Math.max(4, humans) }, (_, i) => ({
-      points: 0, node: 0, laps: 0, bonus: 0, badge: previousWinners.includes(i)
+      points: 0, node: 0, laps: 0, bonus: 0, score: 0, badge: previousWinners.includes(i)
     }))
   }
   for (let i = s.lineup.length - 1; i > 0; i--) {
     const j = Math.floor(random(s) * (i + 1))
     ;[s.lineup[i], s.lineup[j]] = [s.lineup[j], s.lineup[i]]
   }
-  s.round = s.lineup[0]
-  reset(s)
-  board(s)
+  // Practice skips travel but keeps initiative and the same minigame setup.
+  beginLeg(s)
+  if (practice) reset(s)
   return s
 }
 
 function ahead(p, beam) {
   return (Math.atan2(p.z, p.x) - beam + TAU * 2) % TAU
+}
+
+export function jumpCue(s, player) {
+  if (player.cooldown || player.stun || player.y) return false
+  if (s.id === 'runner') return s.hurdle >= -3 && s.hurdle < 1
+  if (s.id !== 'laser') return false
+  const gap = ahead(player, s.beam) / beamSpeed(duration - s.remaining)
+  return gap < .6 && gap > .1
 }
 
 function bot(s, p, i, speed, dt) {
@@ -77,7 +115,7 @@ function bot(s, p, i, speed, dt) {
     if (gap > .65) p.wait = 0
     const action = gap < .38 && gap > .08 && p.wait <= 0
     if (action) p.wait = 1
-    return { x: 0, z: 0, action: action && random(s) < .79 }
+    return { x: 0, z: 0, action: action && random(s) < .68 }
   }
   const stars = s.id === 'stars'
   const targets = stars ? s.stars : s.players
@@ -98,8 +136,8 @@ function bot(s, p, i, speed, dt) {
   const dist = Math.hypot(x, z)
   const risk = Math.hypot(p.x, p.z) > s.radius - 1.2
   if (!stars && risk && p.x * x + p.z * z > 0) return { x: -p.x, z: -p.z }
-  const action = !p.cooldown && !risk && dist < (stars ? 2.7 : 2.1) && dist > 1 && random(s) < .13
-  const pace = stars ? .72 : .88
+  const action = !p.cooldown && !risk && dist < (stars ? 2.7 : 2.1) && dist > 1 && random(s) < (stars ? .08 : .13)
+  const pace = stars ? .55 : .88
   return { x: x * pace / Math.max(1, dist), z: z * pace / Math.max(1, dist), action }
 }
 
@@ -202,7 +240,8 @@ function boundary(s, p) {
 function collect(s) {
   s.stars = s.stars.filter(star => {
     let closest = null, distance = pickup
-    for (const p of s.players) {
+    for (const seat of s.board.order) {
+      const p = s.players[seat]
       const d = Math.hypot(p.x - star.x, p.z - star.z)
       if (d < distance) {
         closest = p
@@ -237,15 +276,19 @@ function sweep(s, speed, dt) {
 
 function finish(s) {
   const scores = s.players.map(p => p.score)
-  for (const p of s.players) p.points += scores.filter(score => score < p.score).length
   s.done[s.round] = true
-  const final = s.leg === games.length - 1
+  const final = s.leg === s.lineup.length - 1
   const best = Math.max(...scores)
-  for (const p of s.players) p.bonus = p.score === best && best > 0 ? 1 : 0
-  if (final) s.success = s.launch && s.fuel >= s.fuelGoal
+  if (!s.practice) {
+    for (const p of s.players) {
+      p.points += scores.filter(score => score < p.score).length
+      p.bonus = p.score === best && best > 0 ? 1 : 0
+    }
+    if (final) s.success = s.launch && s.fuel >= s.fuelGoal
+  }
   s.phase = final ? 'final' : 'break'
   s.remaining = final ? 0 : 3
-  const totals = final ? s.players.map(p => p.points) : scores
+  const totals = final && !s.practice ? s.players.map(p => p.points) : scores
   s.winners = totals.flatMap((score, i) => score === Math.max(...totals) ? [i] : [])
 }
 
@@ -264,16 +307,14 @@ export function stepParty(s, inputs, dt) {
       s.remaining = duration
     } else {
       s.leg++
-      s.round = s.lineup[s.leg]
-      s.id = games[s.round].id
-      board(s)
+      beginLeg(s)
     }
     return
   }
   if (['stars', 'laser', 'bumper'].includes(s.id)) {
     const elapsed = duration - s.remaining
     // Integrate six full turns at the midpoint of each physics tick.
-    const speed = firstSpeed + 2 * (averageSpeed - firstSpeed) * (elapsed - dt / 2) / duration
+    const speed = beamSpeed(elapsed - dt / 2)
     if (s.id === 'bumper') s.radius = radius - 2.2 * elapsed / duration
     s.players.forEach((p, i) => {
       const input = i < s.humans ? inputs[i] : bot(s, p, i, speed, dt)
@@ -285,7 +326,7 @@ export function stepParty(s, inputs, dt) {
     if (s.id === 'laser') sweep(s, speed, dt)
   } else stepEvent(s, inputs, dt, random)
   if (!s.lit[s.round] && s.players.reduce((sum, player) => sum + player.score, 0) >= s.targets[s.round]) {
-    s.fuel += 2
+    if (!s.practice) s.fuel += 2
     s.lit[s.round] = true
   }
   if (!s.remaining) finish(s)

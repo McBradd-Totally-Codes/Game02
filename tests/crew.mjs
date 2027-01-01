@@ -387,8 +387,9 @@ export async function voyage(url, count, mode = 'orbit') {
       await everyone(page => page.keyboard.down('ArrowRight'))
       await host.waitForFunction(() => getParty().event.elapsed > .85)
       await everyone(page => page.keyboard.up('ArrowRight'))
-      await host.waitForFunction(() => getParty().event.dived)
       const driver = count > 2 ? 2 : 0
+      // A guest still showing the surface sends a pre-dive input token.
+      await crew[driver].waitForFunction(() => getParty().event.dived)
       await crew[driver].keyboard.down('ArrowLeft')
       await host.waitForFunction(i => getParty().event.private.nudged[i], driver)
       await crew[driver].keyboard.up('ArrowLeft')
@@ -761,7 +762,7 @@ export async function voyage(url, count, mode = 'orbit') {
       return
     }
     if (s.id === 'hitch') {
-      await host.waitForFunction(() => getParty().event.post === 1)
+      await everyone(page => page.waitForFunction(() => getParty().event.post === 1))
       await action()
       await scored()
       const { event, players } = await state(host)
@@ -777,6 +778,7 @@ export async function voyage(url, count, mode = 'orbit') {
       await Promise.all(crew.slice(0, arm + 1).map(async (_, i) => {
         await approach(i, ({ event }) => i === arm ? event.arm : event.vent,
           (s, distance) => (i !== arm || s.event.cracked) && distance < 1.25)
+        if (i === arm) await crew[i].waitForFunction(() => getParty().event.cracked)
         await press(crew[i], i)
       }))
       await scored(arm + 1)

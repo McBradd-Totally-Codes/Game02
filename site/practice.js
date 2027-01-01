@@ -1,12 +1,9 @@
 import { games } from './catalog.js'
 import { familyFor } from './challenges/index.js'
 import { bindings, jobActions, jobBindings, motionHint, prompt } from './input.js'
+import { lessonPrompt, practiceJobs, renderLesson } from './tutorials.js'
 
-export const practiceJobs = {
-  snail: ['Driver', 'Sailor'], ember: ['Carrier', 'Escort'],
-  lung: ['Inlet', 'Exhaust'], copper: ['Striker', 'Feeder + Guard'],
-  ...Object.fromEntries(games.filter(game => game.jobs).map(game => [game.id, game.jobs]))
-}
+export { practiceJobs }
 
 const groups = {
   all: ['All', 'M2 2h9v9H2zM13 2h9v9h-9zM2 13h9v9H2zM13 13h9v9h-9z'],
@@ -95,17 +92,27 @@ export function mountPractice({ start, back }) {
           <button data-practice-round="${index}" data-goal="${game.goal}" aria-label="${game.title}" aria-pressed="false">${game.title}</button>
         `).join('')}
       </div>
-      <div class="practiceDetails">
-        <div class="practiceInfo" aria-live="polite">
-          <div class="practiceMeta"><span id="practiceFamily"></span>Solo with 3 bots</div>
+      <section class="practiceDetails" aria-live="polite" aria-labelledby="practiceTitle">
+        <div class="practiceHeading">
           <h2 id="practiceTitle"></h2>
-          <p id="practiceRules"></p>
-          <p id="practiceControls"></p>
+          <span id="practiceRole"></span>
+          <div class="practiceMeta"><span id="practiceFamily"></span>Solo with 3 bots</div>
         </div>
+        <div class="practiceInfo" tabindex="-1">
+          <div id="practiceLesson"></div>
+          <div id="practiceReference" hidden>
+            <p id="practiceRules"></p>
+            <p id="practiceControls"></p>
+          </div>
+        </div>
+        <p id="practicePrompt"></p>
+      </section>
+      <div class="practiceActions">
         <button class="gold" id="practiceStart">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3Q5 1 7 2L22 11Q24 12 22 13L7 22Q5 23 5 21Z"/></svg>
           Play <small>14 sec</small>
         </button>
+        <button class="paper" id="practiceMore" aria-controls="practiceReference" aria-expanded="false">Rules</button>
       </div>
     </div>`
 
@@ -116,6 +123,12 @@ export function mountPractice({ start, back }) {
   const count = guide.querySelector('#practiceCount')
   const category = guide.querySelector('#practiceFamily')
   const title = guide.querySelector('#practiceTitle')
+  const role = guide.querySelector('#practiceRole')
+  const info = guide.querySelector('.practiceInfo')
+  const lesson = guide.querySelector('#practiceLesson')
+  const quickKeys = guide.querySelector('#practicePrompt')
+  const reference = guide.querySelector('#practiceReference')
+  const more = guide.querySelector('#practiceMore')
   const description = guide.querySelector('#practiceRules')
   const hints = guide.querySelector('#practiceControls')
   let selected = 0
@@ -126,23 +139,33 @@ export function mountPractice({ start, back }) {
     button.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
 
-  // When a phone rotates, keep the selected filter in the visible part of the strip.
+  // Keep the selected filter and game in view when a phone rotates.
   new ResizeObserver(() => {
     const active = strip.querySelector(':focus') || strip.querySelector('[aria-pressed=true]')
     if (active) revealFilter(active)
   }).observe(strip)
+  new ResizeObserver(() => {
+    if (!guide.hidden) buttons[selected].scrollIntoView({ block: 'nearest' })
+  }).observe(list)
 
   function setDevice(next) {
     device = bindings[next] ? next : 'keyboard'
     const game = games[selected], jobs = practiceJobs[game.id]
+    quickKeys.textContent = lessonPrompt(game, device)
     if (game.jobs) {
       hints.innerHTML = jobPreview(game, device)
       return
     }
-    // The category line is hidden on small screens. Keep the starting
-    // assignment with the controls, which stay visible beside Play.
     const first = game.id === 'snail' || game.id === 'ember' ? { ...game, control: 'steer' } : game
     hints.textContent = (jobs ? jobs[0] + ' first · Swap jobs after play. ' : '') + prompt(first, device)
+  }
+
+  function showRules(open) {
+    lesson.hidden = quickKeys.hidden = open
+    reference.hidden = !open
+    more.textContent = open ? 'Guide' : 'Rules'
+    more.setAttribute('aria-expanded', open)
+    info.scrollTop = 0
   }
 
   function select(round) {
@@ -153,8 +176,8 @@ export function mountPractice({ start, back }) {
     category.innerHTML = badge(family(game))
     title.textContent = game.title
     description.textContent = ruleFor(game)
-    description.scrollTop = 0
-    description.parentElement.scrollTop = 0
+    showRules(false)
+    role.textContent = renderLesson(lesson, game).role
     setDevice(device)
     buttons[selected].scrollIntoView({ block: 'nearest' })
   }
@@ -191,11 +214,12 @@ export function mountPractice({ start, back }) {
   })
   guide.querySelector('#practiceBack').onclick = back
   guide.querySelector('#practiceStart').onclick = () => start(selected)
+  more.onclick = () => showRules(reference.hidden)
 
   return {
     open(round, input = device) {
       device = input
-      if (round === undefined || buttons[round].hidden) filter('all', round)
+      if (!count.textContent || round === undefined || buttons[round].hidden) filter('all', round)
       else select(round)
       buttons[selected].focus()
     },

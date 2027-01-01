@@ -1,0 +1,114 @@
+@import './lessons/art.css';
+
+.lessonHost {
+  container: lesson / inline-size;
+  min-width: 0;
+}
+.lesson {
+  display: grid;
+  grid-template-areas: "aim aim" "art runs";
+  grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
+  gap: .58em .95em;
+  align-items: center;
+  color: #192451;
+  text-shadow: none;
+  font-size: clamp(15px, 3.3cqi, 26px);
+  line-height: 1.15;
+}
+.lessonAim {
+  grid-area: aim;
+  font-size: 1.26em;
+  text-align: center;
+  text-wrap: balance;
+  line-height: 1.1;
+}
+.lessonArt {
+  grid-area: art;
+  aspect-ratio: 20 / 9;
+  width: 100%;
+  justify-self: center;
+  background: #152454;
+  border-radius: .7em;
+  overflow: hidden;
+}
+.lessonArt svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.lessonRuns {
+  grid-area: runs;
+  display: grid;
+  gap: .6em;
+  text-align: left;
+}
+.lessonRole {
+  margin-bottom: .25em;
+  color: #064e87;
+  font-size: 1.08em;
+}
+.lessonSteps {
+  counter-reset: step;
+  display: grid;
+  gap: .32em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lessonSteps li {
+  counter-increment: step;
+  position: relative;
+  padding-left: 1.63em;
+  min-height: 1.25em;
+  display: grid;
+  align-items: center;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.lessonSteps li::before {
+  content: counter(step);
+  position: absolute;
+  top: .04em;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 1.25em;
+  height: 1.25em;
+  border-radius: 50%;
+  color: var(--ink);
+  background: var(--cyan);
+  line-height: 1;
+}
+.lessonSteps li:last-child::before { background: var(--sun) }
+.lessonPair { grid-template-columns: minmax(0, 32fr) minmax(0, 68fr); font-size: clamp(14px, 2.65cqi, 23px) }
+.lessonPair .lessonRuns { grid-template-columns: repeat(2, minmax(0,1fr)) }
+.lessonPair .lessonRun + .lessonRun .lessonRole { color: #992e23 }
+.lessonPair .lessonRun + .lessonRun li:not(:last-child)::before { background: var(--coral) }
+
+@container lesson (width < 410px) {
+  .lesson {
+    grid-template-areas: "aim" "art" "runs";
+    grid-template-columns: minmax(0, 1fr);
+    gap: .45em;
+    font-size: clamp(14px, 5.4cqi, 20px);
+  }
+  .lessonArt { width: min(100%, 16em) }
+  .lessonRuns { justify-self: center }
+  .lessonPair { font-size: clamp(13px, 4.75cqi, 17px) }
+  .lessonPair .lessonRuns { width: 100% }
+  .lessonPair li { padding-left: 1.45em }
+  .lessonPair .lessonSteps { gap: .25em }
+}
+@container lesson (width < 540px) {
+  .lesson { column-gap: .55em; row-gap: .35em }
+  .lessonAim { font-size: 1.14em }
+  .lessonSteps { gap: .23em }
+}
+@media (max-height: 355px) and (orientation: landscape) {
+  .lesson { font-size: 14px; row-gap: .22em }
+  .lessonPair { font-size: 13px }
+  .lessonSteps { gap: .15em }
+  .lessonRole { margin-bottom: .15em }
+  .lessonPair .lessonRuns { gap: .35em }
+  .lessonPair li { padding-left: 1.48em }
+}

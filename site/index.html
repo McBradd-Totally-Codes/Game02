@@ -7,8 +7,10 @@
   <title>Chibinauts! Party Patrol</title>
   <link rel="preload" href="./art/lilita.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./tutorial-art.css">
   <link rel="stylesheet" href="./practice.css">
   <link rel="stylesheet" href="./board.css">
+  <link rel="stylesheet" href="./briefing.css">
   <script type="module" src="./main.js"></script>
 </head>
 <body>
@@ -130,6 +132,36 @@
       <button id="alt" hidden><span>Left</span><small>Enter</small></button>
       <button class="gold" id="action"><span></span><small>Space</small></button>
     </div>
+    <section id="briefing" aria-labelledby="briefTitle" hidden>
+      <div id="briefFrame">
+        <h2 id="briefTitle" tabindex="-1"></h2>
+        <div id="briefTimer">
+          <div role="timer">
+            <svg viewBox="0 0 28 28" aria-hidden="true">
+              <circle cx="14" cy="14" r="11"/>
+              <circle id="briefDial" cx="14" cy="14" r="11" pathLength="30"/>
+            </svg>
+            Starts in <span id="briefSeconds"></span>
+          </div>
+          <span id="briefSkip"></span>
+        </div>
+        <div id="briefLesson" role="region" aria-label="How to play" tabindex="0"></div>
+        <div id="briefStations">
+          <div class="briefPilot">
+            <p><span class="briefName"></span><span class="briefKeys"></span></p>
+            <button class="gold" id="ready" data-ready="0">Ready <small></small></button>
+          </div>
+          <div class="briefPilot p1" hidden>
+            <p><span class="briefName"></span><span class="briefKeys"></span></p>
+            <button class="gold" id="ready2" data-ready="1">Ready <small></small></button>
+          </div>
+        </div>
+        <div id="briefWatch" hidden>
+          <span id="briefStatus" role="status"></span>
+          <ul id="briefCrew" aria-label="Pilot readiness"></ul>
+        </div>
+      </div>
+    </section>
     <section id="intro">
       <h2 id="title"></h2>
       <p id="goal"></p>

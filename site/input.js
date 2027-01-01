@@ -115,6 +115,14 @@ export function prompt(game, device, event, index) {
   return game.control === 'tap' ? action : move + ' · ' + action
 }
 
+function scrollGuide(panel, key) {
+  if (key !== 'up' && key !== 'down') return false
+  const down = key === 'down'
+  if (down ? panel.scrollTop + panel.clientHeight >= panel.scrollHeight - 1 : panel.scrollTop <= 0) return false
+  panel.scrollBy(0, (down ? 1 : -1) * panel.clientHeight / 3)
+  return true
+}
+
 // Group buttons by rendered row so the same navigation follows portrait and landscape grids.
 function navigate(key) {
   const panel = document.querySelector('dialog[open]') || (!$('menu').hidden ? $('menu') : !$('practiceGuide').hidden ? $('practiceGuide') : $('finish'))
@@ -133,6 +141,7 @@ function navigate(key) {
   if (!buttons.length) return
   const current = buttons.includes(document.activeElement) ? document.activeElement : buttons[0]
   if (key === 'select') return current.click()
+  if (current.id === 'practiceMore' && scrollGuide(panel.querySelector('.practiceInfo'), key)) return
   if (current.id === 'practiceStart' && (key === 'up' || key === 'left')) {
     const selected = buttons.find(b => b.matches('[data-practice-round][aria-pressed=true]'))
     if (selected) return selected.focus()
@@ -150,10 +159,7 @@ function navigate(key) {
     const index = (buttons.indexOf(current) + step + buttons.length) % buttons.length
     buttons[index].focus()
   } else {
-    if (panel === $('boardRules') && (key === 'down' && row === rows.length - 1 &&
-        panel.scrollTop + panel.clientHeight < panel.scrollHeight - 1 || key === 'up' && panel.scrollTop > 0)) {
-      return panel.scrollBy(0, step * panel.clientHeight / 3)
-    }
+    if (panel === $('boardRules') && (key === 'up' || row === rows.length - 1) && scrollGuide(panel, key)) return
     const target = rows[(row + step + rows.length) % rows.length]
     target[Math.min(column, target.length - 1)].focus()
   }
@@ -193,7 +199,7 @@ function readPad(pad) {
   return { x, z, dir, buttons: gamepadButtons.filter(held) }
 }
 
-export function createControls({ state, shared, move, press, back, onDevice, point }) {
+export function createControls({ state, shared, move, press: sendPress, confirmReady, back, onDevice, point }) {
   const held = new Set()
   const pads = new Map()
   let device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keyboard'
@@ -205,6 +211,12 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
   const steering = sample => !!sample.x || state()?.id !== 'burrow' && !!sample.z
   const picking = () => state().phase === 'board' && ['drop', 'fork', 'stop', 'vote'].includes(state().board.stage)
   document.body.dataset.input = device
+
+  // Keep sampling held buttons during the countdown, but only forward
+  // movement. The first action needs a fresh press after play starts.
+  function press(key, choice, index) {
+    if (state()?.phase === 'board' || state()?.phase === 'play') sendPress(key, choice, index)
+  }
 
   function reset(requireNeutral = false) {
     held.clear()
@@ -272,6 +284,19 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
       return
     }
     if (code === 'KeyM' && !event.repeat) return $('mute').click()
+    if (state().phase === 'brief') {
+      if (code === 'Space' || code === 'Enter') {
+        // Exit and Mute keep native keyboard activation. When either Ready
+        // button has focus, the key still identifies the pilot.
+        if (!event.repeat && (event.target === $('exit') || event.target === $('mute'))) return
+        event.preventDefault()
+        if (!event.repeat) confirmReady(shared() ? Number(code === 'Enter') : undefined)
+      } else if (direction[code]) {
+        event.preventDefault()
+        scrollGuide($('briefLesson'), direction[code])
+      }
+      return
+    }
     if (picking()) {
       const n = code === 'KeyA' ? 1 : code === 'KeyB' ? 2 : Number(event.key)
       if (!event.repeat && (n === 1 || n === 2)) press('choice', n - 1)
@@ -309,7 +334,7 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
     press(key)
     // Switching dishes changes the pointer origin. Wait for fresh motion
     // instead of sliding the new dish toward the old one's cursor.
-    if (mouse && state()?.id === 'caliper' && key === 'action') {
+    if (mouse && state()?.phase === 'play' && state().id === 'caliper' && key === 'action') {
       mouse = null
       move(0, 0)
     }
@@ -429,6 +454,14 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
       if (active()) {
         if (pressed(9)) return back()
         if (pressed(8)) $('mute').click()
+        if (state().phase === 'brief') {
+          if (pressed(0)) confirmReady()
+          else if (sample.dir && (changed || now >= sample.repeat)) {
+            if (!changed) sample.repeat = now + 160
+            scrollGuide($('briefLesson'), sample.dir)
+          }
+          continue
+        }
         if (arena()) {
           const wait = sample.waitForNeutral
           move(wait ? 0 : sample.x, wait ? 0 : sample.z)

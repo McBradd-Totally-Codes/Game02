@@ -35,10 +35,31 @@ function scatter(s) {
   }
 }
 
+function startCountdown(s) {
+  delete s.readySeats
+  s.phase = 'ready'
+  s.remaining = 3
+}
+
+// Ready is a separate confirmation. A roll, vote or queued game action
+// cannot shorten the reading time, even on the tick travel ends.
+export function readyPilot(s, seat) {
+  if (s.phase !== 'brief' || !Number.isInteger(seat) || seat < 0 || seat >= s.humans || s.readySeats[seat]) return false
+  s.readySeats[seat] = true
+  if (s.readySeats.every(Boolean)) startCountdown(s)
+  return true
+}
+
 function reset(s) {
   s.id = games[s.round].id
 
-  Object.assign(s, { phase: 'ready', remaining: 3, radius, beam: 0, stars: [], winners: [] })
+  if (s.practice) startCountdown(s)
+  else {
+    s.phase = 'brief'
+    s.remaining = 30
+    s.readySeats = s.players.map((_, i) => i >= s.humans)
+  }
+  Object.assign(s, { radius, beam: 0, stars: [], winners: [] })
   s.players.forEach((p, i) => {
     spawn(p, i, 3.3, s.players.length)
     Object.assign(p, { score: 0, wait: 0, target: -1, pass: false, shield: 0 })
@@ -49,7 +70,7 @@ function reset(s) {
 
 function beginLeg(s) {
   // Snapshots are sent to every guest. Don't carry past courses, answers or
-  // effects into the next game. Keep the last scores until its countdown.
+  // effects into the next game. Keep the last scores until its briefing.
   if (s.leg) {
     for (const key of ['stars', 'fish', 'gates', 'outline', 'zones', 'cells', 'docks', 'code', 'pads', 'event']) {
       delete s[key]
@@ -318,7 +339,8 @@ export function stepParty(s, inputs, dt) {
   }
   if (s.phase !== 'play') {
     if (s.remaining) return
-    if (s.phase === 'ready') {
+    if (s.phase === 'brief') startCountdown(s)
+    else if (s.phase === 'ready') {
       s.phase = 'play'
       s.remaining = duration
     } else {

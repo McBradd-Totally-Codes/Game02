@@ -1,0 +1,171 @@
+/* The voyage keeps Exit and sound in place above its full-screen briefing. */
+#party.briefing {touch-action:pan-y}
+#party.briefing header {right:auto}
+#party.briefing header > :not(.options) {display:none}
+#briefing {
+  --space:clamp(8px,2.3vmin,28px);
+  --paper:#fff6da;
+  --navy:#192451;
+  position:absolute;inset:0;z-index:1;
+  display:grid;place-items:center;
+  grid-template:minmax(0,1fr) / minmax(0,1fr);
+  padding:max(10px,env(safe-area-inset-top)) max(var(--edge),env(safe-area-inset-right))
+          max(12px,env(safe-area-inset-bottom)) max(var(--edge),env(safe-area-inset-left));
+  background:linear-gradient(#16266098,#0f1945e8),url('./art/moon.webp') center / cover;
+}
+#briefFrame {
+  width:min(100%,1120px,149dvh);min-height:0;max-height:100%;
+  display:grid;grid-template-columns:minmax(0,1fr);
+  grid-template-rows:max-content minmax(0,1fr) max-content max-content;
+}
+#briefTitle {
+  justify-self:center;text-align:center;text-wrap:balance;
+  font-size:clamp(30px,min(7.8dvh,7.5vw),82px);
+  margin-bottom:.36em;outline:none;
+}
+#briefTitle::before,#briefTitle::after {
+  content:'';display:inline-block;width:.7em;height:.7em;
+  background:var(--cream);vertical-align:.12em;margin-inline:.32em;
+  clip-path:polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%);
+}
+#briefTimer {
+  position:absolute;top:var(--top);right:max(var(--edge),env(safe-area-inset-right));
+  display:grid;justify-items:end;align-content:center;gap:.15em;min-height:44px;
+  color:var(--cream);font-size:clamp(16px,2.35vmin,25px);
+  text-shadow:0 2px 2px var(--ink)
+}
+#briefTimer div {display:flex;align-items:center;gap:.3em}
+#briefSkip {font-size:max(13px,.8em);color:#d1edff}
+#briefTimer svg {width:1.35em;fill:none;stroke:#a8beee66;stroke-width:4;transform:rotate(-90deg)}
+#briefDial {stroke:var(--sun);stroke-dasharray:30}
+#briefSeconds {min-width:1.7em;color:var(--sun);font-variant-numeric:tabular-nums}
+
+#briefLesson {
+  min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-color:#55709c var(--paper);
+  border:4px solid var(--ink);border-bottom:0;
+  border-radius:1.2em 1.2em 0 0;
+  padding:var(--space);color:var(--navy);background:var(--paper);
+}
+#briefLesson :is(p,small) {text-shadow:none}
+#briefLesson:focus-visible {outline-color:#3361bb;outline-offset:-6px}
+#briefStations {
+  display:grid;align-items:center;padding:var(--space);
+  background:var(--navy);border:4px solid var(--ink);
+  border-radius:0 0 1.2em 1.2em;
+  box-shadow:0 8px 12px #0003;
+  font-size:clamp(17px,2.65vmin,28px)
+}
+#briefing.shared #briefStations {grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(1.5 * var(--space))}
+.briefPilot {display:flex;gap:.6em;align-items:center;justify-content:space-between}
+.briefPilot p {display:grid;gap:.2em;line-height:1.14;text-wrap:balance}
+.briefName {color:var(--player);font-size:1.13em}
+.briefKeys {white-space:pre-line}
+.briefPilot button {
+  flex:none;font-size:1.55em;min-height:48px;min-width:5.9em;
+  gap:.36em;padding:.42em .65em;white-space:nowrap;
+}
+/* The pointer may replace a keyboard hint between press and release. */
+#briefing:not(.shared) button {min-width:min(100%,7.45em);height:max(48px,2.24em)}
+.briefPilot button small {text-transform:none;padding:.3em .45em;border:2px solid;border-radius:.45em}
+.briefPilot button small:empty {display:none}
+#briefing.shared button {font-size:1.18em}
+.briefPilot button:disabled {
+  color:var(--ink);background:#88efc4;filter:none;cursor:default;flex-direction:column;
+  gap:0;padding-block:.18em
+}
+.briefPilot button:disabled small {border:0;padding:0;font-size:max(12px,.6em);line-height:1.15}
+#briefWatch {
+  display:flex;flex-wrap:wrap;justify-content:center;align-items:center;
+  gap:.55em 1.4em;margin-top:var(--space);font-size:clamp(14px,2.2vmin,23px);
+  text-shadow:0 2px 3px var(--ink)
+}
+#briefStatus {color:var(--cream);white-space:nowrap}
+#briefCrew {
+  list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;
+  justify-content:center;gap:.36em 1em;
+}
+#briefCrew li {display:flex;align-items:center;gap:.28em;color:var(--player)}
+#briefCrew li::before {
+  content:'';width:1em;height:1em;box-sizing:border-box;
+  background:var(--ink);border:2px solid currentColor;border-radius:50%
+}
+#briefCrew li.confirmed::before {
+  background:var(--player) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 8l4 4 8-9' fill='none' stroke='%23111839' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat
+}
+
+/* Keep the party options clear of the largest headings. */
+@media (max-width:1000px) and (min-height:501px), (max-aspect-ratio:13/10) {
+  #briefing {padding-top:calc(var(--top) + 58px)}
+  #briefTitle {font-size:clamp(26px,7.7vw,60px)}
+}
+@media (max-width:800px) {
+  #briefStations {font-size:clamp(15px,2.65vmin,19px)}
+  #briefing.shared button {flex-direction:column;gap:.18em;min-width:4.8em;padding:.38em}
+  #briefing.shared button small {padding:0;border:0}
+  #briefTitle::before,#briefTitle::after {display:none}
+}
+@media (min-height:501px) and (max-height:600px) and (min-width:800px) {
+  #briefLesson .lesson {font-size:clamp(17px,3.9dvh,23px)}
+}
+@media (max-width:560px) and (min-height:501px) {
+  #briefing {--edge:8px;--space:clamp(9px,3.2vw,18px)}
+  #briefTitle {font-size:9vw}
+  #briefStations {font-size:clamp(15px,4.4vw,21px)}
+  .briefPilot {flex-direction:column;text-align:center;align-self:stretch}
+  .briefPilot p {gap:.15em}
+  .briefPilot button {width:100%;font-size:1.36em}
+  #briefing.shared button {flex-direction:row;gap:.35em}
+  #briefWatch {gap:.4em}
+  #briefCrew {width:100%;column-gap:.75em}
+  #briefCrew:has(li:nth-child(5)) {display:grid;grid-template-columns:repeat(4,max-content)}
+}
+@media (max-width:560px) and (min-height:501px) and (max-height:760px) {
+  #briefing {--space:clamp(6px,1.45dvh,11px)}
+  #briefTitle {font-size:min(9vw,5.4dvh)}
+  #briefStations {font-size:clamp(14px,2.7dvh,18px)}
+  #briefLesson .lesson {font-size:clamp(14px,2.75dvh,20px)}
+  #briefLesson .lessonPair {font-size:clamp(13px,2.43dvh,17px)}
+  #briefLesson .lessonArt {max-width:40dvh}
+  #briefLesson .lessonPair .lessonArt {max-width:35dvh}
+  #briefing:not(.shared) .briefPilot {flex-direction:row;text-align:left}
+  #briefing:not(.shared) .briefPilot button {
+    min-width:0;width:5.1em;height:2.72em;min-height:48px;flex-direction:column;gap:.16em;padding:.25em
+  }
+  #briefing:not(.shared) .briefPilot button small {border:none;padding:0}
+}
+@media (max-height:500px) and (min-aspect-ratio:13/10) {
+  #briefing {--edge:6px;--space:clamp(5px,2dvh,10px);padding-top:max(3px,env(safe-area-inset-top));padding-bottom:max(6px,env(safe-area-inset-bottom))}
+  #briefFrame {width:min(100%,860px,212dvh)}
+  #briefLesson .lesson {font-size:clamp(14px,3.95dvh,20px)}
+  #briefLesson .lessonPair {font-size:clamp(13px,3.65dvh,19px)}
+  @container lesson (width >= 410px) {
+    #briefLesson .lessonPair {grid-template-columns:minmax(0,38fr) minmax(0,62fr)}
+  }
+  #briefTitle {font-size:min(5.3vw,8.8dvh);min-height:50px;display:flex;align-items:center;margin:0}
+  #briefTitle::before,#briefTitle::after {display:none}
+  #briefTimer {font-size:14px}
+  #briefLesson,#briefStations {border-width:3px}
+  #briefStations {font-size:clamp(13px,3.9dvh,18px);padding:var(--space) .75em calc(var(--space) + 3px)}
+  .briefPilot {gap:.32em}
+  .briefPilot p {gap:.05em}
+  .briefPilot button,#briefing.shared button {min-height:44px;font-size:1.26em;padding:.3em .45em}
+  #briefing:not(.shared) button {height:44px}
+  #briefWatch {font-size:clamp(12px,3.5dvh,16px);gap:.36em .65em}
+  #briefCrew {column-gap:.56em}
+}
+@media (max-height:500px) and (max-width:630px) {
+  #party.briefing header {left:max(5px,env(safe-area-inset-left))}
+  #party.briefing :is(#exit,#mute) {font-size:14px;padding:.26em}
+  #briefTitle {max-width:calc(100vw - 220px);font-size:4.5vw}
+  #briefTimer {font-size:13px;gap:.18em}
+  #briefTimer svg {width:1.2em}
+  #briefStations {padding-inline:6px}
+  #briefCrew {column-gap:.4em}
+}
+@media (max-height:500px) and (max-width:740px) {
+  #briefSkip {display:none}
+}
+@media (prefers-reduced-motion:no-preference) {
+  #briefCrew .confirmed::before {animation:crewReady .28s ease-out}
+  @keyframes crewReady {40% {transform:scale(1.3)}}
+}

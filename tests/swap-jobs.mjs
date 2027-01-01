@@ -35,6 +35,7 @@ async function preview(id, first, second) {
   const index = games.findIndex(g => g.id === id)
   await page.locator('[data-practice-round="' + index + '"]').evaluate(el => el.click())
   if (first) {
+    if (await page.isHidden('#practiceRules')) await page.locator('#practiceMore').evaluate(el => el.click())
     const hint = await page.locator('#practiceControls').innerText()
     const initial = first + (id === 'chorus' ? ' pump' : ' first')
     assert.ok(hint.includes(initial) && hint.includes('Swap jobs'), hint)

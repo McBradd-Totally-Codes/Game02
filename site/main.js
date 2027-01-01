@@ -1,8 +1,9 @@
-import { createParty, createPractice, replayPractice, stepParty, jumpCue } from './game.js'
+import { createParty, createPractice, replayPractice, stepParty, jumpCue, readyPilot } from './game.js'
 import { beatOpen } from './events.js'
 import { drawWorld, groundPoint } from './world.js'
 import { actionLabel, bindings, createControls, motionHint, newFork, padCode, pilotGame, prompt, sharedPrompt } from './input.js'
 import { mountPractice, practiceJobs } from './practice.js'
+import { mountBrief } from './briefing.js'
 import { openRoom } from './net.js'
 import { games } from './catalog.js'
 import { random } from './random.js'
@@ -25,9 +26,11 @@ const axis = n => Number.isFinite(n) ? Math.max(-1, Math.min(1, n)) : 0
 
 const pilots = ['Cat', 'Rabbit', 'Fox', 'Bear', 'Frog', 'Panda', 'Wolf', 'Koala']
 const circuit = mountBoard(pilots, index => press('alt', -1, index))
+const briefing = mountBrief(pilots, confirmReady)
 const stations = [...document.querySelectorAll('.station')]
 let room, party, seat, inputs, pending, humans
 let last, elapsed, sinceSync, phase
+let briefLeg, sentReady
 const rematch = new Set()
 const shared = () => !!party && !room && humans === 2
 const localSeats = () => shared() ? [0, 1] : [seat]
@@ -135,7 +138,7 @@ const practice = mountPractice({
   back: () => menu()
 })
 const controls = createControls({
-  state: () => party, shared, move, press, back, onDevice: hints,
+  state: () => party, shared, move, press, back, confirmReady, onDevice: hints,
   point(x, y) {
     const target = groundPoint(canvas, x, y)
     if (!target) return
@@ -222,6 +225,7 @@ function show(id, visible) {
 
 function menu(error = '') {
   circuit.hide()
+  briefing.hide()
   controls.reset()
   resetTiming()
   room?.close()
@@ -300,10 +304,17 @@ function connect(code = '') {
     onMessage(message, sender) {
       if (seat && message.type === 'start') start(message.state)
       else if (seat && active() && message.type === 'sync') {
+        if (message.state.voyageId !== party.voyageId) return
         const wave = resetWave()
         party = message.state
         resetSteering(wave)
         if (!active()) paint()
+      } else if (!seat && party?.phase === 'brief') {
+        // The locked connection owns the seat. A confirmation has no
+        // gameplay fields and cannot be carried into a later leg or rematch.
+        if (message.type === 'briefReady' && Object.keys(message).length === 4 &&
+          message.voyageId === party.voyageId && message.leg === party.leg && message.id === party.id &&
+          Number.isInteger(sender) && sender > 0 && sender < party.humans) acceptReady(sender)
       } else if (!seat && active() && message.type === 'input') {
         const remote = inputs[sender]
         if (!sender || !remote) return
@@ -364,6 +375,7 @@ function start(state) {
   fin = null
   rematch.clear()
   party = state ?? createParty(humans === 1, party?.winners, circuit.mode, humans)
+  if (room && !seat) party.voyageId = crypto.getRandomValues(new Uint32Array(4)).join('-')
   party.local = shared()
   $('pilot1').className = 'station p' + seat
   $('board').classList.toggle('shared', shared())
@@ -400,6 +412,27 @@ function start(state) {
   }
   last = performance.now()
   if (!seat) room?.send({ type: 'start', state: party })
+}
+
+function confirmReady(index = seat) {
+  if (party?.phase !== 'brief' || party.leg !== briefLeg || !localSeats().includes(index) || party.readySeats[index]) return
+  if (!seat) return acceptReady(index)
+  // Wait for the host's acknowledgement before displaying the checkmark.
+  if (!sentReady) {
+    const { voyageId, leg, id } = party
+    sentReady = room.send({ type: 'briefReady', voyageId, leg, id })
+  }
+}
+
+function acceptReady(index) {
+  if (!readyPilot(party, index)) return
+  if (party.phase === 'ready') {
+    // Time before the last confirmation belongs to the briefing.
+    elapsed = 0
+    last = performance.now()
+  }
+  room?.send({ type: 'sync', state: party })
+  sinceSync = 0
 }
 
 function rematchCount(count) {
@@ -516,6 +549,7 @@ function hints(device = controls.device) {
   writeText('finishHint', device === 'keyboard' ? 'Arrows · Enter Select · Esc Back' : tip)
   if (!$('practiceGuide').hidden) practice.setDevice(device)
   if (!party) return
+  if (party.phase === 'brief') return briefing.render(party, seat, shared(), device)
   displayedPrompts = pilotPrompts()
   const [game, second] = displayedPrompts
   const { control } = game
@@ -554,12 +588,18 @@ function hints(device = controls.device) {
 }
 
 function changePhase() {
+  const wasBrief = phase === 'brief'
   phase = party.phase
-  if (phase !== 'play') {
+  const reading = phase === 'brief'
+  briefLeg = reading ? party.leg : undefined
+  $('party').classList.toggle('briefing', reading)
+  if (!reading) briefing.hide()
+  sentReady = false
+  if (phase !== 'play' || wasBrief) {
     // A held direction from the board or last job must not earn a badge.
     // Once centered, pilots can aim during the countdown and keep that aim.
-    controls.reset(phase === 'ready' && !!games[party.round].jobs)
-    resetTiming()
+    controls.reset(wasBrief || phase === 'ready' && !!games[party.round].jobs)
+    if (phase !== 'play') resetTiming()
   }
   previous = null
   if (phase === 'play') sweep(390, 830, .27, 'triangle')
@@ -567,8 +607,8 @@ function changePhase() {
   const final = phase === 'final'
   const scores = phase === 'break' || final
   show('intro', phase === 'ready')
-  show('path', !party.practice)
-  show('clock', !final && (phase !== 'board' || !!room))
+  show('path', !reading && !party.practice)
+  show('clock', !reading && !final && (phase !== 'board' || !!room))
   show('board', phase === 'board')
   if (phase !== 'board') circuit.hide()
   if (phase === 'ready') {
@@ -584,14 +624,14 @@ function changePhase() {
   show('exit', !final)
   if (scores) podium(final)
   const {title, goal} = games[party.round]
-  $('party').classList.toggle('repairDocks', !!games[party.round].jobs && phase !== 'board')
+  $('party').classList.toggle('repairDocks', !!games[party.round].jobs && phase !== 'board' && !reading)
   $('party').dataset.game = party.id
   show('duo', shared())
   $('cue').textContent = ''
   $('title').textContent = title
   $('goal').textContent = phase === 'ready' ? readyGoal(goal) : goal
-  hints()
-  writeText('turn', 'Turn ' + (party.leg + 1) + '/' + party.lineup.length)
+  if (!reading) hints()
+  if (!reading) writeText('turn', 'Turn ' + (party.leg + 1) + '/' + party.lineup.length)
   show('brief', phase === 'board')
 }
 
@@ -906,7 +946,9 @@ function tileValue(s, p) {
 }
 
 function paint() {
-  if (phase !== party.phase) changePhase()
+  // A background guest can miss every draw between two briefings.
+  if (phase !== party.phase || phase === 'brief' && briefLeg !== party.leg) changePhase()
+  if (phase === 'brief') return briefing.render(party, seat, shared(), controls.device)
   const timed = usesTiming(party)
   displayed = timed && !document.hidden ? prediction.view(party, localSeats()) : party
   // During the silent count even a hidden, ticking output can announce the time.
@@ -1035,7 +1077,7 @@ function steer(index, x, z) {
 }
 
 function move(x, z, index = seat) {
-  if (!active()) return
+  if (!active() || phase === 'brief' || party.phase === 'brief') return
   const local = inputs[index]
   if (games[party.round].horizontal) z = 0
   const scale = Math.max(1, Math.hypot(x, z))
@@ -1059,7 +1101,9 @@ function canRoll(index) {
 }
 
 function press(key, choice = -1, index = seat, packet) {
-  if (!active()) return
+  // Returning from a hidden tab can skip every countdown frame. Ignore
+  // local gameplay taps until repaint, but keep serving connected pilots.
+  if (!active() || phase === 'brief' && localSeats().includes(index)) return
   if (usesTiming(party)) return forward(index, timing.capture(index, inputs[index], key))
   if (party.phase !== 'board' && party.phase !== 'play') return
   if (party.phase === 'play' && games[party.round].control === 'steer') return

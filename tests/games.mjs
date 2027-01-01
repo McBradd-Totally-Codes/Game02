@@ -1,3 +1,4 @@
+import { readyCrew } from './ready-crew.mjs'
 import assert from 'node:assert/strict'
 import { games } from '../site/catalog.js'
 import { actionWave, challengeCue, challengeGames, controlsFor, familyFor, jobIndex, role } from '../site/challenges/index.js'
@@ -10,10 +11,11 @@ function play(state, inputs = []) {
   stepParty(state, inputs, tick)
 }
 
-function until(state, condition, input, limit = 1500) {
+function until(state, condition, input, limit = 1500, idle = false) {
   for (let frame = 0; frame < limit; frame++) {
     if (condition()) return
     play(state, input)
+    if (!idle && state.phase === 'brief') readyCrew(state)
   }
   assert.fail('Game timed out in ' + state.id + ' / ' + state.phase)
 }
@@ -456,8 +458,8 @@ function route(start, die) {
   const s = createParty(false, [], 'orbit', 8)
   s.seed = 42
   // Each step can have a core or shop stop followed by a fork for another pilot.
-  const timeout = 8 + games.length * (8 + .8 + 7 * (16 + .27) + 2 + 3 + 14 + 3)
-  until(s, () => s.phase === 'final', [], Math.ceil(timeout / tick))
+  const timeout = 8 + games.length * (8 + .8 + 7 * (16 + .27) + 2 + 30 + 3 + 14 + 3)
+  until(s, () => s.phase === 'final', [], Math.ceil(timeout / tick), true)
   assert.ok(s.done.every(Boolean))
   assert.equal(s.success, s.launch && s.fuel >= s.fuelGoal)
 }

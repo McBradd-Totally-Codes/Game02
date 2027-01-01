@@ -136,6 +136,7 @@ export async function docks(page, device, helpers, families, only) {
     const selector = '[data-practice-round="' + games.indexOf(game) + '"]'
     await pick(selector)
     assert.equal(await page.textContent('#practiceTitle'), game.title)
+    if (await page.isHidden('#practiceRules')) await pick('#practiceMore')
     assert.equal(await page.textContent('#practiceRules'), game.rule)
     const guide = await page.textContent('#practiceControls')
     for (const item of [...game.jobs, ...jobActions(game), 'Swap jobs']) assert.ok(guide.includes(item), guide)

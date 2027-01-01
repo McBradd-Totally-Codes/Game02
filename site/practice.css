@@ -9,11 +9,11 @@
   font-size:clamp(16px,2.75vmin,27px);
 }
 .practicePanel {
-  width:min(100%,49em);
-  height:min(100%,33em);
+  width:min(100%,52em);
+  height:min(100%,36em);
   display:grid;
-  grid-template-columns:minmax(11em,49%) minmax(0,1fr);
-  grid-template-rows:auto auto minmax(0,1fr);
+  grid-template-columns:minmax(0,45%) minmax(0,1fr);
+  grid-template-rows:auto auto minmax(0,1fr) auto;
   gap:.82em;
   padding:1em;
   background:#1a3373ed;
@@ -56,6 +56,7 @@
 .practiceFilters svg,#practiceFamily svg {width:1.1em;height:1.1em;fill:currentColor;flex:none}
 .practiceFilters button[aria-pressed=true] {--color:var(--sun);color:var(--ink)}
 .practiceList {
+  grid-row:3 / 5;
   container-type:size;
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
@@ -80,151 +81,107 @@
 }
 .practiceList button[aria-pressed=true] {--color:var(--cyan)}
 #practiceGuide button:focus {outline-offset:1px;outline-width:3px}
+/* Keep the goal and controls separate from the deeper rules. Only the
+   illustration and explanation need to scroll on the shortest phones. */
 .practiceDetails {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr) auto;
+  gap:.45em;
+  padding:.65em;
+  color:#192451;
+  background:#fff6da;
+  border-radius:.9em;
   min-height:0;
+}
+.practiceDetails p {text-shadow:none}
+.practiceHeading {
   display:flex;
-  flex-direction:column;
+  gap:.3em;
+  align-items:center;
   justify-content:space-between;
-  gap:.75em;
-  padding:1.15em;
-  background:linear-gradient(155deg,#234ba2,#13245a);
-  border-radius:1em;
-  box-shadow:inset 0 0 0 2px #7ddaff4d;
 }
+#practiceTitle {font-size:1.42em;line-height:1.05;font-weight:400;text-wrap:balance}
+#practiceRole {display:none;color:#064e87}
+.practiceMeta {color:#345294;font-size:.77em;text-align:right;white-space:nowrap}
+#practiceFamily {display:flex;gap:.3em;justify-content:flex-end;align-items:center}
 .practiceInfo {
-  margin-block:auto;
-  min-height:0;
+  container:practiceInfo / size;
   overflow:auto;
-  scrollbar-width:thin;
-  scrollbar-color:var(--cyan) #0d1c48;
   touch-action:pan-y;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#42619c #e9dfc5;
 }
-#practiceStart {flex:none}
-.practiceMeta,#practiceFamily {display:flex;align-items:center;gap:.35em}
-.practiceMeta {
-  justify-content:space-between;
-  margin-bottom:.6em;
-  font-size:.85em;
-  color:#c6e8ff;
+#practiceReference,#practiceLesson {
+  min-height:100%;
+  display:grid;
+  align-content:center;
 }
-.practiceDetails h2 {font-size:1.75em;font-weight:400;color:var(--sun);line-height:1.1}
-#practiceRules {margin:.5em 0;line-height:1.32}
-#practiceControls {color:var(--cyan);line-height:1.25}
+/* Size the drawing against the available reading area, which can change
+   when switching between a short pad prompt and two touch instructions. */
+@container practiceInfo (min-height:320px) {
+  #practiceLesson .lesson {
+    grid-template-areas:"aim" "art" "runs";
+    grid-template-columns:minmax(0,1fr);
+    font-size:clamp(16px,min(4.35cqi,5.6cqh),26px);
+    row-gap:.6em;
+  }
+  #practiceLesson .lessonArt {width:min(95%,94cqh)}
+  #practiceLesson .lessonRuns {justify-self:center}
+}
+@container practiceInfo (max-height:319px) and (min-width:345px) {
+  #practiceLesson .lesson {
+    grid-template-areas:"aim aim" "art runs";
+    grid-template-columns:minmax(0,48fr) minmax(0,52fr);
+    font-size:clamp(14px,3.75cqi,22px);
+  }
+  #practiceLesson .lessonArt {width:100%}
+}
+@container practiceInfo (max-height:250px) and (max-width:344px) {
+  #practiceLesson .lesson {
+    grid-template-areas:"art aim" "runs runs";
+    grid-template-columns:53% minmax(0,1fr);
+    font-size:clamp(14px,4.8cqi,16px);
+  }
+  #practiceLesson .lessonAim {font-size:1.08em;text-align:left}
+  #practiceLesson .lessonArt {width:100%}
+}
+@container practiceInfo (max-height:155px) {
+  #practiceLesson .lesson {font-size:14px;row-gap:.22em}
+  #practiceLesson .lessonSteps {gap:.16em}
+}
+@container practiceInfo (max-height:135px) and (max-width:344px) {
+  #practiceLesson .lesson {grid-template-columns:46% minmax(0,1fr)}
+}
+#practicePrompt {
+  color:#163b75;
+  text-align:center;
+  line-height:1.15;
+  text-wrap:balance;
+  white-space:pre-line;
+}
+#practiceReference {
+  line-height:1.28;
+  gap:.8em;
+}
+#practiceControls {color:#164c87;text-wrap:pretty}
 .jobPair {display:flex;gap:.55em;margin-bottom:.25em}
-.jobPair span {display:flex;align-items:center;gap:.25em;flex:1;text-wrap:balance}
-.jobPair span + span {color:var(--sun)}
+.jobPair span {display:flex;align-items:center;gap:.25em;flex:1;text-wrap:balance;color:#08707d}
+.jobPair span + span {color:#973924}
 .jobPair svg {flex:none;width:1.4em;height:1.4em}
 .jobPair span + span svg {transform:scaleX(-1)}
-#practiceStart {min-height:48px;font-size:1.22em}
-@media (max-aspect-ratio: 6/5), (max-width: 720px) {
-  .practicePanel {grid-template-columns:36% minmax(0,1fr)}
-  .practiceList {grid-template-columns:1fr}
-  .practiceDetails {padding:.65em;gap:.45em}
-  .practiceDetails h2 {font-size:1.32em}
-  .practiceFilters svg {display:none}
-  .practiceMeta {margin-bottom:.32em}
-  #practiceRules {margin:.32em 0;line-height:1.2}
-  .practiceFilters {gap:.32em}
-}
-@media (max-aspect-ratio: 5/6), (max-width: 550px) and (min-height: 365px) {
-  #practiceGuide {--edge:10px;font-size:clamp(16px,min(3.8vw,2.7dvh),25px)}
-  .practicePanel {
-    width:min(100%,31em);
-    height:min(100%,50em);
-    grid-template-columns:minmax(0,1fr);
-    grid-template-rows:auto auto minmax(0,1fr) auto;
-    gap:.65em;
-    padding:.65em;
-  }
-  .practiceFilters {gap:.35em}
-  .practiceFilters button {font-size:.86em}
-  .practiceList {grid-template-columns:repeat(2,minmax(0,1fr));gap:.38em}
-  .practiceList button {font-size:max(14px,.86em);padding-inline:.35em}
-  .practiceDetails {padding:.8em}
-  .practiceDetails h2 {font-size:1.4em}
-  .practiceMeta {margin-bottom:.5em}
-  #practiceRules {margin:.5em 0;line-height:1.25}
-  .practiceHead {gap:.45em}
-  .practiceHead h2 {font-size:1.25em}
-}
-@media (max-height: 690px) {
-  #practiceGuide {--edge:8px}
-  .practicePanel {padding:.6em;gap:.6em;width:min(100%,47em)}
-  .practiceDetails {padding:.65em;gap:.45em}
-  .practiceDetails h2 {font-size:1.32em}
-  .practiceMeta {margin-bottom:.32em}
-  #practiceRules {margin:.32em 0;line-height:1.18}
-  #practiceStart {font-size:1.07em;min-height:44px}
-}
-@media (max-width: 550px) and (max-height: 660px) {
-  #practiceGuide {font-size:15px}
-  .practicePanel {padding:.55em;gap:.5em}
-}
-@media (max-height: 410px) and (min-width: 551px), (max-height: 364px) {
-  .practicePanel {grid-template-columns:33% minmax(0,1fr)}
-  .practiceList {grid-template-columns:1fr}
-  .practiceDetails {padding:.6em .8em}
-}
-@media (max-height: 360px), (max-width: 550px) and (max-height: 550px) {
-  #practiceGuide {font-size:14px}
-  .practiceHead h2 {font-size:1.35em}
-  .practiceDetails {padding:.55em .7em}
-  .practiceMeta {font-size:12px}
-  .practiceList button {font-size:1em}
-  .practiceFilters svg {display:none}
-}
-@media (max-height: 320px), (max-width: 550px) and (max-height: 595px) {
-  #practiceGuide {font-size:14px}
-  .practicePanel {padding:.48em;gap:.5em}
-  .practiceDetails {padding:.55em;gap:.36em}
-}
-@media (max-width: 440px), (min-width: 551px) and (max-width: 720px) {
-  .practiceFilters svg {display:none}
-  .practiceFilters button {font-size:13px;padding-inline:0}
-}
-@media (max-height: 470px), (max-width: 550px) and (max-height: 755px) {
-  .practiceDetails {
-    display:grid;
-    grid-template-rows:auto minmax(0,1fr) auto;
-    grid-template-columns:minmax(0,1fr) auto;
-    align-items:center;
-    align-content:space-between;
-    padding-block:.35em;
-    gap:.25em;
-  }
-  .practiceInfo {display:contents}
-  #practiceRules {
-    align-self:stretch;
-    min-height:0;
-    overflow:auto;
-    scrollbar-width:thin;
-    scrollbar-color:var(--cyan) #0d1c48;
-    touch-action:pan-y;
-  }
-  .practiceMeta {display:none}
-  #practiceStart {grid-area:1/2}
-  #practiceStart small {display:none}
-  #practiceRules,#practiceControls {grid-column:1/-1;margin:0;line-height:1.18}
-}
-@media (max-height: 335px), (max-height: 410px) and (min-width: 551px) and (max-width: 620px) {
-  #practiceRules,#practiceControls {font-size:13px;line-height:1.14}
-}
-@media (max-height: 470px) and (min-width: 440px) and (min-aspect-ratio: 6/5) {
-  .practicePanel {
-    grid-template-columns:31% minmax(0,1fr);
-    grid-template-rows:auto minmax(0,1fr);
-  }
-  .practiceHead {
-    grid-column:1;
-    justify-content:center;
-    gap:.5em;
-  }
-  .practiceHead span {margin-left:0;font-size:.9em;white-space:nowrap}
-  .practiceHead h2 {display:none}
-  .practiceFilters {grid-column:2}
-  .practiceFilters button {font-size:13px}
-}
-@media (max-height: 470px), (max-aspect-ratio: 5/6), (max-width: 959px) {
+.practiceActions {display:grid;grid-template-columns:1.75fr 1fr;gap:.45em}
+.practiceActions button {min-height:44px}
+#practiceStart {font-size:1.12em}
+#practiceMore {font-size:.93em}
+
+/* Group small families on one page when space allows, without making
+   the buttons in a long list taller than those in the main catalog. */
+.practiceList.shortList {grid-auto-rows:minmax(44px,1fr);grid-template-columns:1fr}
+@media (max-width:959px), (max-height:690px), (max-aspect-ratio:6/5) {
+  #practiceGuide {--edge:10px}
+  .practicePanel {padding:.65em;gap:.6em}
   .practiceFilters {
     grid-template-columns:none;
     grid-auto-flow:column;
@@ -236,28 +193,76 @@
     padding:.3em;
     scroll-padding:.3em;
   }
-  .practiceFilters button {padding-inline:.55em;touch-action:pan-x}
-  .practiceFilters svg {display:none}
+  .practiceFilters button {font-size:max(14px,.8em);padding-inline:.55em;touch-action:pan-x}
 }
-@media (max-width: 539px) and (max-height: 305px) {
-  #practiceGuide {--edge:6px}
-  .practicePanel {grid-template-columns:32% minmax(0,1fr);padding-block:.3em;row-gap:.35em}
-  .practiceDetails {padding:.4em}
-  .jobPair {margin-bottom:.1em}
+@media (max-aspect-ratio:6/5), (max-width:720px) {
+  .practicePanel {grid-template-columns:34% minmax(0,1fr)}
+  .practiceList {grid-template-columns:1fr}
+  .practiceList button {font-size:max(14px,.9em)}
 }
-@media (max-width: 400px) and (max-height: 390px) {
-  .practicePanel {gap:.35em}
-  #practiceRules,#practiceControls {font-size:13px}
+@media (max-width:550px) and (min-height:471px), (max-aspect-ratio:5/6) and (max-width:719px) {
+  #practiceGuide {font-size:clamp(16px,min(4.25vw,2.7dvh),23px)}
+  .practicePanel {
+    width:min(100%,31em);
+    height:min(100%,50em);
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto auto minmax(0,1fr) minmax(0,1.55fr) auto;
+  }
+  .practiceHead {gap:.45em}
+  .practiceHead h2 {font-size:1.32em}
+  .practiceList,.practiceList.shortList {
+    grid-row:3;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:.38em;
+  }
+  .practiceList button {padding-inline:.35em}
+  .practiceMeta {display:none}
+  #practiceTitle {font-size:1.3em}
 }
-.practiceList.shortList {
-  grid-auto-rows:minmax(44px,1fr);
+@media (max-height:660px), (max-width:440px) {
+  #practiceGuide {--edge:8px}
+  .practicePanel {padding:.5em;gap:.52em}
+  .practiceMeta,.practiceFilters svg {display:none}
+  #practiceRole:not(:empty) {display:block}
+  #practiceLesson .lessonRole {display:none}
+  .practiceDetails {padding:.52em;gap:.3em}
+  #practiceTitle {font-size:1.3em}
+  #practiceReference {line-height:1.19;gap:.45em}
 }
-@media (min-height: 270px) and (max-height: 305px) and (min-width: 480px) {
-  .practiceList.shortList {grid-template-columns:repeat(2,minmax(0,1fr));gap:.3em}
-  .practiceList.shortList button {padding-inline:.24em;font-size:13px}
+@media (max-height:470px), (max-width:550px) and (max-height:620px) {
+  #practiceGuide {font-size:15px}
+  .practicePanel {padding:.45em;gap:.45em}
+  .practiceDetails {padding:.45em}
+  #practiceTitle {font-size:1.22em}
+  #practiceReference {font-size:14px;gap:.35em}
 }
-@media (min-height: 720px), (min-width: 551px) and (min-height: 410px) {
-  .practiceList.shortList {grid-template-columns:1fr}
+/* In landscape the actions fit below the picker. The whole right
+   column is now available to read the lesson without covering Play. */
+@media (max-height:470px) and (min-width:440px) {
+  .practicePanel {
+    grid-template-columns:32% minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr) auto;
+  }
+  .practiceHead {grid-column:1;gap:.35em;justify-content:space-between}
+  .practiceHead span {margin-left:0;font-size:.9em;white-space:nowrap}
+  .practiceHead h2,.practiceFilters svg,#practiceStart small {display:none}
+  .practiceFilters {grid-column:2}
+  .practiceList {grid-area:2/1;grid-template-columns:1fr}
+  .practiceDetails {grid-area:2/2/4/3}
+  .practiceActions {grid-area:3/1;grid-template-columns:1.15fr 1fr;gap:.3em}
+  .practiceActions button {padding-inline:.2em;gap:.2em}
+  #practiceStart {font-size:1em}
+}
+@media (max-height:335px), (max-width:440px) and (max-height:540px) {
+  #practiceGuide {--edge:6px;font-size:14px}
+  .practicePanel {padding:.35em;gap:.38em}
+  .practiceDetails {padding:.4em;gap:.2em}
+  #practiceReference {font-size:13px;line-height:1.13}
+}
+@media (max-width:439px) and (max-height:470px) {
+  .practicePanel {grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) minmax(0,2fr) auto}
+  .practiceList,.practiceList.shortList {grid-row:3;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .practiceHead h2 {font-size:1.25em}
 }
 @container (min-height: 21em) and (min-width: 14em) {
   .shortList button {

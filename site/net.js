@@ -31,9 +31,33 @@ function ownBallot(state, masked, locks) {
   };
 }
 
+// The host has already dealt the round. Until the countdown, send only
+// the briefing and public assignments. Echo and several classic games
+// store their answers on the party itself, outside the event object.
+function briefView({ id, round, leg, phase, voyageId, remaining, readySeats, humans, players, it, event = {} }) {
+  const { sentry, sleeper, solo, gardener, carrier, teams } = event;
+  const view = {
+    id, round, leg, phase, voyageId, remaining, readySeats, humans,
+    players: players.map(({ role, partner, sender, drill, crew, flank, slot }) =>
+      ({ role, partner, sender, drill, crew, flank, slot })),
+    event: { sentry, sleeper, solo, gardener, carrier }
+  };
+  if (id === "tag") view.it = it;
+  if (teams) {
+    view.event.phase = event.phase;
+    view.event.teams = teams.map(({ seats, owner, next, phase, wave, done }) =>
+      ({ seats, owner, next, phase, wave, done }));
+  }
+  return view;
+}
+
 // Keep the simulation seed off the wire from the first board frame. Private
 // event data can include later waves' answers even during a public reveal.
 function guestView({ seed, ...state }) {
+  if (state.phase === "brief") {
+    const view = briefView(state);
+    return () => view;
+  }
   if (state.circuit) {
     const { secret, ...circuit } = state.circuit;
     state.circuit = circuit;
@@ -242,7 +266,7 @@ export function openRoom({ code = "", onCode, onRoster, onMessage, onClose }) {
   function connect(Peer) {
     if (closed) return;
     if (host) code = randomCode();
-    const address = "game02-party-v16-" + code;
+    const address = "game02-party-v17-" + code;
     const current = host ? new Peer(address) : new Peer();
     peer = current;
     current.on("error", error => {

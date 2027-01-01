@@ -1,74 +1,234 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { createPractice, stepParty } from '../site/game.js'
+import { setImmediate as flush } from 'node:timers/promises'
+import { createParty, createPractice, stepParty } from '../site/game.js'
+import { forecast, standings } from '../site/circuit.js'
 import { challengeCue } from '../site/challenges/index.js'
 import { openRoom } from '../site/net.js'
 
-// Exercise the real roster handshake and JSON broadcasts without a signaling server.
-let peer
+// Only replace the signaling service and transport. Each end runs openRoom,
+// including the welcome, roster, lock and input handshakes.
+const json = value => JSON.parse(JSON.stringify(value))
+let host
 globalThis.window = {
   addEventListener() {}, removeEventListener() {},
   Peer: class extends EventEmitter {
-    constructor() { super(); peer = this }
+    constructor(address) {
+      super()
+      if (address) {
+        this.address = address
+        host = this
+      }
+      queueMicrotask(() => this.emit('open'))
+    }
+    connect(address, options) {
+      assert.equal(address, host.address)
+      assert.equal(options.serialization, 'json')
+      const a = new EventEmitter(), b = new EventEmitter()
+      for (const [wire, remote] of [[a, b], [b, a]]) {
+        wire.close = () => { wire.open = false }
+        wire.send = data => remote.emit('data', json(data))
+      }
+      host.emit('connection', b)
+      queueMicrotask(() => {
+        a.open = b.open = true
+        a.emit('open')
+        b.emit('open')
+      })
+      return a
+    }
     destroy() {}
   }
 }
 
-for (const humans of [2, 8]) {
-  const room = openRoom({ onCode() {}, onRoster() {}, onClose: assert.fail })
-  try {
-    await Promise.resolve()
-    peer.emit('open')
-    const guests = Array.from({ length: humans - 1 }, () => {
-      const wire = Object.assign(new EventEmitter(), {
-        open: true, close() {},
-        send(data) { this.packet = JSON.parse(JSON.stringify(data)) }
-      })
-      peer.emit('connection', wire)
-      wire.emit('open')
-      wire.emit('data', 'accepted')
-      return wire
-    })
-    assert.ok(room.lock())
+async function join(humans) {
+  const roster = [], packets = [], inputs = []
+  let code
+  const rooms = []
+  function connect(i) {
+    rooms.push(openRoom({
+      code,
+      onCode(value) { code = value },
+      onRoster(count, seat) { roster[i] = [count, seat] },
+      onMessage(data, from) {
+        if (i) packets[i] = data
+        else inputs[from] = data
+      },
+      onClose(reason) { assert.match(reason, /host closed/) }
+    }))
+  }
+  connect(0)
+  await flush()
+  assert.equal(host.address, 'game02-party-v11-' + code)
+  for (let i = 1; i < humans; i++) connect(i)
+  await flush()
+  assert.deepEqual(roster, rooms.map((_, i) => [humans, i]))
+  assert.ok(rooms[0].lock())
 
-    function check(state, type = 'sync') {
-      const original = structuredClone(state)
-      assert.ok(room.send({ type, state }))
-      assert.deepEqual(state, original, 'The host keeps its authoritative state')
-      guests.forEach(({ packet }, i) => {
-        const seat = i + 1
-        const guest = packet.state
-        assert.equal(packet.type, type)
-        assert.equal(challengeCue(guest, seat, false), challengeCue(state, seat, false))
-        if (state.event.phase === 'reveal') return assert.deepEqual(guest, state)
-        for (const key of ['answer', 'count', 'order', 'streak']) assert.ok(!Object.hasOwn(guest.event, key))
-        for (const key of ['cells', 'items', 'threshold', 'points']) assert.deepEqual(guest.event[key], state.event[key])
-        assert.deepEqual(guest.players[seat], state.players[seat])
-        guest.players.forEach((p, index) => {
-          if (index === seat) return
-          assert.equal(p.choice, -1)
-          assert.equal(p.value, 0)
-          assert.equal(p.target, -1)
-          assert.ok(!Object.hasOwn(p, 'lapses'))
-        })
-      })
-    }
-
-    for (const id of ['census', 'decoder']) {
-      const state = createPractice(id, humans)
-      check(state, 'start')
-      const votes = state.players.map((_, i) => i % 2 ? { alt: true } : { action: true })
-      for (let tick = 0; tick < 1020; tick++) {
-        const { phase, wave } = state.event
-        stepParty(state, votes, 1 / 60)
-        if (tick === 180) assert.deepEqual(state.players.slice(0, humans).map(p => p.choice), votes.slice(0, humans).map((_, i) => i % 2))
-        if (tick % 60 === 0 || phase !== state.event.phase || wave !== state.event.wave) check(state)
+  return {
+    close() { rooms.forEach(room => room.close()) },
+    submit(moves) {
+      for (let seat = 1; seat < humans; seat++) {
+        assert.ok(rooms[seat].send({ type: 'input', ...moves[seat] }))
+        assert.deepEqual(inputs[seat], { type: 'input', ...moves[seat] })
       }
-      assert.equal(state.phase, 'final')
-      check(state)
+      return [moves[0], ...inputs.slice(1)]
+    },
+    sync(state, type = 'sync') {
+      const original = structuredClone(state)
+      packets.length = 0
+      assert.ok(rooms[0].send({ type, state }))
+      assert.deepEqual(state, original, 'Broadcast changed the host simulation')
+      for (let seat = 1; seat < humans; seat++) {
+        assert.equal(packets[seat].type, type)
+        const guest = packets[seat].state
+        assert.ok(!('seed' in guest))
+        if (guest.circuit) assert.ok(!('secret' in guest.circuit))
+        assert.ok(guest.players.every(p => !('lapses' in p)))
+      }
+      return packets.slice(1).map(packet => packet.state)
     }
+  }
+}
+
+function board(room, humans) {
+  for (const mode of ['orbit', 'pairs', 'chart', 'flash']) {
+    const state = createParty(false, [], mode, humans)
+    room.sync(state, 'start')
+    const votes = Array.from({ length: humans }, (_, i) => ({ choice: i % 2 }))
+    stepParty(state, room.submit(votes), 1 / 60)
+    assert.equal(state.board.stage, 'roll')
+    room.sync(state).forEach((guest, i) => {
+      const seat = i + 1, node = state.players[seat].node
+      assert.deepEqual(guest.board, state.board)
+      assert.deepEqual(standings(guest), standings(state))
+      assert.deepEqual(forecast(guest, node, 0, 6, seat), forecast(state, node, 0, 6, seat))
+    })
+  }
+}
+
+const brain = ['census', 'decoder']
+const puzzles = ['conduit', 'orbitals', 'mirror']
+const tactics = ['fault', 'auction', 'spore', 'burrow']
+const primary = { action: true }, alternate = { alt: true }
+
+function check(state, guest, seat) {
+  const { id, event } = state
+  const e = guest.event
+  assert.ok(!('private' in e) && !('picks' in e), id)
+  const cue = challengeCue(guest, seat, false)
+  const lockedPuzzle = puzzles.includes(id) && event.phase === 'play' && state.players[seat].choice !== -1
+  assert.equal(cue, lockedPuzzle ? 'Locked' : challengeCue(state, seat, false), id)
+  const expected = json(state)
+  delete expected.seed
+  delete expected.event.private
+  delete expected.event.picks
+  for (const p of expected.players) delete p.lapses
+  if (event.phase === 'play') {
+    if (brain.includes(id)) {
+      for (const key of ['answer', 'count', 'order', 'streak']) delete expected.event[key]
+      expected.players.forEach((p, i) => {
+        if (i === seat) return
+        Object.assign(p, { choice: -1, value: 0, target: -1 })
+      })
+    } else if (puzzles.includes(id) || id === 'freight') {
+      if (puzzles.includes(id)) {
+        for (const key of ['answer', 'points', 'streak']) delete expected.event[key]
+      }
+      expected.players.forEach((p, i) => {
+        if (id === 'freight' && seat === i) return
+        if (p.choice !== -1) p.choice = -2
+      })
+    } else if (tactics.includes(id)) {
+      assert.ok(e.shown.every(value => value === -1))
+      assert.ok(e.awards.every(value => value === 0))
+      if (id === 'fault') {
+        assert.equal(e.fault, -1)
+        expected.players.forEach((p, i) => {
+          if (i === seat) return
+          expected.event.locked[i] = false
+          p.near = -1
+        })
+      }
+    }
+  }
+  // Public scene geometry, locks, timers, scores and complete reveals must
+  // reach every recipient even when some of their choices are concealed.
+  assert.deepEqual(guest, expected, id + ' seat ' + seat)
+}
+
+// Compare actual wire payloads for two different secrets. A shift in a
+// pilot's facing, a spent ticket or a bot walking to the solution early
+// would give the game away even if the raw answers were omitted.
+function compareSecrets(room, humans, id) {
+  const a = createPractice(id, humans)
+  a.local = false
+  stepParty(a, [], 3)
+  const b = structuredClone(a)
+  if (id === 'fault') b.event.private.answer ^= 3
+  const drilling = id === 'burrow'
+  const end = drilling ? 178 : id === 'fault' ? 30 : 58
+  for (let tick = 0; tick < end; tick++) {
+    for (const state of [a, b]) {
+      const moves = Array.from({ length: humans }, (_, i) => {
+        if (drilling) {
+          if (tick < 8) return { x: 1 }
+          if (tick === 135 && state.players[i].drill) return { x: state === a ? -1 : 1 }
+        } else if (id === 'fault') {
+          return { x: -1, z: -1, action: tick === 14 && i === 0 && state === a }
+        } else if (tick === 5) {
+          return i || state === a ? primary : alternate
+        }
+        return {}
+      })
+      stepParty(state, room.submit(moves), 1 / 60)
+    }
+    if (tick % 10 === 0 || tick === end - 1) {
+      assert.deepEqual(room.sync(a), room.sync(b), id + ' leaked a secret at tick ' + tick)
+    }
+  }
+  if (id === 'freight') assert.notEqual(a.players[0].choice, b.players[0].choice)
+  else if (id === 'fault') assert.notEqual(a.event.locked[0], b.event.locked[0])
+  else assert.notDeepEqual(a.event.private.picks, b.event.private.picks, id)
+  for (const state of [a, b]) {
+    while (state.event.phase === 'play' && state.phase === 'play') stepParty(state, [], 1 / 60)
+    assert.equal(state.event.phase, 'reveal')
+  }
+  assert.notDeepEqual(room.sync(a), room.sync(b), id + ' failed to reveal')
+}
+
+function play(room, humans, id) {
+  const state = createPractice(id, humans)
+  state.local = false
+  const votes = Array.from({ length: humans }, (_, i) => i % 2 ? alternate : primary)
+  const broadcast = type => room.sync(state, type).forEach((guest, i) => check(state, guest, i + 1))
+  broadcast('start')
+  stepParty(state, [], 3)
+  const reveals = new Set()
+  for (let tick = 0; tick < 840; tick++) {
+    const { phase, wave, reveal } = state.event
+    const inputs = tick % 30 === 5 ? room.submit(votes) : []
+    stepParty(state, inputs, 1 / 60)
+    const e = state.event
+    if (tick === 5 && (brain.includes(id) || puzzles.includes(id) || id === 'freight')) {
+      assert.deepEqual(state.players.slice(0, humans).map(p => p.choice), votes.map((_, i) => i % 2))
+    }
+    if (tick % 30 === 5 || phase !== e.phase || wave !== e.wave || (id === 'bluff' && reveal !== e.reveal)) broadcast()
+    if (e.phase === 'reveal' || id === 'bluff' && e.reveal) reveals.add(e.wave ?? e.round)
+  }
+  assert.equal(state.phase, 'final')
+  assert.ok(reveals.size >= 4, id)
+  broadcast()
+}
+
+for (let humans = 2; humans <= 8; humans++) {
+  const room = await join(humans)
+  try {
+    board(room, humans)
+    for (const id of [...brain, ...puzzles, 'bluff', ...tactics, 'freight']) play(room, humans, id)
+    for (const id of [...tactics, 'freight']) compareSecrets(room, humans, id)
   } finally {
     room.close()
   }
 }
-console.log('Nova Count and Signal Bloom ballot privacy, prompts and reveals passed with 2 and 8 humans')
+console.log('Joined rooms, board previews, private choices, prompts and reveals passed with 2–8 humans')

@@ -74,7 +74,7 @@
         <span id="rewards"></span>
         <span id="race" aria-label="Board standings"></span>
       </div>
-      <button id="chartButton" hidden aria-haspopup="dialog" title="Map and standings (G)">Map</button>
+      <button id="chartButton" hidden aria-haspopup="dialog" title="Map, standings and minigame rules (G)">Map</button>
       <output id="clock"></output>
     </header>
     <section id="board" aria-label="Planet board">
@@ -150,7 +150,7 @@
     <p><strong>Gear</strong> cycles through your items before you roll. A Dial lets you pick a number. Twin adds a die. Guard blocks one raid or slip. Magnet takes credits. Snare traps your space. Tow moves both wingmates 2 extra steps. Land on the same spot after a Tow for 6 credits each. Visit striped shops to restock.</p>
     <p><strong>Find Pip</strong> to challenge the crew. Win the next game to double your credit pads and buy two cores for three turns. The finder wins ties. Catch the carrier to take Pip.</p>
     <p><strong>Watch the crater.</strong> Every fourth turn outside Charted, pilots ending in the orange region pay up to 8 credits into a winner’s pot. A Guard blocks the heat. The green sun gate moves to a new shortcut every turn.</p>
-    <p><strong>Final three turns</strong> bring 12-credit cores, half-price gear, double stakes on blue and red pads, and duels when rivals meet. Flash duels start on turn one. The higher scorer takes up to 5 credits from the other pilot, or 10 in Flash. Open Map during play to inspect any space.</p>
+    <p><strong>Final three turns</strong> bring 12-credit cores, half-price gear, double stakes on blue and red pads, and duels when rivals meet. Flash duels start on turn one. The higher scorer takes up to 5 credits from the other pilot, or 10 in Flash. Open Map to inspect spaces and preview this turn’s minigame rules and controls.</p>
   </dialog>
   <dialog id="atlas" aria-labelledby="chartTitle">
     <form method="dialog"><h2 id="chartTitle"></h2><button class="paper">Back</button></form>
@@ -160,6 +160,7 @@
         <svg id="chartMap" viewBox="0 0 368 238" aria-label="Select a space to inspect it"></svg>
         <p id="spotInfo" aria-live="polite"></p>
       </div>
+      <section id="chartGames" aria-label="Minigames this turn"></section>
       <div id="chartList"></div>
     </div>
     <strong>Select a space · $ Shop · P Pip · ◆ Core</strong>

@@ -36,7 +36,7 @@
 .practiceFilters {
   grid-column:1/-1;
   display:grid;
-  grid-template-columns:.8fr repeat(4,1fr) 1.22fr 1fr 1fr 1.18fr;
+  grid-template-columns:repeat(6,minmax(0,1fr));
   gap:.45em;
 }
 .practiceFilters button,.practiceList button {
@@ -53,15 +53,19 @@
   min-height:max(44px,2.55em);
   color:var(--cream);
 }
-.practiceFilters svg,#practiceFamily svg {width:1.1em;height:1.1em;fill:currentColor}
+.practiceFilters svg,#practiceFamily svg {width:1.1em;height:1.1em;fill:currentColor;flex:none}
 .practiceFilters button[aria-pressed=true] {--color:var(--sun);color:var(--ink)}
+@media (min-width: 1150px) and (min-height: 660px) {
+  .practiceFilters {grid-template-columns:repeat(12,auto);gap:.28em}
+  .practiceFilters button {font-size:.75em}
+}
 .practiceList {
   container-type:size;
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
   align-content:start;
   gap:.45em;
-  grid-auto-rows:max(44px,2.45em);
+  grid-auto-rows:minmax(max(44px,2.45em),auto);
   overflow:auto;
   padding:.4em .45em .6em;
   scroll-padding-block:.4em .6em;
@@ -108,7 +112,7 @@
   .practiceFilters svg {display:none}
   .practiceFilters {gap:.32em}
 }
-@media (max-aspect-ratio: 4/5), (max-width: 550px) and (min-height: 411px) {
+@media (max-aspect-ratio: 4/5), (max-width: 550px) and (min-height: 365px) {
   #practiceGuide {--edge:10px;font-size:clamp(16px,min(3.8vw,2.7dvh),25px)}
   .practicePanel {
     width:min(100%,31em);
@@ -118,9 +122,9 @@
     gap:.65em;
     padding:.65em;
   }
-  .practiceFilters {grid-template-columns:repeat(3,minmax(0,1fr));gap:.45em}
+  .practiceFilters {grid-template-columns:repeat(4,minmax(0,1fr));gap:.35em}
   .practiceFilters svg {display:block}
-  .practiceFilters button {font-size:.9em}
+  .practiceFilters button {font-size:.86em}
   .practiceList {grid-template-columns:repeat(2,minmax(0,1fr));gap:.38em}
   .practiceList button {font-size:max(14px,.86em);padding-inline:.35em}
   .practiceDetails {padding:.8em}
@@ -143,10 +147,9 @@
   #practiceGuide {font-size:15px}
   .practicePanel {padding:.55em;gap:.5em}
 }
-@media (max-height: 410px) {
+@media (max-height: 410px) and (min-width: 551px), (max-height: 364px) {
   .practicePanel {grid-template-columns:33% minmax(0,1fr)}
   .practiceList {grid-template-columns:1fr}
-  .practiceHead button,.practiceFilters button {min-height:38px}
   .practiceDetails {padding:.6em .8em}
 }
 @media (max-height: 360px), (max-width: 550px) and (max-height: 550px) {
@@ -159,15 +162,17 @@
 }
 @media (max-height: 320px), (max-width: 550px) and (max-height: 595px) {
   #practiceGuide {font-size:14px}
-  .practiceHead button,.practiceFilters button {min-height:38px}
   .practicePanel {padding:.48em;gap:.5em}
   .practiceDetails {padding:.55em;gap:.36em}
 }
-/* Browser bars can leave less than 300px of landscape space. */
-@media (max-height: 320px) {
+@media (max-width: 440px) {
+  .practiceFilters svg {display:none}
+  .practiceFilters button {font-size:13px;padding-inline:0}
+}
+@media (max-height: 410px), (max-width: 550px) and (max-height: 690px) {
   .practiceDetails {
     display:grid;
-    grid-template-columns:1fr auto;
+    grid-template-columns:minmax(0,1fr) auto;
     align-items:center;
     align-content:space-between;
     padding-block:.35em;
@@ -176,11 +181,49 @@
   .practiceInfo {display:contents}
   .practiceMeta {display:none}
   #practiceStart {grid-area:1/2}
-  #practiceRules,#practiceControls {grid-column:1/-1;font-size:13px;margin:0;line-height:1.14}
+  #practiceStart small {display:none}
+  #practiceRules,#practiceControls {grid-column:1/-1;margin:0;line-height:1.18}
 }
-@media (max-width: 450px) and (max-height: 550px) {
-  .practiceFilters {display:flex;flex-wrap:wrap;gap:5px}
-  .practiceFilters button {flex:1 0 18%;padding-inline:0;font-size:12px}
+@media (max-height: 335px), (max-height: 410px) and (min-width: 551px) and (max-width: 620px) {
+  #practiceRules,#practiceControls {font-size:13px;line-height:1.14}
+}
+@media (max-height: 350px) and (min-width: 540px) {
+  .practicePanel {
+    grid-template-columns:31% minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr);
+  }
+  .practiceHead {
+    grid-column:1;
+    flex-direction:column;
+    justify-content:center;
+    gap:.5em;
+  }
+  .practiceHead span {margin-left:0}
+  .practiceHead h2 {display:none}
+  .practiceFilters {grid-column:2}
+  .practiceFilters button {font-size:13px}
+}
+@media (max-width: 550px) and (max-height: 500px) {
+  .practiceFilters {
+    grid-template-columns:none;
+    grid-auto-flow:column;
+    grid-auto-columns:max-content;
+    overflow-x:auto;
+    touch-action:pan-x;
+    scrollbar-width:thin;
+    scrollbar-color:var(--cyan) #0d1c48;
+    padding:.3em;
+    scroll-padding:.3em;
+  }
+  .practiceFilters button {padding-inline:.55em;touch-action:pan-x}
+}
+@media (max-width: 539px) and (max-height: 305px) {
+  .practicePanel {grid-template-columns:29% minmax(0,1fr)}
+  .practiceDetails {padding:.4em}
+}
+@media (max-width: 400px) and (max-height: 390px) {
+  .practicePanel {gap:.35em}
+  #practiceRules,#practiceControls {font-size:13px}
 }
 .practiceList.shortList {
   grid-auto-rows:minmax(44px,1fr);

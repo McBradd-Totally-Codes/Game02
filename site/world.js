@@ -14,8 +14,11 @@ import { props as clash } from './challenges/clash-world.js'
 import { props as survival } from './challenges/survival-world.js'
 import { props as sport } from './challenges/sport-world.js'
 import { props as puzzle } from './challenges/puzzle-world.js'
+import { props as rescue } from './challenges/rescue-world.js'
+import { props as tactics } from './challenges/tactics-world.js'
+import { props as racing } from './challenges/racing-world.js'
 
-const challengeProps = { brain, flight, crew, clash, survival, sport, puzzle }
+const challengeProps = { brain, flight, crew, clash, survival, sport, puzzle, rescue, tactics, racing }
 const worlds = new WeakMap()
 const viewport = new T.Vector3()
 const tau = Math.PI * 2
@@ -23,7 +26,10 @@ const hue = [0x37e1f5, 0xff635b, 0xffbd21, 0xb78aff, 0x65e058, 0xff83bf, 0x6186f
 const dark = 0x162448, white = 0xfffdfa
 const laneGames=new Set(['signals','runner','balloon','dance','precision','echo'])
 // These events share a target. Smaller rivals leave the local pilot visible.
-const sharedTargets=new Set(['keeper','volley','putt','glacier','sentry','lifeline','maze'])
+const sharedTargets=new Set([
+  'keeper','volley','putt','glacier','sentry','lifeline','maze',
+  'crater','spark','keel','lasso','sling','quarry'
+])
 const labelsBelow=new Set(['keeper','discus'])
 const arenaColors={
   fishing:0x7fffe7, tag:0xffacfc, runner:0xffb498, dance:0x9036c4, draw:0x574d96,
@@ -275,7 +281,7 @@ export function groundPoint(canvas,clientX,clientY) {
   const x=camera.left+(clientX-rect.left)/rect.width*(camera.right-camera.left)
   const y=camera.top-(clientY-rect.top)/rect.height*(camera.top-camera.bottom)
   // Our camera always looks at the origin and pitches only around X.
-  return {x,z:y/camera.matrixWorld.elements[6]}
+  return {x,z:y/camera.matrixWorld.elements[6]+world.groundOffset}
 }
 
 // Fit the playable bounds between the actual controls, including the second
@@ -337,7 +343,7 @@ function framePlayfield(canvas,camera,state,id) {
     camera.bottom=cameraTop-view
     camera.updateProjectionMatrix()
   }
-  return {width,view,unit,ceiling,floor:ceiling-height/unit,pitch,lift,sx,sz,labels:[]}
+  return {width,view,unit,ceiling,floor:ceiling-height/unit,pitch,lift,sx,sz,labels:[],pilots:[]}
 }
 
 // The point of each label starts just above its pilot or destination. Keep
@@ -351,7 +357,7 @@ function placeLabel(frame,m,x,y,z,w,h,feet,players=[],preferBelow=false) {
   // When two rows overlap, put the pointer below the front pilot so the
   // other face stays visible. Check the HUD and any existing route signs.
   const blocked=level=>labels.some(o=>Math.abs(level-o.level)<(h+o.h)/2 && Math.abs(anchor-o.center)<(w+o.w)/2)
-    ||players.some(p=>!p.out&&Math.abs(anchor-p.x)<w/2+.38&&Math.abs(level-((p.y+1)*lift-p.z*pitch))<.51+h/2)
+    ||players.some(p=>!p.out&&!p.hidden&&Math.abs(anchor-p.x)<w/2+.38&&Math.abs(level-((p.y+1)*lift-p.z*pitch))<.51+h/2)
   const flip=below-h/2>=frame.floor && (preferBelow || above-h/2>ceiling || blocked(above)&&!blocked(below))
   m.material.map=flip?m.userData.below:m.userData.above
   const level=flip?below:Math.min(ceiling-h/2,above)
@@ -422,11 +428,16 @@ export function drawWorld(canvas,state,localIndex=0) {
   const t=performance.now()/1000
   const id=state.id||games[state.round].id
   const frame=framePlayfield(canvas,camera,state,id)
+  world.groundOffset=0
   const {width,view,unit}=frame
   renderer.getSize(viewport)
   if (viewport.x!==w || viewport.y!==h) renderer.setSize(w,h,false)
   backdrop(width,view,t)
   if(onBoard){
+    if(world.event){
+      releaseEvent(world.event.container)
+      world.event=null
+    }
     world.map.animate(state,t,localIndex,players,frame)
     renderer.render(scene,camera)
     return
@@ -443,8 +454,10 @@ export function drawWorld(canvas,state,localIndex=0) {
     world.event={key,container,animate:missionProps(container,id,count)}
   }
   world.event.animate(state,t,localIndex,frame)
+  // Point at the current terrace instead of the plane through the quarry's center.
+  if(id==='quarry')world.groundOffset=(frame.pilots[localIndex]?.y??0)*frame.lift/frame.pitch
   const track=id==='glacier'||id==='sentry'
-  stage.visible=!track&&id!=='lifeline'
+  stage.visible=!track&&id!=='lifeline'&&id!=='keel'&&familyFor(id)!=='racing'
   stage.scale.set(state.radius/6,1,state.radius/6)
   const tint=id==='signals'?(state.green?0x9affbc:0xff7391):arenaColors[id]
   stage.children[0].material.color.setHex(tint||0xffffff)
@@ -460,37 +473,44 @@ export function drawWorld(canvas,state,localIndex=0) {
   for(const {marker,beacon} of pointers) marker.visible=beacon.visible=false
   const inLane=laneGames.has(id)
   // Keep the sleds inside their lanes and their markers above the raised track.
-  const racing=id==='boost'
+  const sleds=id==='boost'
   const crowded=sharedTargets.has(id)
+  // Moving platforms and vehicles can pose a pilot without changing hit tests.
+  const positions=id==='putt'?state.players.map((p,i)=>golfer(p,state.local&&i===1)):
+    frame.pilots.length?state.players.map((p,i)=>frame.pilots[i]??p):state.players
   // Keep close partners in depth order. A label between their rows can
   // otherwise look as if it belongs to the other pilot.
-  const positions=id==='putt'?state.players.map((p,i)=>golfer(p,state.local&&i===1)):state.players
   const [first,second]=positions
-  const pair=(track||id==='putt')&&state.local&&Math.abs(first.x-second.x)<1.5
-  const baseScale=racing?(count>6?.52:count>4?.62:.78):inLane?Math.min(1,laneWidth(count)*.69):count>6?.89:1
-  const ground=racing?.09:id==='maze'?.035:0
+  const pair=(track||id==='putt'||id==='keel')&&state.local&&Math.abs(first.x-second.x)<1.5
+  const baseScale=sleds?(count>6?.52:count>4?.62:.78):inLane?Math.min(1,laneWidth(count)*.69):count>6?.89:1
+  const floor=sleds?.09:id==='maze'?.035:0
+  const tilt=id==='keel'?state.event.tilt:0
   players.forEach(({rig,root,body,head,limbs,badge,shadow,fx},i)=>{
     const p=state.players[i]
-    rig.visible=!!p && !(id==='tempest'&&p.out || id==='maze'&&p.found)
+    const pose=frame.pilots[i]
+    rig.visible=!!p && !pose?.hidden && !(id==='tempest'&&p.out || id==='maze'&&p.found)
     if(!rig.visible)return
     const local=state.local?i<2:i===localIndex
     let scale=baseScale
-    if(id==='maze')scale=local?.55:.43
+    if(pose?.scale!==undefined)scale=pose.scale
+    else if(id==='maze')scale=local?.55:.43
     else if(track)scale=(count>6?.64:.8)*(local?1:.85)
     else if(crowded)scale=local?.75:.55
-    const footprint=racing||crowded?scale:1
+    const footprint=sleds||crowded||pose?scale:1
     root.scale.setScalar(scale)
     badge.visible=!!p.badge
-    fx(p,t,id)
+    fx(p,t,id,pose)
     const rolling=id==='putt'&&p.shot
     const run=rolling?Math.min(1,p.shot.length):Math.min(1,Math.hypot(p.vx,p.vz)/3)
     const wave=Math.sin(t*16+i)*run
-    let {x:feetX,z:feetZ}=positions[i]
+    let {x:feetX,y:feetY,z:feetZ}=positions[i]
+    const ground=pose?.ground??(pose||id==='keel'?feetY:floor)
+    const jump=Math.max(0,feetY-ground)
     if(id==='keeper'||id==='volley')feetX+=courtOffset(state,i)
     // Prioritize local pilots in a crowd by moving the model toward the
     // orthographic camera. Its screen position stays anchored to its feet.
     const depth=crowded&&local?2:0
-    root.position.set(feetX,p.y+depth*frame.pitch,feetZ+depth*frame.lift)
+    root.position.set(feetX,feetY+depth*frame.pitch,feetZ+depth*frame.lift)
     root.rotation.y=Math.sin(p.angle)*.84
     body.position.y=.025*Math.sin(t*5+i)+Math.abs(wave)*.111
     body.rotation.z=p.out?t*12:p.stun?.22*Math.sin(t*47):wave*.056
@@ -499,8 +519,8 @@ export function drawWorld(canvas,state,localIndex=0) {
     head.rotation.z=Math.sin(t*3+i)*.065
     for(const {arm,leg,s} of limbs) {
       arm.rotation.x=s*wave*1.32
-      arm.rotation.z=s*(p.y>.1||p.out?2.45:p.stun?1.55:.2)
-      leg.rotation.x=-s*(p.y>.2?.805:wave*.95)
+      arm.rotation.z=s*(jump>.1||p.out?2.45:p.stun?1.55:.2)
+      leg.rotation.x=-s*(jump>.2?.805:wave*.95)
     }
     if(id==='motor'||id==='draw'){
       body.position.y=id==='motor'?.287:.074
@@ -524,22 +544,24 @@ export function drawWorld(canvas,state,localIndex=0) {
     }
     shadow.visible=!p.out
     shadow.position.set(feetX,ground+.024,feetZ)
-    shadow.scale.setScalar(footprint*Math.max(.47,1-p.y*.22))
+    shadow.rotation.set(-Math.PI/2,0,tilt,'ZXY')
+    shadow.scale.setScalar(footprint*Math.max(.47,1-jump*.22))
     if (local) {
       const {marker,beacon}=pointers[state.local?i+1:0]
       beacon.visible=!p.out
       beacon.position.set(feetX,ground,feetZ)
+      beacon.rotation.z=tilt
       beacon.scale.set(footprint,1,footprint)
-      marker.visible=!p.out && !(id==='maze'&&state.phase==='play')
+      marker.visible=!p.out && !pose?.noMarker && !(id==='maze'&&state.phase==='play')
       const size=Math.max(21/unit,Math.min(.87,46/unit))
-      let y=p.y+2.12*scale, z=feetZ-.18
+      let y=feetY+2.12*scale, z=feetZ-.18
       if(id==='balloon'){
         z=p.z-1.19*laneWidth(count)/2
         y=3.61+1.94*(1-Math.exp(-p.score*.056))
       }
       if(id==='motor')y+=.262
       const below=labelsBelow.has(id)||pair&&i===(first.z>second.z?0:1)
-      const feet=below||!inLane&&!pair?p.y:undefined
+      const feet=below||!inLane&&!pair?feetY:undefined
       if(marker.visible)placeLabel(frame,marker,feetX,y,z,size*(state.local?1.52:1.86),size,
         feet,positions,below)
     }
@@ -640,28 +662,28 @@ function playerFX(scene,i) {
   },glow)
   const shield=build(scene,({ring})=>ring(hue[i],0,.07,0,.61,.052),glow)
   let last=0,start=-1,game
-  return (p,t,id)=>{
+  return (p,t,id,{x,y,z}=p)=>{
     if(game!==id||!p.score){
       game=id
       last=0
       start=-1
     }
     trail.visible=!!p.dash
-    trail.position.set(p.x,p.y,p.z)
+    trail.position.set(x,y,z)
     trail.rotation.y=p.angle
     shield.visible=!!p.shield && (id==='bumper'||id==='tag') && !p.out
-    shield.position.set(p.x,0,p.z)
+    shield.position.set(x,0,z)
     // Raceway scores every meter. Its thrusters already signal each boost.
     if(id!=='boost' && p.score>last) {
       start=t
-      burst.position.set(p.x,p.y+.7,p.z)
+      burst.position.set(x,y+.7,z)
     }
     last=p.score
     burst.visible=t-start<.36
     if(burst.visible){
       burst.scale.setScalar(.55+2.62*(t-start))
       burst.rotation.y=t*2
-      burst.position.y=p.y+.72+2*(t-start)
+      burst.position.y=y+.72+2*(t-start)
     }
   }
 }
@@ -1045,6 +1067,7 @@ function boardScene(scene){
         leg.rotation.x=s*jump
       }
       shadow.position.set(x,y-.039,z)
+      shadow.rotation.z=0
       shadow.material.color.setHex(hue[i])
       shadow.material.opacity=.89
       shadow.scale.setScalar(scale*1.241)

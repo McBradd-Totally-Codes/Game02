@@ -11,11 +11,14 @@ const groups = {
   survival: ['Survival', 'M12 1 2 5v6c0 6 6 10 10 12 4-2 10-6 10-12V5ZM11 17l-5-5 2-2 3 3 5-6 2 2Z'],
   sport: ['Sport', 'M5 2h14v2h4v3a7 7 0 0 1-6 7l-3 2v3h4v3H6v-3h4v-3l-3-2a7 7 0 0 1-6-7V4h4Zm0 4H3q0 4 3 5Zm14 0-1 5q3-1 3-5Z'],
   puzzle: ['Puzzle', 'M1 12 12 1l11 11-11 11ZM6 12l6 6 6-6-6-6ZM9 12l3-3 3 3-3 3Z'],
+  rescue: ['Rescue', 'M12 1a11 11 0 1 0 .01 0M12 7a5 5 0 1 1-.01 0M4 7l3-3 3 3-3 3ZM14 17l3-3 3 3-3 3ZM17 4l3 3-3 3-3-3ZM7 14l3 3-3 3-3-3Z'],
+  tactics: ['Tactics', 'M2 3h8l4 5-4 5H2l4-5ZM10 11h8l4 5-4 5h-8l4-5Z'],
+  racing: ['Racing', 'M2 2h2v21H2ZM5 2h6v5H5ZM11 7h6v5h-6ZM17 2h6v5h-6ZM5 12h6v5H5ZM17 12h6v5h-6Z'],
   classic: ['Classics', 'M12 1l3.5 7 7.5 1-5.5 5.5 1.5 8L12 19l-7 3.5 1.5-8L1 9l7.5-1Z']
 }
 
 const family = game => familyFor(game.id) || 'classic'
-const badge = key => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${groups[key][1]}"/></svg>${groups[key][0]}`
+const badge = key => `<svg aria-hidden="true" viewBox="0 0 24 24"><path fill-rule="${key === 'rescue' ? 'evenodd' : 'nonzero'}" d="${groups[key][1]}"/></svg>${groups[key][0]}`
 
 const rules = {
   stars: 'Run over gold stars for a point each. Dash through a cluster or bump a rival away from the next star.',
@@ -35,6 +38,10 @@ const rules = {
   meteors: 'Stay outside the red circles when the meteors land. Each wave you dodge earns one point. Dash into open space before impact.',
   precision: 'Tap as the needle crosses the bullseye for two points. The outer band earns one point. A miss scores zero and locks you out briefly.',
   turf: 'Walk over pads to paint them. Use Pulse to claim nearby pads at once. Every two seconds, score one point for each pad you own.'
+}
+
+export function ruleFor(game) {
+  return game.rule || rules[game.id]
 }
 
 export function mountPractice({ start, back }) {
@@ -94,7 +101,7 @@ export function mountPractice({ start, back }) {
     const game = games[selected]
     category.innerHTML = badge(family(game))
     title.textContent = game.title
-    description.textContent = game.rule || rules[game.id]
+    description.textContent = ruleFor(game)
     setDevice(device)
     buttons[selected].scrollIntoView({ block: 'nearest' })
   }

@@ -18,6 +18,17 @@ const horizontal = {
 
 export const motionHint = (game, device) => game.horizontal ? horizontal[device] : bindings[device][0]
 
+export function sharedPrompt(game, index) {
+  const [move, primary, alternate] = index ? [game.horizontal ? 'Left/Right' : 'Arrows', 'Enter', 'Shift'] :
+    [game.horizontal ? 'A/D' : 'WASD', 'Space', 'F']
+  const first = game.control === 'echo' ? 'Sun' : game.primary ?? game.action
+  const second = game.control === 'echo' ? 'Moon' : game.secondary
+  if (second) return first + ' · ' + primary + '\n' + second + ' · ' + alternate
+  if (game.control === 'alternate') return primary + ' / ' + alternate
+  if (game.control === 'steer') return move
+  return (game.control === 'move' ? move + ' + ' : '') + primary
+}
+
 export function prompt(game, device) {
   const [, primary, alternate] = bindings[device]
   const move = motionHint(game, device)
@@ -122,9 +133,12 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
   const picking = () => state().phase === 'board' && ['drop', 'fork', 'stop', 'vote'].includes(state().board.stage)
   document.body.dataset.input = device
 
-  function reset() {
+  function reset(requireNeutral = false) {
     held.clear()
     stick = mouse = null
+    if (requireNeutral) {
+      for (const sample of pads.values()) sample.waitForNeutral = !!sample.x
+    }
     $('stick').hidden = true
     move(0, 0)
     if (shared()) move(0, 0, 1)
@@ -277,6 +291,7 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
       if (!pad?.connected || pad.mapping !== 'standard') continue
       const sample = readPad(pad)
       const previous = pads.get(pad.index)
+      sample.waitForNeutral = previous?.waitForNeutral && !!sample.x
       const pressed = i => sample.buttons.includes(i) && !previous?.buttons.includes(i)
       const changed = sample.dir && sample.dir !== previous?.dir
       const moved = Math.hypot(sample.x, sample.z) > .10 &&
@@ -310,7 +325,7 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
       if (active()) {
         if (pressed(9)) return back()
         if (pressed(8)) $('mute').click()
-        if (arena()) move(sample.x, sample.z)
+        if (arena()) move(state().id === 'burrow' && sample.waitForNeutral ? 0 : sample.x, sample.z)
         if (state().phase === 'board' && pressed(12)) return $('chartButton').click()
         if (picking()) {
           if (pressed(0) || pressed(1)) press('choice', pressed(0) ? 0 : 1)

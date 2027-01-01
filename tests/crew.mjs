@@ -555,10 +555,24 @@ export async function voyage(url, count, mode = 'orbit') {
   }
 
   async function gobble() {
-    // Bite to ten. One pilot keeps biting through an overshoot while the
-    // others spit once, leaving room for the three on the following beat.
-    for (let wave = 0; wave < 8; wave++) {
-      const picks = crew.map((_, i) => Number(wave === 6 && i !== count - 1))
+    // Follow the public conveyor. One pilot keeps biting on an overshoot
+    // while the others spit to make room for a later rock.
+    const piles = crew.map(() => 0)
+    for (let wave = 0; ; wave++) {
+      const sample = await crew[0].waitForFunction(w => {
+        const s = getParty()
+        if (s.event.wave === w || s.event.phase === 'end') return s
+      }, wave)
+      const { event, players } = await sample.jsonValue()
+      assert.deepEqual(players.slice(0, count).map(p => p.pile), piles)
+      if (piles[0] === 12) {
+        assert.ok(players.slice(0, count - 1).every(p => p.won && p.score === 13))
+        assert.ok(piles.at(-1) < 12)
+        assert.equal(players[count - 1].score, piles.at(-1))
+        return
+      }
+      assert.equal(event.phase, 'play')
+      const picks = piles.map((pile, i) => Number(pile + event.front > 12 && i !== count - 1))
       await everyone(async (page, i) => {
         await page.waitForFunction(w => getParty().event.wave === w, wave)
         await press(page, i, picks[i])
@@ -572,15 +586,14 @@ export async function voyage(url, count, mode = 'orbit') {
         if (i) assert.ok(!Object.hasOwn(event, 'private'))
         players.slice(0, count).forEach((p, seat) => {
           assert.equal(p.choice, !i || seat === i ? picks[seat] : -2)
-          if (wave === 6) assert.equal(p.pile, 10)
-          if (wave === 7) assert.equal(p.pile, seat === count - 1 ? 10 : 9)
+          assert.equal(p.pile, piles[seat])
         })
       })
+      piles.forEach((pile, i) => {
+        if (picks[i]) piles[i]--
+        else if (pile + event.front <= 12) piles[i] += event.front
+      })
     }
-    await crew[0].waitForFunction(() => getParty().event.wave === 8)
-    const { players } = await state(crew[0])
-    assert.ok(players.slice(0, count - 1).every(p => p.won && p.pile === 12 && p.score === 13))
-    assert.equal(players[count - 1].score, 10)
   }
 
   async function showdown(s) {

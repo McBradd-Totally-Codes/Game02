@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { createParty, stepParty } from '../site/game.js'
-import { playPartner, replayPartner } from './partner-inputs.mjs'
 import { games } from '../site/catalog.js'
 import { familyFor } from '../site/challenges/index.js'
 import { challenges } from './challenges-inputs.mjs'
 import { playEvent } from './events-inputs.mjs'
 import { playExpedition, replayExpedition } from './expedition-inputs.mjs'
+import { playPartner, replayPartner } from './partner-inputs.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 const url = process.argv[2] || 'http://localhost:8000/'
@@ -60,6 +60,10 @@ async function fit(page, label, selectors) {
     for (const selector of selectors.split(',')) {
       const el = document.querySelector(selector)
       const box = el?.getBoundingClientRect()
+      const strip = el?.closest('.practiceFilters')?.getBoundingClientRect()
+      if (strip && (box.left < strip.left - 1 || box.right > strip.right + 1)) {
+        issues.push(selector + ' clipped by filter strip')
+      }
       if (!box?.width || !box.height || box.left < -1 || box.top < -1 ||
           box.right > innerWidth + 1 || box.bottom > innerHeight + 1 ||
           el.scrollWidth > el.clientWidth + 1 ||

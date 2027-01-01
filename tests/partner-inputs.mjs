@@ -70,8 +70,8 @@ async function shoot(page, touch, { action, steer }, miss) {
 export async function playPartner(page, touch, game, helpers) {
   const { id, control } = game
   const { action, prompt, steer } = helpers
-  const state = await page.evaluate(() => getParty())
-  if (state.event.teams) assert.ok(await page.isVisible('#scores > .hollow:first-child'))
+  const paired = await page.evaluate(() => !!getParty().event.teams)
+  if (paired) assert.ok(await page.isVisible('#scores > .hollow:first-child'))
   if (control === 'move' || control === 'steer') {
     await prompt(page, '#moveHint', touch ? /drag/i : /point/i)
     if (game.horizontal) await prompt(page, '#moveHint', touch ? /sideways/i : /left.*right/i)
@@ -115,6 +115,10 @@ export async function playPartner(page, touch, game, helpers) {
   } else if (id === 'nap') await markTime(page, helpers, false)
   else if (id === 'customs' || id === 'shutter') await shoot(page, touch, helpers, false)
   else assert.fail('Missing Practice check for ' + id)
+  if (paired) {
+    await page.waitForFunction(() => getParty().players[0].helped)
+    assert.ok(!await page.isVisible('#scores > .hollow:first-child'))
+  }
 }
 
 async function missPartner(page, touch, id, helpers) {
@@ -148,6 +152,12 @@ async function results(page, { fit, finish }, game, miss) {
   const score = await finish(page)
   assert.equal(score === 0, miss, game.title + ' scored ' + score)
   const { players, winners, event: e } = await page.evaluate(() => getParty())
+  if (e.teams) {
+    const team = e.teams[0]
+    assert.equal(players[0].helped, !miss)
+    assert.match(await page.textContent('#next'), new RegExp('Team 1 .*' + team.score + ' pts'))
+  }
+  if (!miss && game.id === 'snore') console.log(page.viewportSize().width, game.title, 'scored', score)
   const best = Math.max(...players.map(p => p.score))
   assert.deepEqual(winners, players.flatMap((p, i) => best && p.score === best ? [i] : []))
   const title = await page.textContent('#result')
@@ -171,8 +181,19 @@ async function results(page, { fit, finish }, game, miss) {
     assert.equal(title, teams.size > 1 ? 'Teams tied!' : 'Team ' + (players[winners[0]].crew + 1) + ' wins!')
   } else if (game.id === 'snore') {
     assert.equal(title, e.meter > 0 ? 'Mice win!' : e.meter < 0 ? 'Sleeper wins!' : 'Sides tied!')
-  } else assert.match(title, /win|tie|first/i)
-  await fit(page, (miss ? 'miss-' : 'results-') + game.id, '#result,#totals,#again,#home')
+  } else {
+    const [first] = winners
+    const race = players[first].won && ['latch', 'gobble'].includes(game.id)
+    if (winners.length > 1) {
+      const bubbles = game.id === 'suds' && players[first].won
+      assert.equal(title, race ? 'First place tie!' : bubbles ? 'Bubbles tied!' : 'Round tied!')
+    } else {
+      const pilot = ['You', 'Rabbit', 'Fox', 'Bear'][first]
+      assert.ok(title.startsWith(pilot))
+      assert.match(title, race ? /first!/i : /wins?!/i)
+    }
+  }
+  await fit(page, (miss ? 'miss-' : 'results-') + game.id, '#result,#totals,#next,#again,#home')
 }
 
 export async function replayPartner(page, touch, game, helpers) {

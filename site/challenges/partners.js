@@ -210,7 +210,11 @@ function eclipse(s, inputs, dt, random) {
         input = (e.private[seat] -= dt) > 0 ? {} : aim(p, team.moths[side], .68)
       }
       const { x, z } = p
-      move(p, team, input, 3.1, dt)
+      // Apply gentle braking only when steering out of an illuminated
+      // target. A delayed release can otherwise overshoot the entire moth.
+      const leaving = team.moths.some(m => dist(p, m) < e.radius &&
+        (m.x - x) * (input?.x || 0) + (m.z - z) * (input?.z || 0) < 0)
+      move(p, team, input, leaving ? 1.4 : 3.1, dt)
       const moving = Math.hypot(p.x - x, p.z - z) > .1 * dt
       p.focus = moving ? 1 : Math.max(0, p.focus - dt)
       p.cover = p.focus > eps ? team.moths.findIndex(m => dist(m, p) <= e.radius) : -1

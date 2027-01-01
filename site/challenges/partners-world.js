@@ -70,12 +70,15 @@ function deck(base,tint,color,{build,glow}){
     box(ink,0,-.34,0,5.13,.59,5.13)
     box(tint,0,-.21,0,5.1,.34,5.1)
     box(color,0,-.073,0,4.88,.146,4.88)
-    for(const x of sides)for(const z of sides)ball(tint,x*2.25,-.01,z*2.25,.12)
+    for(const x of sides)for(const z of sides){
+      ball(ink,x*2.108,-.117,z*2.108,.202)
+      ball(tint,x*2.108,-.026,z*2.108,.148)
+    }
   })
   return build(base,({box})=>{
     for(const a of sides)for(const b of sides){
-      box(white,a*2.42,.012,b*1.81,.073,.069,.71)
-      box(white,a*1.81,.012,b*2.42,.71,.069,.073)
+      box(white,a*2.382,.012,b*1.637,.073,.069,.632)
+      box(white,a*1.637,.012,b*2.382,.632,.069,.073)
     }
   },glow)
 }
@@ -326,7 +329,7 @@ function eclipse(base,ids,tint,kit){
 }
 
 // In the stationary games the pilots stand at the fronts of their own controls.
-function operators(base,ids,{T,hue,build,glow},isFlute){
+function operators(base,ids,{T,hue,build,glow}){
   return ids.map((i,j)=>{
     const x=(j-(ids.length-1)/2)*1.55
     const label=badge(base,T), color=hue[i]
@@ -340,9 +343,8 @@ function operators(base,ids,{T,hue,build,glow},isFlute){
       const name=mine?s.local?'P'+(i+1):'YOU':String(i+1)
       framePilot(base,f,i,x,.133+(p.shield||0)*.44,1.56,owner||mine?.675:.584)
       const h=Math.max(mine?.565:.51,(mine?15:13)/f.unit)
-      const text=isFlute?name+(p.stroke?'+'+p.stroke:' –'):name
-      const ratio=(mine?s.local?1.42:1.89:1)+(isFlute?.83:0)
-      label(text,x,.07,2.17,Math.min(h,1.53/ratio),color,p.helped,ratio)
+      const ratio=mine?s.local?1.42:1.89:1
+      label(name,x,.07,2.17,Math.min(h,1.53/ratio),color,p.helped,ratio)
       lamp.visible=owner||!!p.stroke
       lamp.material.color.setHex(p.stun?red:owner?gold:mint)
     }
@@ -351,7 +353,7 @@ function operators(base,ids,{T,hue,build,glow},isFlute){
 
 function flutes(base,ids,tint,kit){
   const {build,group,hue,glow,T,tau}=kit
-  const rim=deck(base,tint,0x156681,kit), players=operators(base,ids,kit,true)
+  const rim=deck(base,tint,0x156681,kit), players=operators(base,ids,kit)
   const n=ids.length*2, point=j=>4*(j/n-.5)
   const bore=new T.CylinderGeometry(1,1,1,32)
   const valve=new T.CylinderGeometry(.188,.313,.315,18)
@@ -388,14 +390,11 @@ function flutes(base,ids,tint,kit){
       disk(hue[i],0,.49,0,.299,.058)
       ring(white,0,.521,0,.267,.019)
     })
-    const pips=sides.map(d=>build(key,({ball})=>ball(ink,.101*d,.531,0,.071,.041,.086)))
+    const readout=badge(key,T)
     return s=>{
       const p=s.players[i]
       key.position.y=.211-.093*p.stroke
-      pips.forEach((pip,k)=>{
-        pip.visible=p.stroke>k
-        pip.position.x=p.stroke===1?.101:0
-      })
+      readout(p.stroke?'+'+p.stroke:'',0,.535,0,.46,hue[i],false,1.43)
     }
   })
   const nest=group(base), bird=group(base), forecast=badge(base,T)
@@ -444,7 +443,7 @@ function flutes(base,ids,tint,kit){
 function circus(base,ids,tint,kit){
   const {T,group,build,glow,hue,tau}=kit
   const rim=deck(base,tint,0x9d385a,kit)
-  const players=operators(base,ids,kit,false)
+  const players=operators(base,ids,kit)
   const active=badge(base,T)
   const pos=j=>(j-4)*.46
   const hitColor=hit=>hit==='perfect'?gold:hit==='good'?mint:red

@@ -11,13 +11,13 @@ export const games = [
     id: 'suds', title: 'Soap Skates', goal: 'Keep the last bubble afloat!',
     control: 'steer', action: '', unit: 'points', lane: false, color: 0x42c4bf,
     rule: 'Beads earn 1 point each, up to 6. Trails cost a skin. After 10 s bubbles can pop and the rim or stopping hurts. Last bubble with a bead before 10 s wins 7. Ties share it. If none qualify, most beads wins. Ducks still collect.',
-    targets: [20, 17, 14, 12, 15, 18, 21, 24]
+    targets: [22, 17, 14, 12, 15, 18, 21, 24]
   },
   {
     id: 'gobble', title: 'Magma Mouth', goal: 'Feed your volcano exactly 12 chunks!',
     control: 'choice', action: 'Bite', primary: 'Bite', secondary: 'Spit', unit: 'points', lane: true, color: 0xed6334,
     rule: 'Bite adds the front rock. Spit removes 1 chunk. Skip by waiting. Going over 12 leaves your pile unchanged. First to 12 scores 13 points. Later finishers score 12. Otherwise your pile is your score.',
-    targets: [39, 30, 26, 22, 27, 32, 37, 42]
+    targets: [40, 30, 26, 22, 27, 32, 37, 42]
   },
   {
     id: 'snore', title: 'Snore War', goal: 'Wake the sleeper or silence the mice!',
@@ -56,14 +56,14 @@ export function setup(s, random = seeded) {
     })
   }
   if (s.id === 'gobble') {
-    // Six bites total ten. No later rock fits without skipping or spitting.
-    // Either adjust to nine for a three, or to eight for a four.
-    const batch = [1, 1, 2, 2, 3]
+    // Eight bites total ten or eleven. No later rock fits without a skip
+    // or spit. Adjust to nine for a three or eight for a four.
+    const batch = [1, 1, 1, 1, 1, 2, random(s) < .5 ? 2 : 3]
     for (let i = batch.length - 1; i > 0; i--) {
       const j = Math.floor(random(s) * (i + 1))
       ;[batch[i], batch[j]] = [batch[j], batch[i]]
     }
-    e.private.rocks = [1, ...batch, random(s) < .5 ? 3 : 4, 3, 4, 4, 3, 3]
+    e.private.rocks = [1, ...batch, random(s) < .5 ? 3 : 4, 3, 4, 4]
     e.finished = false
     for (const p of s.players) p.pile = 0
     feed(s, random)
@@ -139,7 +139,7 @@ function gobble(s, inputs, random) {
   s.players.forEach((p, i) => {
     if (p.pile === 12 || p.choice !== -1) return
     if (i >= s.humans) {
-      if (e.progress >= e.private.wait[i]) p.choice = Number(p.pile + e.front > 12 && random(s) < .52)
+      if (e.progress >= e.private.wait[i]) p.choice = Number(e.next && p.pile + e.front > 12 && random(s) < .68)
     } else {
       const input = inputs[i] || {}
       if (!!input.action !== !!input.alt) p.choice = Number(!!input.alt)
@@ -178,7 +178,7 @@ function skateBot(s, p, i) {
 }
 
 function scatter(s, bead, random) {
-  // Never respawn under an idle pilot, even on the shrinking rink.
+  // Prefer open ice. Close spacing becomes unavoidable near the horn.
   for (let attempt = 0; attempt < 20; attempt++) {
     const a = 2 * Math.PI * random(s), r = Math.sqrt(random(s)) * (s.radius - .2)
     bead.x = r * Math.sin(a)

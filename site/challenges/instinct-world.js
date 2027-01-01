@@ -11,11 +11,27 @@ export function props(root,id,seats,kit){
   const panel=kit.group(root)
   const scene={customs,nap,shutter,kernels}[id](panel,seats,kit)
   const crew=id==='nap'?null:lineup(panel,seats,kit)
+  const clock=crew&&deadline(panel,{customs:1,shutter:2.4,kernels:1.5}[id],kit)
   return (s,t,seat,f)=>{
     panel.rotation.x=-Math.asin(f.pitch)
-    if(crew)crew(s,seat,f)
+    if(crew){
+      crew(s,seat,f)
+      clock(s.event,s,seat,f)
+    }
     else s.players.forEach((_,i)=>f.pilots[i]={hidden:true})
     scene(s.event,s,seat,f)
+  }
+}
+
+function deadline(panel,duration,{group,build,glow}){
+  const track=group(panel)
+  build(track,({box})=>box(ink,0,0,-.12,5.261,.287,.215))
+  const timer=build(track,({box})=>box(sun,.5,0,0,1,.136,.126),glow)
+  timer.position.x=-2.5
+  return (e,s,seat,f)=>{
+    track.visible=e.phase==='play'&&!(s.id==='shutter'&&s.players.some((p,i)=>home(s,i,seat)&&p.photo))
+    track.position.y=Math.min(f.ceiling-.297,4.895)
+    timer.scale.x=5*clamp(1-e.age/duration)
   }
 }
 
@@ -198,7 +214,7 @@ function customs(panel,n,k){
       border.material.color.setHex(color)
       border.position.set(x,y,-.16)
       border.scale.setScalar(1.61+j*.24)
-      chute.position.set(0,s.local?row(j,2,.364):0,-.899)
+      chute.position.set(0,s.local?row(j,2,.364):0,-.749)
       chute.rotation.z=Math.atan2(y-chute.position.y,x)
       chute.scale.x=Math.hypot(x,y-chute.position.y)
       if(p.sent<0)return
@@ -230,11 +246,12 @@ function nap(panel,n,k){
     }
   })
   const cover=build(pod,({ball,add})=>{
-    ball(0x5654c5,0,.098,.13,4.37,2.382,1.948)
-    add(lip,0x292863,0,.098,.773,4.136,2.254,.98)
-    ball(0x272661,0,.098,1.002,3.739,1.873,1.182)
-    ball(0x38418d,0,.111,1.088,3.473,1.647,1.12)
-    ball(0x6470b4,-1.528,1.233,1.724,1.095,.115,.1,.176)
+    const shell=new T.SphereGeometry(1,48,32)
+    add(shell,0x5654c5,0,.098,.13,4.37,2.382,1.26)
+    add(lip,0x292863,0,.098,.673,4.136,2.254,.98)
+    add(lip,0x211e4d,0,.098,1.08,3.538,1.746,2.41)
+    add(shell,0x2d326d,0,.098,1.058,3.637,1.824,1.021)
+    ball(0x5d66ac,-1.516,1.191,1.71,.738,.144,.124,.258)
   })
   const bed=group(pod)
   build(bed,({box,ball})=>{
@@ -296,11 +313,10 @@ function nap(panel,n,k){
     bed.visible=meter.visible=!dark
     results.visible=reveal
     marks.forEach((mark,j)=>{
-      const i=s.local?j:seat, visible=!reveal&&(s.local||j===0)
-      const taps=s.players[i].taps
-      const text=dark?(s.local?'P'+(i+1)+' · ':'')+['Count 3 s','Count 5 s','Marked'][taps]:
-        j===0?'Breath '+(e.time<1?1:2)+' · 1 s':''
-      mark(visible?text:'',s.local&&dark?row(j,2,5.653):0,-3.472,5.56,h,dark?hue[i]:cream)
+      const i=s.local?j:seat
+      const taps=dark&&(s.local||!j)?s.players[i].taps:0
+      const text=taps?(s.local?'P'+(i+1)+' ':'')+'✓'.repeat(taps):''
+      mark(text,s.local?row(j,2,3.752):0,-3.472,s.local?3.291:1.988,h,hue[i],true)
     })
     if(dark)return
     if(!reveal){
@@ -320,8 +336,11 @@ function nap(panel,n,k){
       pile.position.set(x,-2.012,0)
       const height=(time||0)*clamp(e.age/.39)
       pile.children.forEach((pillow,m)=>{
-        pillow.visible=m<height
-        pillow.scale.y=Math.max(.001,clamp(height-m))
+        const count=Math.ceil(time||0)
+        const thickness=count?height/count:0
+        pillow.visible=m<count&&height>0
+        pillow.scale.y=Math.max(.001,thickness)
+        pillow.position.y=m*.48*thickness
       })
       const w=s.local?2.8:3.75
       title((s.local?'P'+(i+1)+' · ':'')+(j%2?'5 s':'3 s'),x,-3.101,w,h,hue[i],true)
@@ -363,7 +382,13 @@ function firefly(parent,i,{T,group,build,white,glow}){
           ball(ice,.703*side,.251*d,.048,.708,.144,.125,side*d*.226)
         }
       }else{
-        const diamond=new T.OctahedronGeometry(1)
+        const shape=new T.Shape()
+        shape.moveTo(0,1)
+        shape.lineTo(1,0)
+        shape.lineTo(0,-1)
+        shape.lineTo(-1,0)
+        shape.closePath()
+        const diamond=new T.ExtrudeGeometry(shape,{depth:.4,bevelSize:.047,bevelThickness:.2,bevelSegments:2})
         add(diamond,edge,.654*side,.042,0,.749,.865,.254,0,0,side*.39)
         add(diamond,color,.649*side,.045,.111,.623,.721,.226,0,0,side*.39)
         ball(sun,.697*side,.064,.316,.127,.249,.053,-side*.432)
@@ -450,6 +475,10 @@ function shutter(panel,n,k){
       if(active){
         aim.position.set(p.x,-p.z*f.pitch,2+j*.214)
         aim.scale.set(e.radius,e.radius*f.pitch,1)
+        // Keep both seat colors visible when two lenses coincide. Only
+        // the trim moves. The capture outline stays at the actual radius.
+        const overlap=s.local&&j&&!s.players[0].photo&&Math.hypot(p.x-s.players[0].x,p.z-s.players[0].z)<.22
+        rim.scale.setScalar(overlap?.864:1)
         rim.material.color.setHex(hue[i])
         corners.material.color.setHex(p.near<0?hue[i]:e.bugs[p.near].open?mint:white)
         if(focus.visible){
@@ -461,18 +490,105 @@ function shutter(panel,n,k){
       if(!photo.visible)return
       const u=clamp((e.time-shot.time)/.216)
       // Dock the print above the lake so the next handoff remains visible.
-      const x=s.local?row(j,2,5.6):0,y=1.843+1.233*u
+      const x=s.local?row(j,2,5.6):0,y=3.181+.69*u
+      photo.scale.setScalar(.869)
       photo.position.set(x,y,3.312)
       photo.rotation.z=(j?-1:1)*(.19-.117*u)
       prints.forEach(({bug,pose},index)=>{
         bug.visible=shot.bug===index
         bug.position.set(0,.25,.589)
         bug.scale.setScalar(.765)
-        pose(shot.open?1:.09)
+        pose(shot.spread)
       })
       const score=shot.points?'+'+shot.points:'Miss'
       result((s.local?'P'+(i+1)+' ':'')+score,x,y-.919,2.631,Math.max(.732,16/f.unit),shot.points?mint:coral,true)
     })
   }
 }
-function kernels(){return ()=>{}}
+function kernels(panel,n,k){
+  const {T,group,build,glow,white,tau}=k
+  const ring=new T.TorusGeometry(1,.089,8,64)
+  const cabinet=group(panel)
+  const drum=group(cabinet,0,.675,0)
+  build(drum,({box,ball,add})=>{
+    box(0x782839,0,-.136,-1.451,10.814,4.826,1.053)
+    box(0xe04038,0,-.084,-1.293,10.631,4.702,1.093)
+    for(const side of sides){
+      box(0x561b3b,side*3.803,.135,-.684,2.996,3.514,.282)
+      box(0x2f1937,side*3.803,.174,-.517,2.808,3.348,.212)
+      for(let j=0;j<4;j++)ball(sun,side*(3.134+j*.586),1.963,-.449,.138)
+    }
+    for(let j=0;j<19;j++)box(j%2?white:coral,row(j,19,.538),-2.016,-.588,.578,.768,.297)
+    ball(ink,0,0,-1.449,2.801,2.801,.949)
+    add(ring,0xfc6339,0,0,-.484,2.617,2.617,3.01)
+    add(ring,sun,0,0,-.373,2.416,2.416,1.866)
+    ball(0x1c2452,0,0,-.451,2.345,2.345,.522)
+    for(let j=0;j<20;j++){
+      const a=tau*j/20
+      ball(cream,2.626*Math.sin(a),2.626*Math.cos(a),-.164,.079)
+    }
+    // The scoop is a striped paper tub with a raised heap of popcorn.
+    const cup=new T.CylinderGeometry(.956,.707,1.223,16)
+    add(cup,0x1ebcda,-3.918,-.124,.028,1,1,1,.176)
+    for(let j=-2;j<=2;j++)box(white,-3.918+j*.324,-.111,.92-.065*j*j,.153,1.199,.075,.363,0,-.068*j)
+    for(let j=0;j<7;j++){
+      const x=-3.918+row(j%4,4,.411)+(j>=4?.2:0)
+      const y=.49+(j>=4?.322:0)
+      ball(j%2?cream:0xffdf8c,x,y,.41,.358)
+      ball(white,x+.096,y+.111,.544,.231)
+    }
+  })
+  const flame=build(drum,({ball,add})=>{
+    for(const side of sides)ball(0xff4822,.379*side,.124,0,.48,.86,.356,-.39*side)
+    ball(0xff6223,0,.286,0,.611,1.022,.389,-.228)
+    add(new T.ConeGeometry(.456,1.158,9),0xff6821,.058,1.084,0,1,1,1,.12,-.161,.48)
+    ball(sun,0,-.058,.317,.568,.69,.224)
+    ball(cream,.083,-.228,.519,.303,.453,.184,.193)
+  },glow)
+  flame.position.set(3.946,0,0)
+  const glass=new T.MeshStandardMaterial({color:0x7fdcff,transparent:true,opacity:.105,depthWrite:false,roughness:.24})
+  build(drum,({ball})=>ball(white,0,0,.031,2.42,2.42,1.261),glass)
+  const golden=build(drum,({ball})=>{
+    ball(0xffad14,0,0,0,.512,.573,.466)
+    ball(sun,0,.088,.104,.468,.491,.404)
+    ball(cream,-.156,.324,.459,.091)
+    for(const side of sides)ball(ink,.153*side,.026,.484,.057,.091,.058)
+    ball(0x943529,0,-.157,.486,.098,.056,.034)
+  })
+  const burnt=build(drum,({add,box})=>{
+    const coal=new T.DodecahedronGeometry(.556)
+    add(coal,0x983c36,0,0,0,1.078,1.078,1)
+    add(coal,0x24192c,0,0,.121,1,1,1)
+    for(const side of sides)box(coral,0,.015,.611,.157,.667,.106,0,0,side*.785)
+  })
+  const corn=list(6,j=>{
+    const item=group(drum)
+    const good=j?golden.clone():golden,bad=j?burnt.clone():burnt
+    item.add(good,bad)
+    const outline=build(item,({add})=>add(ring,white,0,0,.643,.71,.71,1),glow)
+    return {item,good,bad,outline}
+  })
+  const scoop=tag(cabinet,k), roast=tag(cabinet,k), odds=tag(cabinet,k), next=tag(cabinet,k)
+  return (e,s,seat,f)=>{
+    cabinet.position.y=Math.min(.946,Math.max(.188,5.056+f.floor))
+    const reveal=e.phase==='reveal', popped=e.draw<e.safe
+    const h=Math.max(.752,Math.min(.984,17/f.unit))
+    const outer=Math.min(3.219,3.74*h)
+    scoop('Scoop +1',-3.978,-.637,outer,h,ice)
+    roast(reveal&&!popped?'Roast 0':'Roast +3',3.978,-.637,outer,h,0xffaa52)
+    odds(reveal?popped?'Pop!':'Burn!':e.safe+'/6',0,.675,1.976,h*1.09,reveal&&!popped?coral:sun,true)
+    next(e.wave===6?'Last bowl':'Next '+e.next+'/6',0,-2.486,4.159,h,e.next<e.safe?coral:e.next>e.safe?mint:cream)
+    flame.scale.y=.942+.113*Math.sin(e.time*17)
+    corn.forEach(({item,good,bad,outline},j)=>{
+      const t=Math.min(e.age,1.5)
+      const a=tau*(j/6+.4*t-.116*t*t)
+      const hit=e.draw===j
+      good.visible=j<e.safe
+      bad.visible=!good.visible
+      outline.visible=hit
+      item.position.set(Math.sin(a)*1.664,Math.cos(a)*1.664,.288+.128*Math.cos(a))
+      item.rotation.z=.348*Math.sin(j+5*t)
+      item.scale.setScalar(hit?1.192+.136*Math.sin(17*tau*(e.age-1.5)/6):1)
+    })
+  }
+}

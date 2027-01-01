@@ -49,6 +49,9 @@ function badge(root,T){
       c.fillText(text,width/2,60,width-20)
       map.needsUpdate=true
     }
+    const limit=(f.width-w)/2
+    x=Math.max(-limit,Math.min(limit,x))
+    y=Math.max(f.floor+h/2,Math.min(f.ceiling-h/2,y))
     sprite.scale.set(w,h,1)
     sprite.position.set(x,y*f.lift,-y*f.pitch)
     sprite.renderOrder=mine?30:22
@@ -165,7 +168,7 @@ function latch(root,seats,{T,group,build,hue,white,dark,glow,tau}){
 }
 // A single dynamic tube per skater. Its centerline and age come from the
 // host samples so a thin new wake becomes dangerous at the correct crossing.
-function wake(root,{T,hue},seat){
+function wake(root,{T,hue,build,glow},seat){
   const length=22, edges=6
   const geo=new T.CylinderGeometry(1,1,1,edges,length-1,true)
   // CylinderGeometry indexes angular columns first. Reorder by sample so a
@@ -183,8 +186,16 @@ function wake(root,{T,hue},seat){
   const trail=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true}))
   trail.frustumCulled=false
   root.add(trail)
+  const spot=build(root,({ball})=>ball(hue[seat],0,0,0,.145),glow)
   return (p,e)=>{
     const points=p.trail
+    // Even a single sampled point can cause a hit after the safe interval.
+    spot.visible=points.length===1
+    if(spot.visible){
+      const [x,z,time]=points[0]
+      spot.position.set(x,.085,z)
+      spot.scale.setScalar(e.time-time<.45?.5:1)
+    }
     trail.visible=points.length>1
     if(!trail.visible)return
     const count=Math.min(points.length,length)
@@ -204,6 +215,28 @@ function wake(root,{T,hue},seat){
     }
     colors.needsUpdate=pos.needsUpdate=true
   }
+}
+
+// Keep badges off faces in the last seconds, even if every pilot has
+// converged on one bead. A displaced marker gets a short colored leader.
+function bubbleTag(f,blocked,px,top,h,w){
+  const limit=(f.width-w)/2
+  let best=Infinity,x=px,y=top
+  for(const j of [0,1,-1,2,-2,3,-3]){
+    const level=top+j*h*1.33
+    if(level+h/2>f.ceiling||level-h*.75<f.floor)continue
+    for(const k of [0,-1,1,-2,2,-3,3,-4,4]){
+      const center=Math.max(-limit,Math.min(limit,px+k*h*1.26))
+      const cost=(px-center)**2+(top-level)**2
+      if(cost>=best)continue
+      if(blocked.some(b=>Math.abs(b.y-level)<(b.h+h)*.626&&Math.abs(b.x-center)<(b.w+w)*.5))continue
+      best=cost
+      x=center
+      y=level
+      if(cost===0)return {x,y,w,h}
+    }
+  }
+  return {x,y,w,h}
 }
 
 function suds(root,seats,kit){
@@ -246,7 +279,8 @@ function suds(root,seats,kit){
       ball(gold,-.216,.379,-.366,.144,.159,.23,.62)
     })
     const skins=Array.from({length:3},()=>build(root,({ball})=>ball(white,0,0,0,.103),glow.clone()))
-    return {soap,shine,flash,duck,skins,line:wake(root,kit,i),tag:badge(root,T)}
+    const leader=build(root,({box})=>box(color,0,.5,0,.036,1,.04),glow)
+    return {soap,shine,flash,duck,skins,leader,line:wake(root,kit,i),tag:badge(root,T)}
   })
   return (s,t,seat,f)=>{
     const e=s.event
@@ -260,10 +294,11 @@ function suds(root,seats,kit){
         bead.rotation.y=t*.96
       }
     })
-    const labels=[]
+    const labels=s.players.map(p=>({x:p.x,y:(p.skins?1.21:.57)*f.lift-p.z*f.pitch,w:.78,h:.56}))
+    for(const b of e.beads)labels.push({x:b.x,y:.31*f.lift-b.z*f.pitch,w:.58,h:.49})
     for(const mine of [true,false])s.players.forEach((p,i)=>{
       if(local(s,i,seat)!==mine)return
-      const {soap,shine,flash,duck,skins,line,tag}=skaters[i]
+      const {soap,shine,flash,duck,skins,leader,line,tag}=skaters[i]
       const r=mine?.595:seats>5?.406:.493
       const popped=!p.skins, bend=p.stun?.47:p.skins===1?.79:.96
       line(p,e)
@@ -286,11 +321,16 @@ function suds(root,seats,kit){
       const w=h*(.56*text.length+.54)
       const level=(y+1.76*scale)*f.lift-p.z*f.pitch+.52*scale*f.pitch+h*.83
       const top=Math.min(f.ceiling-h/2,level)
-      const limit=(f.width-w)/2
-      const x=Math.max(-limit,Math.min(limit,p.x))
-      const dy=[0,1,-1,2,-2].map(v=>top+v*h*1.25).find(v=>v+h/2<=f.ceiling&&v-h/2>=f.floor&&
-        labels.every(k=>Math.abs(k.y-v)>(h+k.h)*.62||Math.abs(k.x-x)>(w+k.w)*.5))??top
-      labels.push({x,y:dy,w,h})
+      const pos=bubbleTag(f,labels,p.x,top,h,w)
+      const {x,y:dy}=pos
+      labels.push(pos)
+      leader.visible=Math.abs(x-p.x)+Math.abs(dy-top)>.25
+      if(leader.visible){
+        const base=level-h*.83
+        at(leader,f,p.x,base,-.3)
+        leader.scale.y=Math.hypot(dy-base,x-p.x)
+        leader.rotation.z=Math.atan2(p.x-x,dy-base)
+      }
       tag(f,text,x,dy,h,p.won?gold:hue[i],mine,w)
       skins.forEach((dot,j)=>{
         dot.visible=!popped&&!p.won
@@ -346,11 +386,11 @@ function gobble(root,seats,{T,build,group,hue,white,dark,glow}){
     })
     // Identical slot meshes allow one draw range each for the stored and
     // projected chunks. Unused sockets remain visible through the cutaway.
-    function slots(color,size){
+    function slots(color,size,depth){
       const tile=new T.RoundedBoxGeometry(1,1,1,1,.12)
       const tiles=build(peak,({add})=>{
         for(let k=0;k<12;k++)
-          add(tile,color,row(k%4,4,.536),-1.152+Math.floor(k/4)*.5,size===.456?1.801:size===.477?1.876:1.96,size,size*.901,.156)
+          add(tile,color,row(k%4,4,.536),-1.152+Math.floor(k/4)*.5,depth,size,size*.901,.156)
       },glow.clone())
       const count=tiles.geometry.attributes.position.count/12
       return (start,n,tint)=>{
@@ -359,8 +399,8 @@ function gobble(root,seats,{T,build,group,hue,white,dark,glow}){
         tiles.visible=n>0
       }
     }
-    slots(0x404365,.456)(0,12)
-    const pile=slots(0xffb51d,.477), preview=slots(white,.383)
+    slots(0x404365,.456,1.801)(0,12)
+    const pile=slots(0xffb51d,.477,1.876), preview=slots(white,.383,1.96)
     const flame=build(peak,({ball})=>{
       for(let j=-2;j<=2;j++)ball(j%2?0xff5528:gold,j*.256,.23,0,.26,1.05-.256*Math.abs(j),.325,-j*.29)
     },glow)
@@ -540,13 +580,13 @@ function snore(root,seats,{T,group,build,hue,white,dark,glow,tau}){
       hammer.rotation.z=toy?1.37-u*1.04:alarm.rotation.z*5
       hand.rotation.z=toy?-u*tau:-.77
       warning.visible=!!toy
-      warning.material.color.setHex(covered?0x9d99fb:u>.3?gold:red)
+      warning.material.color.setHex(covered?0x9d99fb:u>=.3-1e-8?gold:red)
       warning.scale.setScalar(1+.069*Math.sin(16*t))
       target.visible=giant.post===j
       target.material.color.setHex(giant.cooldown?0x968fe6:mint)
       const change=e.outcomes.filter(o=>o.post===j).reduce((n,o)=>n+(o.hit?-2:1),0)
       report(f,event?(change>0?'+':'')+change:toy?'!':'',e.posts[j]+.907,1.348,h*.91,
-        event?(change<0?0xbcabff:gold):u>.3?gold:red,true)
+        event?(change<0?0xbcabff:gold):u>=.3-1e-8?gold:red,true)
     })
     const riders=s.players.map((p,i)=>({p,i})).filter(m=>m.i!==e.sleeper)
     const places=[]
@@ -577,7 +617,7 @@ function snore(root,seats,{T,group,build,hue,white,dark,glow,tau}){
       mouse.visible=!sleeper
       thread.visible=!sleeper
       const tint=p.won?gold:hue[i]
-      const title=p.won?'WIN':name(s,i,mine)
+      const title=p.won?(e.meter?'WIN':'TIE'):name(s,i,mine)
       const height=Math.max(mine?.727:.56,(mine?16:13)/f.unit)
       if(sleeper){
         tag(f,title,p.x,2.191,height,tint,mine)

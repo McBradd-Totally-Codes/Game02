@@ -110,11 +110,9 @@ function board(room, humans) {
 const brain = ['census', 'decoder']
 const puzzles = ['conduit', 'orbitals', 'mirror']
 const tactics = ['fault', 'auction', 'spore', 'burrow']
-const partners = ['jelly', 'flutes', 'eclipse', 'circus']
-const showdown = ['latch', 'suds', 'gobble', 'snore']
-const instinct = ['customs', 'nap', 'shutter', 'kernels']
 const privateChoices = ['freight', 'gobble']
 const revealsByWave = [...brain, ...puzzles, 'bluff', ...tactics, 'freight', 'flutes', 'kernels']
+const otherRounds = ['jelly', 'eclipse', 'circus', 'latch', 'suds', 'gobble', 'snore', 'customs', 'shutter']
 const primary = { action: true }, alternate = { alt: true }
 
 function check(state, guest, seat) {
@@ -203,7 +201,8 @@ function compareSecrets(room, humans, id) {
   else assert.notDeepEqual(a.event.private.picks, b.event.private.picks, id)
   for (const state of [a, b]) {
     // Magma Mouth resolves the pile and goes straight to the next rock.
-    while (!state.event.wave && state.event.phase === 'play' && state.phase === 'play') stepParty(state, [], 1 / 60)
+    const wave = state.event.wave
+    while (state.event.wave === wave && state.event.phase === 'play' && state.phase === 'play') stepParty(state, [], 1 / 60)
     if (id === 'gobble') assert.equal(state.event.wave, 1)
     else assert.equal(state.event.phase, 'reveal')
   }
@@ -215,12 +214,12 @@ function compareSecrets(room, humans, id) {
 function nap(room, humans) {
   const state = createPractice('nap', humans)
   state.local = false
-  const broadcast = () => {
-    const guests = room.sync(state)
+  const broadcast = type => {
+    const guests = room.sync(state, type)
     guests.forEach((guest, i) => check(state, guest, i + 1))
     return guests
   }
-  broadcast()
+  broadcast('start')
   stepParty(state, [], 3)
   let dark
   for (let tick = 1; tick <= 840; tick++) {
@@ -236,6 +235,7 @@ function nap(room, humans) {
     assert.deepEqual(guests, dark, 'Nap Capsule leaked timing or a rival tap')
   }
   assert.ok(dark)
+  assert.equal(state.phase, 'final')
   assert.equal(state.event.phase, 'reveal')
   assert.ok(state.players.slice(0, humans).every(p => p.score === 6 && p.lengths.length === 2))
 }
@@ -272,10 +272,8 @@ for (let humans = 2; humans <= 8; humans++) {
   const room = await join(humans)
   try {
     board(room, humans)
-    for (const id of [...brain, ...puzzles, 'bluff', ...tactics, 'freight', ...partners, ...showdown, ...instinct]) {
-      if (id === 'nap') nap(room, humans)
-      else play(room, humans, id)
-    }
+    for (const id of [...revealsByWave, ...otherRounds]) play(room, humans, id)
+    nap(room, humans)
     for (const id of [...tactics, ...privateChoices]) compareSecrets(room, humans, id)
   } finally {
     room.close()

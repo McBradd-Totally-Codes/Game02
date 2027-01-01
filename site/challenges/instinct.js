@@ -23,7 +23,7 @@ export const games = [
     id: 'kernels', title: 'Popcorn Panic', goal: 'Scoop or risk a roast!',
     rule: 'Scoop for 1 point or Roast for 3 if the shared draw pops, 0 if it burns. Each bowl shows the odds. More roasts remove one safe kernel next time. More scoops add one. Most points wins.',
     control: 'choice', primary: 'Scoop', secondary: 'Roast', action: 'Scoop', unit: 'points', lane: false,
-    color: 0xe99143, targets: [26, 24, 22, 20, 25, 30, 35, 40]
+    color: 0xe99143, targets: [34, 27, 23, 20, 25, 30, 35, 40]
   }
 ]
 
@@ -81,7 +81,7 @@ export function setup(s, random = seeded) {
     const count = s.id === 'customs' ? 12 : 5
     e.private.errors = s.players.map((_, i) => {
       if (i < s.humans) return []
-      const errors = count === 12 ? 4 + pick(s, random, 3) : 2 + pick(s, random, 2)
+      const errors = count === 12 ? 4 + pick(s, random, 3) : i === s.players.length - 1 ? 2 : 3
       return shuffle(s, random, Array.from({ length: count }, (_, j) => j < errors))
     })
   }
@@ -98,26 +98,9 @@ function aim(p, x, z) {
 
 function customs(s, inputs, random) {
   const e = s.event
-  const wave = Math.floor(e.time + 1e-8) - 1
-  if (wave !== e.wave && e.phase !== 'reveal') {
-    e.wave = wave
-    e.age = 0
-    if (wave === 12) {
-      e.phase = 'reveal'
-      return
-    }
-    e.phase = 'play'
-    e.critter = e.private.queue[wave]
-    e.private.wait = s.players.map(() => .4 + .44 * random(s))
-    for (const p of s.players) {
-      p.sent = p.sentAt = -1
-      p.stun = p.shield = 0
-    }
-    return
-  }
   e.age = e.time - (e.wave + 1)
-  if (e.phase !== 'play') return
-  s.players.forEach((p, i) => {
+  // Dispatch the hatchling still on screen before the carousel advances.
+  if (e.phase === 'play') s.players.forEach((p, i) => {
     if (p.sent >= 0) return
     let input = inputs[i] || {}
     if (i >= s.humans) {
@@ -133,6 +116,19 @@ function customs(s, inputs, random) {
     p.sentAt = e.time
     result(p, Number(p.sent === e.critter))
   })
+  if (e.phase === 'reveal' || !reached(e.age, 1)) return
+  e.age = 0
+  if (++e.wave === 12) {
+    e.phase = 'reveal'
+    return
+  }
+  e.phase = 'play'
+  e.critter = e.private.queue[e.wave]
+  e.private.wait = s.players.map(() => .4 + .44 * random(s))
+  for (const p of s.players) {
+    p.sent = p.sentAt = -1
+    p.stun = p.shield = 0
+  }
 }
 
 function precision(length, goal) {
@@ -166,7 +162,10 @@ function nap(s, inputs, random) {
     if (p.taps === 2) return
     if (i < s.humans ? !inputs[i]?.action : e.age < e.private.wait[i]) return
     e.private.marks[i].push(e.time)
-    if (++p.taps === 1 && i >= s.humans) e.private.wait[i] = e.age + 5 + 2.6 * (random(s) - .5)
+    if (++p.taps === 1 && i >= s.humans) {
+      const drift = (random(s) < .5 ? -1 : 1) * (.32 + .83 * random(s))
+      e.private.wait[i] = e.age + 5 + drift
+    }
   })
 }
 
@@ -203,6 +202,16 @@ function closest(p, e) {
 
 function photograph(s, inputs, dt, random) {
   const e = s.event
+  // Freeze the exact insect and pose visible when the button was pressed.
+  // A click on the handoff frame belongs to the outgoing exposure.
+  if (e.phase === 'play') s.players.forEach((p, i) => {
+    if (p.photo || (i < s.humans ? !inputs[i]?.action : e.age < e.private.wait[i])) return
+    const bug = e.bugs[p.near]
+    const open = !!bug?.open
+    const points = p.near === e.subject ? 1 + Number(open) : 0
+    p.photo = { bug: p.near, open, spread: bug?.spread ?? 0, points, time: e.time }
+    result(p, points)
+  })
   const wave = Math.floor((e.time - 1.5 + 1e-8) / 2.4)
   const change = wave !== e.wave
   e.age = wave < 0 ? e.time : Math.max(0, e.time - 1.5 - wave * 2.4)
@@ -229,18 +238,15 @@ function photograph(s, inputs, dt, random) {
     if (i >= s.humans) {
       const tracked = e.private.errors[i][wave] ? (e.subject + 1) % 3 : e.subject
       const bug = e.bugs[tracked]
-      input = e.age < .35 ? {} : { x: bug.x - p.x, z: bug.z - p.z, action: e.age >= e.private.wait[i] }
+      input = e.age < .35 ? {} : { x: bug.x - p.x, z: bug.z - p.z }
     }
     const x = input.x || 0, z = input.z || 0
-    const speed = 7 / Math.max(1, Math.hypot(x, z))
+    // Slow down inside any viewfinder hit, including a decoy, so a
+    // keyboard player has time to release the keys before overshooting.
+    const speed = (p.near >= 0 ? 3.2 : 7) / Math.max(1, Math.hypot(x, z))
     p.x = clamp(p.x + dt * x * speed, 4)
     p.z = clamp(p.z + dt * z * speed, 3.25)
     p.near = closest(p, e)
-    if (change || !input.action) return
-    const open = !!e.bugs[p.near]?.open
-    const points = p.near === e.subject ? 1 + Number(open) : 0
-    p.photo = { bug: p.near, open, points, time: e.time }
-    result(p, points)
   })
 }
 

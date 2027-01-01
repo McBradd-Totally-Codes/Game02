@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id)
 const direction = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
-const gamepadButtons = [0, 1, 8, 9, 12, 13, 14, 15]
+const gamepadButtons = [0, 1, 4, 5, 8, 9, 12, 13, 14, 15]
 
 export const bindings = {
   keyboard: ['WASD or arrows', 'Space', 'Enter'],
@@ -182,7 +182,13 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
       }
       return
     }
-    if (code === 'KeyG' && !event.repeat && state()?.phase === 'board') return $('chartButton').click()
+    if (state()?.phase === 'board') {
+      if (code === 'KeyG' && !event.repeat) return $('chartButton').click()
+      if (['Equal','NumpadAdd'].includes(code)) return $('zoomIn').click()
+      if (['Minus','NumpadSubtract'].includes(code)) return $('zoomOut').click()
+      if (['Digit0','Numpad0','Home'].includes(code)) return $('follow').click()
+      if (code === 'Enter' && event.target.closest('#boardCamera') && !shared() && event.target.matches(':focus-visible')) return
+    }
     if (code === 'Escape') {
       if (!event.repeat) back()
       return
@@ -335,6 +341,11 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
         if (pressed(8)) $('mute').click()
         if (arena()) move(state().id === 'burrow' && sample.waitForNeutral ? 0 : sample.x, sample.z)
         if (state().phase === 'board' && pressed(12)) return $('chartButton').click()
+        if (state().phase === 'board') {
+          if (pressed(13)) return $('follow').click()
+          if (pressed(4)) return $('zoomOut').click()
+          if (pressed(5)) return $('zoomIn').click()
+        }
         if (picking()) {
           if (pressed(0) || pressed(1)) press('choice', pressed(0) ? 0 : 1)
         } else if (pressed(0)) press('action')

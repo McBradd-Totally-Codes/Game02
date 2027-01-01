@@ -254,6 +254,7 @@ $('joinForm').onsubmit = event => {
 }
 
 function start(state) {
+  canvas.dispatchEvent(new Event('voyagestart'))
   document.activeElement.blur()
   controls.reset()
   phase = null
@@ -443,7 +444,7 @@ function boardHUD() {
 }
 
 function resizeCanvas() {
-  const ratio = Math.min(devicePixelRatio, 1.5)
+  const ratio = Math.min(devicePixelRatio, party?.phase === 'board' ? 2 : 1.5)
   const width = Math.round(canvas.clientWidth * ratio)
   const height = Math.round(canvas.clientHeight * ratio)
   if (!width || !height) return

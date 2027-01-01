@@ -4,6 +4,75 @@ import { gates, bypass, stores } from './circuit.js'
 
 const ink=0x182553, white=0xfff9e3, lemon=0xffde27, mint=0x39ffbd
 
+function supplyStalls(root,{build,group}) {
+  const coral=0xf13664, amber=0xff9754
+  const dome=new T.SphereGeometry(1,12,8)
+  const bolt=new T.CylinderGeometry(1,1,1,12)
+  const rim=new T.TorusGeometry(.134,.019,5,16)
+  const stripe=new T.RoundedBoxGeometry(.277,.21,.577,1,.106)
+  const tokens=new T.RoundedBoxGeometry(.17,.17,.17,1,.036)
+  const model=build(root,({add,box})=>{
+    const bead=(c,x,y,z,r,h=r,d=r)=>add(dome,c,x,y,z,r,h,d)
+    // Recessed feet anchor the counter on all four island elevations.
+    for(const side of [-1,1]){
+      box(ink,side*.42,-.269,0,.215,1.12,.42)
+      add(bolt,0xc4664c,side*.542,.939,-.115,.055,.895,.055)
+      add(bolt,lemon,side*.542,1.04,-.115,.07,.093,.07)
+      bead(white,side*.54,.14,.38,.058)
+    }
+    box(0x644064,0,.06,0,1.23,.235,.66)
+    box(0xf37743,0,.323,0,1.18,.512,.675)
+    box(amber,0,.345,.324,1.05,.37,.085)
+    box(ink,0,.535,0,1.355,.157,.744)
+    box(white,0,.624,0,1.37,.127,.766)
+    // Gold credit medallion on the apron.
+    add(bolt,0xbd6031,0,.319,.393,.185,.083,.185,Math.PI/2)
+    add(bolt,lemon,0,.319,.447,.168,.058,.168,Math.PI/2)
+    add(rim,0xffa627,0,.319,.484,1,1,1)
+    box(white,0,.318,.489,.058,.167,.027,0,0,-.32)
+    // Two dice and the gear dial on the counter.
+    for(const side of [-1,1]){
+      const h=side===1?.765:.799
+      add(tokens,side===1?0x1ab9d6:coral,side*.456,h,.211,1,1,1,0,side*.23,-side*.16)
+      bead(white,side*.453,h+.013,.292,.032)
+    }
+    add(bolt,ink,-.349,.729,.282,.112,.053,.112,Math.PI/2)
+    add(bolt,lemon,-.349,.729,.319,.086,.023,.086,Math.PI/2)
+    box(coral,-.349,.735,.335,.034,.112,.025,0,0,-.65)
+    box(ink,0,1.34,-.153,1.226,.12,.53,-.22)
+    for(let j=-2;j<=2;j++){
+      const shade=j%2?white:coral
+      add(stripe,shade,.278*j,1.38,-.138,1,1,1,-.22)
+      bead(shade,.278*j,1.289,.134,.134,.117,.085)
+    }
+    bead(lemon,0,1.476,-.21,.13,.083,.13)
+  })
+  const bot=build(root,({add})=>{
+    const bead=(c,x,y,z,r,h=r,d=r)=>add(dome,c,x,y,z,r,h,d)
+    bead(0x55d6ec,0,.066,0,.228,.24,.2)
+    bead(white,0,.177,.028,.251,.212,.219)
+    bead(ink,0,.198,.155,.211,.14,.118)
+    for(const side of [-1,1]){
+      bead(mint,side*.081,.233,.254,.029,.052,.017)
+      bead(lemon,side*.238,.183,.029,.05,.075,.06)
+      bead(white,side*.181,-.01,.176,.074,.061,.075)
+    }
+    bead(0xff78a7,0,.166,.274,.031,.019,.012)
+  })
+  return stores.map((id,i)=>{
+    const n=nodes[id]
+    const x=n.x+(id===27?-1.25:0)
+    const z=n.z+(id===21?1.8:id===27?-1.53:-1.2)
+    const stall=group(root,x,n.y-(id===21?.27:0),z)
+    const keeper=i?bot.clone():bot
+    stall.add(i?model.clone():model,keeper)
+    return t=>{
+      keeper.position.set(0,.744+.021*Math.sin(t*2+i),.122)
+      keeper.rotation.y=.19*Math.sin(t*1.6+i)
+    }
+  })
+}
+
 // The ring and solid silhouette stay visible from a distance. Only the
 // faceted centre spins, so the destination doesn't appear to change tiles.
 export function landmarks(root,{build,group,glow}) {
@@ -44,22 +113,7 @@ export function landmarks(root,{build,group,glow}) {
     }
     ball(mint,0,-.51,0,.172,.33,.174)
   })
-  // The supply stalls stand just off the lane. Their striped awnings
-  // leave the landing icon visible on the pad itself.
-  build(root,({box,ball})=>{
-    for (const id of stores) {
-      const n=nodes[id],x=n.x+(id===27?-1.25:0),y=n.y
-      const z=n.z+(id===21?1.44:id===27?-1.79:-1.2)
-      box(ink,x,y+.55,z,1.22,1.16,.77)
-      box(0xff9754,x,y+.25,z+.39,1.17,.36,.117)
-      for(let j=-2;j<=2;j++){
-        const shade=j%2?white:0xf13664
-        box(shade,x+.274*j,y+1.26,z,.28,.24,.76,-.21)
-        ball(shade,x+.274*j,y+1.25,z+.37,.144,.16,.114)
-      }
-      ball(lemon,x,y+.76,z+.426,.21)
-    }
-  })
+  const stalls=supplyStalls(root,{build,group})
   const bridges=gates.map((id,i)=>{
     const a=nodes[id],b=nodes[bypass[i]]
     const dx=b.x-a.x,dz=b.z-a.z
@@ -93,8 +147,9 @@ export function landmarks(root,{build,group,glow}) {
   const snares=[]
   return (s,t)=>{
     const c=s.circuit,b=s.board, n=nodes[c.core]
+    for(const animate of stalls)animate(t)
     plume.visible=c.flare
-    plume.position.set(5.48,2.25,-3.62)
+    plume.position.set(6.1,1.83,-3.45)
     plume.scale.y=1+.45*Math.sin(8*t)
     while (snares.length<c.traps.length) {
       snares.push(build(root,({ring,box})=>{

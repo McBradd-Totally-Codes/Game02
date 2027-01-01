@@ -2,6 +2,7 @@
 
 On Party Planet, each Chibinaut rolls independently. The crew needs a lap and a full fuel tank to launch. Mission VIP goes to the pilot or pair with the most solar cores, with credits then points breaking ties. Check both outcomes after the last game.
 
+- [Sprint 14](https://github.com/McBradd-Totally-Codes/Game02/milestone/14) · Check the camera before your roll. Pick a Dial face and follow the numbered route. Zoom all the way out, pan at a closer zoom and use the target to follow again. Check both routes on shared keys. On a phone, pinch over a friend, then lift both fingers. A pinch should never trigger a greeting. Tap the friend and look for a wave and hearts.
 - Compare Palm Bay and Reef Cut. Open **Map** with G, D-pad up or the button. Check the gate, standings and initiative. Use Dial to reach the core with exactly 20 credits. If two pilots buy on the same step, check that the first in initiative order gets the core and the dock moves.
 - In **Orbit**, pass Pip and check who wins the challenge. Reach the stopped carrier to take Pip. Compare passing a bolt with landing on it. Check that a jump moves you without triggering the destination pad.
 - In **Charted**, tie a vote and check the captain's choice. Buy twice at one shop and check that it sells out. Compare the final steps award with Orbit's two surprise awards.

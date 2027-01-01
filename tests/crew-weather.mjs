@@ -30,12 +30,13 @@ async function at(page, time) {
 
 // Real stick gestures on the phone, including the lift which sends neutral.
 // A fresh contact begins on the left half, clear of the board and action buttons.
-async function steer(page, phone, x, z) {
+async function steer(page, phone, x, z, moveAt) {
   if (phone) {
     const session = await page.context().newCDPSession(page)
     const send = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
     const origin = { x: 90, y: 380 }
     await send('touchStart', origin)
+    if (moveAt != null) await at(page, moveAt)
     await send('touchMove', { x: origin.x + 52 * x, y: origin.y + 52 * z })
     return async () => {
       await send('touchEnd')
@@ -230,13 +231,18 @@ async function vapor({ crew, everyone }) {
   // The two moving shutters cancel their lateral travel for a pilot
   // boarding at 2.4 s. A late departure misses the first shutter.
   await everyone(async (page, i) => {
-    const late = i > 0 && i < crew.length - 1
-    await at(page, late ? 1 : .55)
-    const release = await steer(page, i === crew.length - 1, 0, -1)
-    const p = (await at(page, 3.05)).players[i]
+    const phone = i === crew.length - 1
+    const late = i > 0 && !phone
+    // Start the phone at neutral before the narrow two-shutter window.
+    // Only the move needs to fall between response ticks 25 and 44.
+    if (!phone) await at(page, late ? 1 : .55)
+    const release = await steer(page, phone, 0, -1, .5)
+    const { players, event } = await at(page, 3.05)
+    const p = players[i]
     if (late) assert.equal(p.caught, 'water')
     else {
-      assert.equal(p.rider, 0)
+      const { rider, caught, caughtTick, z } = p
+      assert.equal(p.rider, 0, JSON.stringify({ i, rider, caught, caughtTick, z, time: event.time }))
       assert.equal((await at(page, 6.3)).players[i].rider, 1)
       const hatch = (await at(page, 9.1)).players[i]
       assert.ok(hatch.finish && !hatch.caught && !hatch.score)

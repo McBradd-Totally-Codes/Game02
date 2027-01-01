@@ -85,7 +85,7 @@ async function run(name, width, height, touch, test) {
     await page.goto(url, { timeout: 30_000 })
     await page.evaluate(async () => {
       window.getParty = (await import('./main.js')).getParty
-      // Repeat the same Echo Code symbol and the same courses on every run.
+      // Seed a core and shop stop on the fuel trail and a repeated Echo Code symbol.
       Math.random = () => 3 / 16
       await document.fonts.ready
       await poll()
@@ -143,8 +143,6 @@ async function practice(page, id, touch = false) {
 }
 
 async function controller(page) {
-  // With 33 games shuffled, this seed rolls a six from Reef Cut via the fuel trail.
-  await page.evaluate(() => { Math.random = () => 1 / 16 })
   await mode(page, 'keyboard')
   await press(page, 13)
   await mode(page, 'gamepad')
@@ -158,17 +156,41 @@ async function controller(page) {
   await page.locator('#solo').waitFor()
   await press(page, 0)
   await fit(page, 'board', '[data-choice="0"],[data-choice="1"],#exit')
+  await press(page, 12)
+  await page.locator('#atlas[open]').waitFor()
+  const dock = await page.evaluate(() => getParty().circuit.core)
+  await press(page, 15)
+  await prompt(page, '#spotInfo', new RegExp('^#' + (dock + 1) + ' '))
+  await press(page, 14)
+  await prompt(page, '#spotInfo', /Core dock/i)
+  await press(page, 1)
+  await page.locator('#atlas').waitFor({state:'hidden'})
+  assert.equal(await page.evaluate(() => getParty().board.votes[0]), -1)
   await press(page, 1)
   await prompt(page, '#roll', /\bA\b/i)
   assert.equal(await page.evaluate(() => getParty().board.votes[0]), 1)
+  for (let n=1;n<=6;n++) {
+    await press(page, 1)
+    await page.waitForFunction(n => getParty().board.gear[0] === n,n)
+  }
   await press(page, 0)
-  await page.waitForFunction(() => getParty().board.die[0] > 0)
+  await page.waitForFunction(() => getParty().board.die[0] === 6)
+  await prompt(page, '[data-choice="0"]', /buy core/i)
+  await press(page, 0)
+  await page.waitForFunction(() => getParty().board.stage === 'fork')
   await prompt(page, '[data-choice="0"]', /fuel trail/i)
   await press(page, 0)
+  await prompt(page, '[data-choice="0"]', /twin/i)
+  await press(page, 1)
   await page.waitForFunction(() => getParty().board.stage === 'land')
   assert.equal(await page.evaluate(() => getParty().players[0].node), 10)
   await press(page, 9)
   await page.locator('#solo').waitFor()
+  await press(page, 12)
+  await page.locator('#openRules:focus').waitFor()
+  await press(page, 0)
+  await page.locator('#boardRules[open]').waitFor()
+  await press(page, 1)
   await press(page, 12)
   await press(page, 15)
   await page.locator('#practice:focus').waitFor()
@@ -274,8 +296,13 @@ async function desktop(page) {
   await prompt(page, '#roll', /space/i)
   await prompt(page, '#roll2', /enter/i)
   assert.deepEqual(await page.evaluate(() => getParty().board.votes.slice(0, 2)), [0, 1])
-  await page.keyboard.press('Space')
-  await page.waitForFunction(() => getParty().board.die[0] && !getParty().board.die[1])
+  // Deliver multiple taps in a single host tick, as a burst of remote inputs can do.
+  await page.evaluate(() => {
+    for (const code of ['KeyF', 'KeyF', 'KeyF', 'Space']) {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code }))
+    }
+  })
+  await page.waitForFunction(() => getParty().board.die[0] === 3 && !getParty().board.die[1])
   await page.keyboard.press('Enter')
   await page.waitForFunction(() => getParty().board.die[1] > 0)
   await page.keyboard.press('Escape')

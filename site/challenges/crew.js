@@ -1,4 +1,4 @@
-import { random as seeded } from '../voyage.js'
+import { random as seeded } from '../random.js'
 
 export const games = [
   {

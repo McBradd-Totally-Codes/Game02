@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { games } from '../site/catalog.js'
-import { challengeGames, familyFor } from '../site/challenges/index.js'
+import { challengeCue, challengeGames, familyFor } from '../site/challenges/index.js'
 import { beatOpen } from '../site/events.js'
 import { createParty, createPractice, jumpCue, stepParty } from '../site/game.js'
 import { drops, finish } from '../site/planet.js'
@@ -106,8 +106,8 @@ console.log('Eight event mechanics passed')
 assert.throws(() => createPractice('missing'), RangeError)
 assert.throws(() => createPractice('stars', 9), RangeError)
 assert.equal(new Set(games.map(g => g.id)).size, games.length)
-assert.equal(games.length, 69)
-assert.equal(challengeGames.length, 52)
+assert.equal(games.length, 81)
+assert.equal(challengeGames.length, 64)
 // Keep practice indices stable. The Crew game 'rescue' predates the Rescue family.
 const families = {
   brain: ['cache', 'tracker', 'census', 'decoder'],
@@ -122,8 +122,12 @@ const families = {
   racing: ['freight', 'sling', 'quarry', 'hitch'],
   partners: ['jelly', 'flutes', 'eclipse', 'circus'],
   showdown: ['latch', 'suds', 'gobble', 'snore'],
-  instinct: ['customs', 'nap', 'shutter', 'kernels']
+  instinct: ['customs', 'nap', 'shutter', 'kernels'],
+  fieldwork: ['choir', 'dewdrop', 'hem', 'luggage'],
+  finals: ['lodestone', 'crackle', 'molt', 'springtail'],
+  squads: ['snail', 'ember', 'lung', 'copper']
 }
+const additions = [...families.fieldwork, ...families.finals, ...families.squads]
 assert.deepEqual(games.slice(17).map(g => g.id), Object.values(families).flat())
 for (const [family, ids] of Object.entries(families)) {
   assert.deepEqual(games.filter(g => familyFor(g.id) === family).map(g => g.id), ids)
@@ -150,6 +154,14 @@ for (const [round, entry] of games.entries()) {
     let peak = 0
     for (let f = 0; f < 840; f++) {
       assert.equal(s.phase, 'play')
+      if (additions.includes(entry.id) && f % 15 === 0) {
+        // A guest receives public cues without the host's solution or bot state.
+        const { private: hidden, ...event } = s.event
+        const cue = challengeCue({ ...s, event }, humans - 1, false)
+        assert.equal(typeof cue, 'string', entry.id)
+        assert.doesNotMatch(cue, /undefined|NaN/, entry.id)
+        if (s.local) assert.doesNotMatch(challengeCue(s, 0, true), /undefined|NaN/, entry.id)
+      }
       play(s, Array.from({ length: humans }, (_, seat) => ({
         x: seat % 2 ? -1 : 1, z: 0, action: (f + seat) % 24 === 0, alt: (f + seat) % 24 === 12
       })))
@@ -171,13 +183,17 @@ for (const [round, entry] of games.entries()) {
     assert.deepEqual(JSON.parse(result), s)
   }
 }
-// No bots fill these seats. Merely surviving a round must not award a win.
-for (const id of [...families.partners, ...families.showdown, ...families.instinct]) {
-  const s = createPractice(id, 8)
-  until(s, () => s.phase === 'final')
-  assert.ok(s.players.every(p => p.score === 0), id + ' idle crew')
-  assert.deepEqual(s.winners, [], id + ' idle winners')
-  assert.equal(s.lit[s.round], false, id + ' idle target')
+// A bot partner cannot qualify an idle human or earn them a helper badge.
+for (const id of [...families.partners, ...families.showdown, ...families.instinct, ...additions]) {
+  for (const humans of additions.includes(id) ? [1, 2, 3, 4, 5, 6, 7, 8] : [8]) {
+    const s = createPractice(id, humans)
+    until(s, () => s.phase === 'final')
+    assert.ok(s.players.slice(0, humans).every(p => p.score === 0 && !p.helped), id + ' idle crew')
+    if (s.players.length === humans) {
+      assert.deepEqual(s.winners, [], id + ' idle winners')
+      assert.equal(s.lit[s.round], false, id + ' idle target')
+    }
+  }
 }
 console.log('Practice countdown, scores, ties and frozen results passed for every game')
 

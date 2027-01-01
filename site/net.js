@@ -45,8 +45,27 @@ function guestView({ seed, ...state }) {
   const { private: plans, ...event } = state.event;
   state.event = event;
   if (state.id === "bluff") delete event.picks;
+  if (state.id === "copper") {
+    // The opposing shutter is public. Only the striker can see the puck's
+    // final aim and whether the shot has been committed before the bell.
+    return seat => ({
+      ...state,
+      event: {
+        ...event,
+        teams: event.teams.map(team => team.phase === "shoot" && team.seats[0] !== seat
+          ? { ...team, aim: team.puck, fired: false, shot: null }
+          : team)
+      }
+    });
+  }
   if (event.phase !== "play") return () => state;
 
+  if (state.id === "choir") {
+    return ownBallot(state, state.players.map(p => ({ ...p, fans: [] })));
+  }
+  if (state.id === "luggage") {
+    return ownBallot(state, state.players.map(p => ({ ...p, aim: -1 })));
+  }
   if (state.id === "nap") {
     // Freeze the clocks at lights-out. Only the recipient's acknowledgement
     // changes until the host reveals everyone's intervals and scores.
@@ -206,7 +225,7 @@ export function openRoom({ code = "", onCode, onRoster, onMessage, onClose }) {
   function connect(Peer) {
     if (closed) return;
     if (host) code = randomCode();
-    const address = "game02-party-v12-" + code;
+    const address = "game02-party-v13-" + code;
     const current = host ? new Peer(address) : new Peer();
     peer = current;
     current.on("error", error => {

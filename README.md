@@ -59,6 +59,8 @@ In Whisker Watch, use Space and Enter for Curl and Fan. On a shared keyboard, Ca
 
 On a keyboard, use the arrows or Tab to navigate menus, Enter to select and Esc to go back. On a gamepad, use the left stick or D-pad, A to select and B to go back. To enter a room code with a gamepad, move up or down to change a letter, left or right to move between letters and press A to join.
 
+When you return to the game, center the stick and release any held gamepad buttons before you act again.
+
 Roll one to six spaces. Pilots move together one step at a time. At each fork, compare the stops and projected landing or next fork. Higher initiative goes first on the same step. Tied initiative uses rotating seat order. Select **Map** (G or D-pad up) during board play to inspect spaces, standings and order. Scroll below the planet for the upcoming game's rules, scoring and controls. Charted shows both options before the vote and the chosen game once the votes are in.
 
 **Gear** cycles through your pack and back to a normal roll. Use Enter, F for P1, Shift for P2, B on a controller or the Gear button. Roll to commit. Dial chooses the die face, Twin adds another die, Guard blocks one slip, flare, raid or trap, Magnet takes up to six credits from a leading rival, and Snare traps your current spot. Pass striped stalls to buy items before the last turn. Carry up to three.
@@ -318,6 +320,8 @@ Run `python -m http.server 8000 --directory site` and open http://localhost:8000
 Run `node tests/lesson-data.mjs` to check the 105 illustrated guides, starting seats and solo jobs. Run `node tests/brief-input.mjs` to check Ready on keyboard, shared keyboard, mouse, touch and gamepad, including held inputs.
 
 Run `node tests/readiness.mjs` to check the reading timer, individual confirmations, guest status and fresh Ready prompts after a rematch.
+
+Run `node tests/resume-pad.mjs` to check held inputs after focus and visibility changes. With Playwright and Chromium, run `node tests/resume.mjs http://localhost:8000/` to test a mock guest returning to play with game snapshots and an emulated gamepad.
 
 With Playwright and Chromium installed, run `node tests/tutorials.mjs http://localhost:8000/` to check the layout and role prompts for all 105 Practice guides and the solo, shared and online briefings.
 

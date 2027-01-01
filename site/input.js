@@ -399,12 +399,19 @@ export function createControls({ state, shared, move, press: sendPress, confirmR
     if (device === 'gamepad') use(fallback)
   }
   window.addEventListener('gamepaddisconnected', event => disconnect(event.gamepad.index))
-  window.addEventListener('blur', () => { suspended = true; reset(state()?.id === 'vane') })
+  let resumePads = false
+  function pause() {
+    resumePads = true
+    reset()
+  }
+  window.addEventListener('blur', () => { suspended = true; pause() })
   window.addEventListener('focus', () => { suspended = false })
-  document.addEventListener('visibilitychange', () => { if (document.hidden) reset(state()?.id === 'vane') })
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause() })
 
   function poll(now) {
     if (suspended || document.hidden) return
+    const resuming = resumePads
+    resumePads = false
     let list = []
     try {
       if (getPads) list = getPads()
@@ -416,6 +423,13 @@ export function createControls({ state, shared, move, press: sendPress, confirmR
     for (const pad of list) {
       if (!pad?.connected || pad.mapping !== 'standard') continue
       const sample = readPad(pad)
+      // Held buttons at focus return are a baseline, not fresh presses.
+      // A stick moved off-screen must center before it can take over.
+      if (resuming) {
+        sample.waitForNeutral = steering(sample)
+        pads.set(pad.index, sample)
+        continue
+      }
       const previous = pads.get(pad.index)
       sample.waitForNeutral = previous?.waitForNeutral && arena() && steering(sample)
       const pressed = i => sample.buttons.includes(i) && !previous?.buttons.includes(i)

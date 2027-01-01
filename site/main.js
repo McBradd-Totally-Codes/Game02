@@ -30,7 +30,8 @@ const briefing = mountBrief(pilots, confirmReady)
 const stations = [...document.querySelectorAll('.station')]
 let room, party, seat, inputs, pending, humans
 let last, elapsed, sinceSync, phase
-let briefLeg, sentReady
+let shownLeg, shownRound, sentReady
+const sameGame = () => shownLeg === party.leg && shownRound === party.round
 const rematch = new Set()
 const shared = () => !!party && !room && humans === 2
 const localSeats = () => shared() ? [0, 1] : [seat]
@@ -415,7 +416,7 @@ function start(state) {
 }
 
 function confirmReady(index = seat) {
-  if (party?.phase !== 'brief' || party.leg !== briefLeg || !localSeats().includes(index) || party.readySeats[index]) return
+  if (party?.phase !== 'brief' || phase !== 'brief' || !sameGame() || !localSeats().includes(index) || party.readySeats[index]) return
   if (!seat) return acceptReady(index)
   // Wait for the host's acknowledgement before displaying the checkmark.
   if (!sentReady) {
@@ -584,21 +585,23 @@ function hints(device = controls.device) {
   $('action').lastElementChild.textContent = tap ? 'Tap' : primary
   $('alt').lastElementChild.textContent = tap ? 'Tap' : alt
   $('roll').lastElementChild.textContent = shared() ? 'Space' : tap ? 'Tap' : device === 'mouse' ? 'Click' : primary
-  if (phase === 'board') boardHUD()
+  if (phase === 'board' && party.phase === 'board') boardHUD()
 }
 
 function changePhase() {
   const wasBrief = phase === 'brief'
+  const skippedCountdown = party.phase === 'play' && (phase !== 'ready' || !sameGame())
   phase = party.phase
+  shownLeg = party.leg
+  shownRound = party.round
   const reading = phase === 'brief'
-  briefLeg = reading ? party.leg : undefined
   $('party').classList.toggle('briefing', reading)
   if (!reading) briefing.hide()
   sentReady = false
-  if (phase !== 'play' || wasBrief) {
+  if (phase !== 'play' || skippedCountdown) {
     // A held direction from the board or last job must not earn a badge.
     // Once centered, pilots can aim during the countdown and keep that aim.
-    controls.reset(wasBrief || phase === 'ready' && !!games[party.round].jobs)
+    controls.reset(skippedCountdown || wasBrief || phase === 'ready' && !!games[party.round].jobs)
     if (phase !== 'play') resetTiming()
   }
   previous = null
@@ -611,7 +614,7 @@ function changePhase() {
   show('clock', !reading && !final && (phase !== 'board' || !!room))
   show('board', phase === 'board')
   if (phase !== 'board') circuit.hide()
-  if (phase === 'ready') {
+  if (phase === 'ready' || skippedCountdown) {
     writeText('stakes', party.practice ? '' : stakes(party,pilots))
     const sides = party.circuit?.sides || []
     const split = new Set(sides).size > 1
@@ -946,8 +949,8 @@ function tileValue(s, p) {
 }
 
 function paint() {
-  // A background guest can miss every draw between two briefings.
-  if (phase !== party.phase || phase === 'brief' && briefLeg !== party.leg) changePhase()
+  // A background tab can miss every draw between two games in the same phase.
+  if (phase !== party.phase || !sameGame()) changePhase()
   if (phase === 'brief') return briefing.render(party, seat, shared(), controls.device)
   const timed = usesTiming(party)
   displayed = timed && !document.hidden ? prediction.view(party, localSeats()) : party
@@ -1076,8 +1079,15 @@ function steer(index, x, z) {
   } else inputs[index].x = x
 }
 
+// A guest can receive play while the board is still on screen. Keep
+// first-frame input when the pilot actually saw this game's countdown.
+function staleLocalInput() {
+  return !sameGame() || phase === 'brief' ||
+    party.phase === 'play' && phase !== 'ready' && phase !== 'play'
+}
+
 function move(x, z, index = seat) {
-  if (!active() || phase === 'brief' || party.phase === 'brief') return
+  if (!active() || staleLocalInput() || party.phase === 'brief') return
   const local = inputs[index]
   if (games[party.round].horizontal) z = 0
   const scale = Math.max(1, Math.hypot(x, z))
@@ -1103,7 +1113,7 @@ function canRoll(index) {
 function press(key, choice = -1, index = seat, packet) {
   // Returning from a hidden tab can skip every countdown frame. Ignore
   // local gameplay taps until repaint, but keep serving connected pilots.
-  if (!active() || phase === 'brief' && localSeats().includes(index)) return
+  if (!active() || staleLocalInput() && localSeats().includes(index)) return
   if (usesTiming(party)) return forward(index, timing.capture(index, inputs[index], key))
   if (party.phase !== 'board' && party.phase !== 'play') return
   if (party.phase === 'play' && games[party.round].control === 'steer') return

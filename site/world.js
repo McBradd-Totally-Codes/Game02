@@ -481,7 +481,7 @@ export function drawWorld(canvas,state,localIndex=0) {
   // Keep close partners in depth order. A label between their rows can
   // otherwise look as if it belongs to the other pilot.
   const [first,second]=positions
-  const pair=(track||id==='putt'||id==='keel')&&state.local&&Math.abs(first.x-second.x)<1.5
+  const pair=(track||id==='putt')&&state.local&&Math.abs(first.x-second.x)<1.5
   const baseScale=sleds?(count>6?.52:count>4?.62:.78):inLane?Math.min(1,laneWidth(count)*.69):count>6?.89:1
   const floor=sleds?.09:id==='maze'?.035:0
   const tilt=id==='keel'?state.event.tilt:0

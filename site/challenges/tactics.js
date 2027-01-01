@@ -120,6 +120,12 @@ function startWave(s, wave, random) {
           const tier = e.lots.filter(lot => lot === low || lot === low + 1)
           return tier[random(s) < .92 ? 0 : 1]
         })
+      } else if (s.id === 'spore') {
+        // Protect a crop against habitual pickers. The only evidence is
+        // the last public reveal, never this plot's pending decisions.
+        const partners = e.beds.find(group => group.includes(i)).filter(j => j !== i)
+        const picked = wave && partners.some(j => last.shown[j] === 1)
+        bot.pick = bot.roll < (picked ? .74 : .24)
       }
     }
   })
@@ -190,7 +196,7 @@ function vote(s, inputs) {
     } else {
       const bot = e.private.bots[i]
       if (e.elapsed < bot.wait * 1.9) return
-      if (s.id === 'spore') pick = Number(bot.roll < .32)
+      if (s.id === 'spore') pick = Number(bot.pick)
       else pick = p.tickets && bot.bids.includes(e.lot) ? 0 : 1
     }
     if (s.id === 'auction' && !pick && !p.tickets) return

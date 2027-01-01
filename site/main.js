@@ -7,6 +7,7 @@ import { openRoom } from './net.js'
 import { games } from './catalog.js'
 import { challengeCue } from './challenges/index.js'
 import { saveShot } from './challenges/rescue.js'
+import { uncoupleNow } from './challenges/racing.js'
 import { mountBoard, results, stakes } from './board-ui.js'
 
 const $ = id => document.getElementById(id)
@@ -30,6 +31,7 @@ function challengeTurn(index) {
   if (party.phase !== 'play') return
   const e = party.event
   if (party.id === 'crater') return 'crater:' + e.wave + (e.cracked ? ':arm' : ':vent')
+  if (party.id === 'burrow' && e.dived && party.players[index].drill) return 'burrow:' + e.wave + ':dive'
   if (party.id === 'sling') return 'sling:' + e.wave + ':' + party.players[index].bursts
   if (party.id === 'quarry') return 'quarry:' + party.players[index].level
   if (party.id === 'hitch') return 'hitch:' + e.post
@@ -39,8 +41,9 @@ function challengeTurn(index) {
 
 // A new drill or cage must start from neutral, even with a held stick or
 // a delayed movement packet from the previous assignment.
-function resetBurrow(previousTurn) {
-  if (party.id !== 'burrow' || party.phase !== 'play' || previousTurn === challengeTurn(seat)) return
+const burrowWave = () => party.phase === 'play' && party.id === 'burrow' ? party.event.wave : null
+function resetBurrow(previousWave) {
+  if (burrowWave() == null || previousWave === burrowWave()) return
   controls.reset(true)
   for (const input of inputs) input.x = input.z = 0
 }
@@ -196,9 +199,9 @@ function connect(code = '') {
     onMessage(message, sender) {
       if (seat && message.type === 'start') start(message.state)
       else if (seat && active() && message.type === 'sync') {
-        const turn = challengeTurn(seat)
+        const wave = burrowWave()
         party = message.state
-        resetBurrow(turn)
+        resetBurrow(wave)
         if (!active()) paint()
       } else if (!seat && active() && message.type === 'input') {
         const remote = inputs[sender]
@@ -212,8 +215,8 @@ function connect(code = '') {
           return
         }
         const current = message.turn === challengeTurn(sender)
-        if (!current && party.id === 'burrow') return
-        remote.x = axis(message.x)
+        if (!current && party.id === 'burrow' && axis(message.x)) return
+        steerX(sender, axis(message.x))
         remote.z = axis(message.z)
         // Movement and releases remain valid even if the associated tap arrived late.
         if (current) {
@@ -468,7 +471,7 @@ function highlight(index) {
     case 'fault': return e.row >= 0 && e.col >= 0 && p.near === e.row * 2 + e.col
     case 'sling': return p.charge === 1
     case 'quarry': return p.near >= 0 && e.ledges[p.level][p.near].owner === -1
-    case 'hitch': return e.bell || e.heat + e.riders > e.limit
+    case 'hitch': return uncoupleNow(e)
     default: return false
   }
 }
@@ -578,11 +581,14 @@ function update() {
     sinceSync += tick
     for (let i = 0; i < inputs.length; i++) {
       if (party.phase !== 'play' && !canRoll(i)) pending[i].length = 0
-      if (pending[i].length) inputs[i][pending[i].shift().key] = true
+      if (pending[i].length) {
+        const { key, value = true } = pending[i].shift()
+        inputs[i][key] = value
+      }
     }
-    const turn = challengeTurn(seat)
+    const wave = burrowWave()
     stepParty(party, inputs, tick)
-    resetBurrow(turn)
+    resetBurrow(wave)
     // Flush before a fresh tap for the next wave can join the old queue.
     for (let i = 0; i < pending.length; i++) {
       const queue = pending[i]
@@ -612,6 +618,18 @@ requestAnimationFrame(frame)
 setInterval(() => { if (document.hidden && room) update() }, 100)
 window.addEventListener('resize', () => { if (party) paint() })
 
+// Once underground, steering becomes a single discrete nudge. Preserve
+// a press and release that arrive together, just like a pair of taps.
+function steerX(index, x) {
+  if (!seat && party.id === 'burrow' && party.phase === 'play' && party.event.dived && party.players[index].drill) {
+    const queue = pending[index]
+    const direction = value => Math.abs(value) > .2 ? Math.sign(value) : 0
+    if (queue.length < 5 && direction(x) !== direction(queue.at(-1)?.value ?? inputs[index].x)) {
+      queue.push({ key: 'x', value: x, turn: challengeTurn(index) })
+    }
+  } else inputs[index].x = x
+}
+
 function move(x, z, index = seat) {
   if (!active()) return
   const local = inputs[index]
@@ -619,8 +637,8 @@ function move(x, z, index = seat) {
   const scale = Math.max(1, Math.hypot(x, z))
   const nextX = Math.round(x / scale * 100) / 100
   const nextZ = Math.round(z / scale * 100) / 100
-  if (local.x === nextX && local.z === nextZ) return
-  local.x = nextX
+  if (local.x === nextX && local.z === nextZ && !pending[index].length) return
+  steerX(index, nextX)
   local.z = nextZ
   if (seat) room.send({ type: 'input', turn: challengeTurn(index), ...local })
 }
@@ -636,6 +654,7 @@ function canRoll(index) {
 
 function press(key, choice = -1, index = seat) {
   if (!active()) return
+  if (party.phase === 'play' && games[party.round].control === 'steer') return
   // Check both when the guest presses and when the host receives the tap.
   if (party.phase === 'play' && !attemptOpen(index, key)) return
   const local = inputs[index]

@@ -5,7 +5,7 @@ export const games = [
     id: 'crater', title: 'Crater Crown', goal: 'Crack the shell or save a shot for the arm!',
     action: 'Fire', control: 'move', unit: 'points', lane: false, color: 0xf76947,
     targets: [12, 12, 12, 12, 15, 18, 21, 24],
-    rule: 'One shot per wave. Two vent hits before halfway earn 1 each. The arm then pays 1, or 2 if you helped open a past vent. Hit the arm in three waves for 1 extra per contributor.'
+    rule: 'One shot per wave. Two vent hits before halfway earn 1 point each. The arm then pays 1, or 2 if you helped open a past vent. Hit the arm in three waves for 1 extra per contributor.'
   },
   {
     id: 'spark', title: 'Spark Chain', goal: 'Meet your partner and pass the spark!',
@@ -200,8 +200,10 @@ function start(s, wave, random) {
     }
   }
   if (s.id === 'keel') {
-    e.ore = (wave ? -Math.sign(e.ore) : random(s) < .5 ? -1 : 1) * (1.95 + random(s) * 1.1)
-    e.target = -e.ore
+    const side = wave ? -Math.sign(e.ore) : random(s) < .5 ? -1 : 1
+    e.target = -side * (1.95 + random(s) * 1.1)
+    if (!wave) e.ore = -e.target
+    e.origin = e.ore
     e.stable = 0
     s.players.forEach((p, i) => {
       p.x = p.vx = p.angle = 0
@@ -218,7 +220,12 @@ function start(s, wave, random) {
 }
 
 export function setup(s, random = seeded) {
-  s.event = { angle: random(s) * turn, broken: 0 }
+  s.event = {}
+  if (s.id === 'crater' || s.id === 'lasso') s.event.angle = random(s) * turn
+  if (s.id === 'crater') {
+    s.event.broken = 0
+    s.event.first = Math.floor(random(s) * s.humans)
+  }
   s.players.forEach((p, i) => {
     Object.assign(p, radial(3.65, turn * i / s.players.length))
     p.angle = Math.atan2(-p.x, -p.z)
@@ -300,6 +307,10 @@ export function step(s, inputs, dt, random = seeded) {
     if (!e.cracked && time >= 1.75 - 1e-8) e.failed = true
   }
   if (s.id === 'spark') pass(s, actions, dt)
+  if (s.id === 'keel') {
+    const t = Math.min(1, time / .16)
+    e.ore = e.origin * (1 - t) - e.target * t
+  }
   if (s.id === 'lasso') lagoon(s, actions, time)
   ready(s)
   if (s.id === 'keel') e.stable = e.level ? e.stable + dt : 0
@@ -316,7 +327,8 @@ export function saveShot(s, i) {
   if (e.cracked || e.failed || s.players[i].used || i >= s.humans) return false
   if (s.humans === 1) return e.wave % 2 === 0
   const count = s.humans < s.players.length ? 1 : 2
-  return (i - e.wave * count + s.humans * 2) % s.humans >= count
+  const first = (e.first + e.wave * count) % s.humans
+  return (i - first + s.humans) % s.humans >= count
 }
 
 export function cue(s, seat, shared) {

@@ -7,7 +7,8 @@ import { familyFor } from '../site/challenges/index.js'
 async function steer(page, touch, target = challengeTarget) {
   const session = touch && await page.context().newCDPSession(page)
   const drag = (type, touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
-  if (touch) await drag('touchStart', [{ x: 80, y: 320 }])
+  const y = Math.min(320, page.viewportSize().height / 2)
+  if (touch) await drag('touchStart', [{ x: 80, y }])
   try {
     const deadline = Date.now() + 8000
     while (Date.now() < deadline) {
@@ -23,7 +24,7 @@ async function steer(page, touch, target = challengeTarget) {
       const arrived = goal.arrived ?? distance < .7
       const x = dx / speed, z = dz / speed
       if (arrived) return
-      if (touch) await drag('touchMove', [{ x: 80 + x * 34, y: 320 + z * 34 }])
+      if (touch) await drag('touchMove', [{ x: 80 + x * 34, y: y + z * 34 }])
       else await page.evaluate(axes => { testPad.axes = axes }, [x, z])
     }
     assert.fail('Pilot did not reach the target')
@@ -132,7 +133,7 @@ function actions(page, touch, { press, mode }) {
   }
 }
 
-export async function challenges(page, touch, helpers, families = ['brain', 'flight', 'crew', 'clash'], play = playChallenge) {
+export async function challenges(page, touch, helpers, families = ['brain', 'flight', 'crew', 'clash'], play = playChallenge, replay) {
   const pick = selector => touch ? page.tap(selector) : page.click(selector)
   await pick('#practice')
   const action = actions(page, touch, helpers)
@@ -153,8 +154,10 @@ export async function challenges(page, touch, helpers, families = ['brain', 'fli
       await helpers.practice(page, game.id, touch)
       await helpers.prompt(page, '#cue', /\w/)
       const controls = { move: ',#moveHint,#action', steer: ',#moveHint', tap: ',#action', choice: ',#action,#alt' }
-      await helpers.fit(page, game.id, '#scores,#exit,#mute,#clock,#team,#cue' + controls[game.control])
-      await play(page, touch, game, { ...helpers, action, steer })
+      const hud = '#scores,#exit,#mute,#clock,#team,#cue' + controls[game.control]
+      await helpers.fit(page, game.id, hud)
+      const inputs = { ...helpers, action, steer, pick, hud }
+      await play(page, touch, game, inputs)
       await checkScore(page, touch, game)
       if (game.id === 'mirror') {
         await page.locator('#again').waitFor({ timeout: 20_000 })
@@ -165,7 +168,8 @@ export async function challenges(page, touch, helpers, families = ['brain', 'fli
         await helpers.play(page, game.id)
         assert.deepEqual(await page.locator('#scores b').allTextContents(), ['0', '0', '0', '0'])
       }
-      await pick('#exit')
+      if (replay) await replay(page, touch, game, inputs)
+      else await pick('#exit')
       await page.locator('#practiceGuide').waitFor()
       assert.equal(await page.getAttribute(filter, 'aria-pressed'), 'true')
       assert.equal(await page.textContent('[data-practice-round][aria-pressed=true]'), game.title)

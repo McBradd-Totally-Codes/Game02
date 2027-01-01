@@ -1,4 +1,4 @@
-import { shotRadius, passRadius, stakeRadius } from './rescue.js'
+import { shotRadius, passRadius, stakeRadius, saveShot } from './rescue.js'
 
 const gold=0xffd739,mint=0x5fffac,rose=0xff4868,ice=0x64f7ff
 const sides=[-1,1]
@@ -39,21 +39,32 @@ function sight(root,r,{build,group,dark,glow,white,tau}){
   }
 }
 
-function numberBadge(root,i,T){
+function badge(root,T,text,side=0,color){
   const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=128
+  canvas.width=side?256:128
+  canvas.height=128
   const c=canvas.getContext('2d')
-  c.fillStyle='#ffe261'
-  c.strokeStyle='#101831'
-  c.lineWidth=10
   c.beginPath()
-  c.arc(64,64,58,0,2*Math.PI)
+  if(side){
+    c.fillStyle=color
+    c.roundRect(side<0?0:28,5,228,118,46)
+    c.moveTo(128-92*side,27)
+    c.lineTo(128-128*side,64)
+    c.lineTo(128-92*side,101)
+  }else{
+    c.fillStyle='#ffe261'
+    c.arc(64,64,58,0,2*Math.PI)
+  }
   c.fill()
-  c.stroke()
-  c.font='1000 104px system-ui'
-  c.fillStyle=c.strokeStyle
+  if(!side){
+    c.strokeStyle='#101831'
+    c.lineWidth=10
+    c.stroke()
+  }
+  c.font=side?'1000 91px system-ui':'1000 104px system-ui'
+  c.fillStyle=side?'white':'#101831'
   c.textAlign='center'
-  c.fillText(i+1,64,101)
+  c.fillText(text,side?128+14*side:64,side?96:101,208)
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
   const tag=new T.Sprite(new T.SpriteMaterial({map,depthTest:false,depthWrite:false}))
@@ -86,7 +97,7 @@ function spark(root,seats,kit){
     }
     ball(gold,0,.46,0,.413,.266,.413)
   })
-  const tags=hue.slice(0,seats).map((_,i)=>numberBadge(root,i,T))
+  const tags=hue.slice(0,seats).map((_,i)=>badge(root,T,i+1))
   const pairs=Array.from({length:Math.floor(seats/2)},()=>{
     const line=build(root,({box})=>box(white,0,0,.5,.114,.074,1),glow.clone())
     const arrow=build(root,({box})=>{
@@ -131,8 +142,8 @@ function spark(root,seats,kit){
       // Lift the arc toward the camera too, so the spark clears the
       // pilot rigs without drifting away from their hands on screen.
       const f=link.success?1-link.flight/.35:0,arc=Math.sin(Math.PI*f)
-      const side=dx>=0?1:-1
-      const x=a.x+dx*f+.49*side*(1-2*f)*(Math.abs(dx)<1.5?-1:1)
+      const side=Math.cos((link.from+.5)*step)>=0?1:-1
+      const x=a.x+dx*f-.49*side*(1-2*f)
       const z=a.z+dz*f+.24
       orb.position.set(x,.39+1.4*arc+2.5*frame.pitch,z+2.5*frame.lift)
       orb.rotation.set(-.71,0,t*2)
@@ -149,7 +160,7 @@ function spark(root,seats,kit){
     })
     tags.forEach((tag,i)=>{
       const p=s.players[i]
-      tag.visible=!p.used&&!local(s,i,seat)&&local(s,p.partner,seat)&&p.partner>=0
+      tag.visible=!p.used&&p.partner>=0&&!local(s,i,seat)&&local(s,p.partner,seat)
       if(!tag.visible)return
       const size=Math.max(.83,23/frame.unit)
       placeLabel(frame,tag,p.x,1.2,p.z-.16,size,size,p.y,[s.players[p.partner]])
@@ -217,6 +228,10 @@ function keel(root,{T,build,group,glow,white,dark}){
     ball(white,0,0,.554,.328)
   },glow.clone())
   const hold=build(gauge,({box})=>box(mint,0,-.416,.378,4.78,.093,.119),glow)
+  // Pilots line up in a single file on the neutral stripe. Point in from
+  // the sides to keep every face and the entire gauge clear.
+  const tags=['YOU','P1','P2'].map((text,i)=>sides.map(side=>
+    badge(root,T,text,side,['#142043','#125774','#ad361f'][i])))
   return (s,t,seat,frame)=>{
     const e=s.event
     deck.rotation.z=e.tilt
@@ -226,7 +241,20 @@ function keel(root,{T,build,group,glow,white,dark}){
     bubble.position.x=e.tilt*54/Math.PI
     bubble.material.color.setHex(e.level?mint:gold)
     hold.scale.x=Math.min(1,Math.max(.001,e.stable/.4))
-    frame.labels.push({center:0,level:.54*frame.lift-4.58*frame.pitch,w:8.43,h:.97})
+    const size=Math.max(19/frame.unit,Math.min(.68,38/frame.unit))
+    tags.forEach((pair,i)=>{
+      const index=i?i-1:seat,p=s.players[index]
+      const other=s.players[1-index]
+      const side=i&&p.x!==other.x?Math.sign(p.x-other.x):
+        Math.abs(p.x)<1?Math.sign(e.target)*(i===2?-1:1):-Math.sign(p.x)
+      pair.forEach((tag,j)=>{
+        tag.visible=!!s.local===!!i&&side===sides[j]
+        if(!tag.visible)return
+        frame.pilots[index]={x:p.x,y:p.y,z:p.z,noMarker:true}
+        tag.position.set(p.x+side*(size+.46),p.y+.76,p.z)
+        tag.scale.set(2*size,size,1)
+      })
+    })
   }
 }
 
@@ -319,10 +347,10 @@ function crater(root,seats,kit){
     eyes.scale.y=e.smash?.76:1
     drill.rotation.y=t*(e.cracked?4:10)
     vent.material.color.setHex(e.failed||e.cracked?0x71617c:white)
-    reserve.visible=!e.cracked&&!e.failed&&s.humans===1&&!s.players[0].used&&e.wave%2===0
+    reserve.visible=saveShot(s,seat)||s.local&&saveShot(s,1)
     arm.material.color.setHex(e.cracked?ice:reserve.visible?0x9affff:0x7ca2c1)
     const target=e.cracked?e.arm:e.vent
-    const ready=s.players.some((p,i)=>local(s,i,seat)&&p.ready)
+    const ready=s.players.some((p,i)=>local(s,i,seat)&&p.ready&&!saveShot(s,i))
     aim(!e.failed&&target,ready?mint:e.cracked?ice:gold,t)
     frame.labels.push({center:target.x,level:.84*frame.lift-target.z*frame.pitch,w:1.1,h:1.05})
     shots.forEach(({line,flash},i)=>{
@@ -395,8 +423,9 @@ function lagoon(root,seats,kit){
     },glow.clone())
     return {buoy,edge}
   })
-  return (s,t,seat)=>{
+  return (s,t,seat,frame)=>{
     const e=s.event,{x,z}=e.fish
+    frame.labels.push({center:x,level:.92*frame.lift-z*frame.pitch,w:1.44,h:1.4})
     const ready=s.players.some((p,i)=>local(s,i,seat)&&p.ready)
     reef(!e.done&&e.fish,ready?mint:gold,t)
     fish.position.set(x,.92+.09*Math.sin(5*t),z)

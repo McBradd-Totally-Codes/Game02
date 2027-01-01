@@ -12,6 +12,12 @@ export function props(root,id,seats,kit){
     // The world rig and the number tag follow the same moving support.
     // Place the local tag first, then fit opponents around occupied spots.
     const occupied=[]
+    if(id==='sling'||id==='quarry')frame.pilots.forEach(({x,y,z,scale},i)=>{
+      if(!local(s,i,seat))return
+      const level=y*frame.lift-z*frame.pitch
+      occupied.push({x,y:level+scale*frame.lift,w:scale*1.36,h:scale*1.18})
+      if(id==='sling')occupied.push({x,y:level-scale*frame.pitch*1.16-.1,w:1.9,h:.36})
+    })
     for(const mine of [true,false])s.players.forEach((p,i)=>{
       if(local(s,i,seat)!==mine)return
       const v=frame.pilots[i]
@@ -132,13 +138,16 @@ function freight(root,seats,{T,build,group,white,dark,glow}){
     box(dark,0,0,0,4.29,.1,.8)
   })
   const liftSign=sign(root,T), rampSign=sign(root,T)
+  const countdown=build(root,({box})=>box(gold,0,high+.033,-2.991,9.83,.074,.182),glow)
   return (s,t,seat,f)=>{
     const e=s.event, open=e.phase==='reveal'
     const elapsed=open?Math.max(0,e.age-1):0
+    countdown.visible=!open
+    countdown.scale.x=Math.max(.001,1-e.age)
     const drop=open?s.players.find(p=>p.choice===0)?.progress||0:0
     const strain=e.sunk?Math.sin(drop*Math.PI):0
     const bounce=drop===0?.042*Math.sin(t*5):0
-    const y=high*(1-drop)-strain*.86+bounce, z=-1.72+drop*4.59
+    const y=high*(1-drop)-strain*.86+bounce, z=-1.72+drop*4.45
     lift.position.set(left,y,z)
     springs.position.set(left,-.97,z+.91)
     springs.scale.y=Math.max(.06,y+.72)
@@ -363,7 +372,12 @@ function hitch(root,seats,{T,build,group,white,dark,glow,hue}){
       box(0x403f84,0,-.109,3.96*s,10.87,.336,1.72)
       box(aqua,0,.064,4.705*s,10.66,.071,.12)
       box(0x68c4ff,0,.008,.78*s,11.57,.186,.163)
-      for(let j=0;j<7;j++)add(rock,0x58418e,row(j,7,1.7),-.36,s*(1.67+.69*Math.sin(j*3.4)),.5,.32,.68,0,j)
+      for(let j=0;j<7;j++)add(rock,0x58418e,row(j,7,1.7),-.51,s*(1.37+.26*Math.sin(j*3.4)),.49,.29,.44,0,j)
+      for(let j=0;j<Math.ceil(seats/2);j++){
+        const x=row(j,Math.ceil(seats/2),2.34)
+        box(ink,x,.07,3.91*s,1.58,.066,1.24)
+        for(const side of sides)box(0x84e5f6,x+.61*side,.112,3.91*s,.093,.036,.77)
+      }
     }
   })
   const ties=Array.from({length:13},()=>build(root,({box})=>{
@@ -391,7 +405,7 @@ function hitch(root,seats,{T,build,group,white,dark,glow,hue}){
   const steam=build(engine,({ball})=>{
     for(let j=0;j<10;j++)ball(j%2?white:0xffc288,Math.sin(j*6.92),.21*j,Math.cos(j)*1.27,.325+.125*Math.sin(j))
   })
-  const meter=group(root,0,.151,-2.16)
+  const meter=group(root,0,.151,-2.6)
   build(meter,({box})=>{
     box(ink,0,0,0,10.83,.66,.16)
     for(let j=-1;j<=1;j++)box(0x595589,2.54*j,0,.1,.066,.5,.067)
@@ -399,6 +413,16 @@ function hitch(root,seats,{T,build,group,white,dark,glow,hue}){
   })
   const heat=build(meter,({box})=>box(0xff8736,.5,0,.178,1,.45,.112),glow)
   const next=build(meter,({box})=>box(white,.5,0,.18,1,.461,.114),glow.clone())
+  // The seven lamps show distance. The next one fills on the same clock
+  // that decides whether tapping can still free a passenger before the post.
+  const posts=Array.from({length:7},(_,i)=>{
+    const x=row(i,7,1.4)
+    const point=build(root,({box})=>box(dark,0,0,0,1.35,.14,.68))
+    point.position.set(x,-.248,2.16)
+    const fill=build(point,({box})=>box(white,.5,.087,0,1,.056,.416),glow.clone())
+    fill.position.x=-.57
+    return fill
+  })
   const label=sign(root,T)
   const cars=hue.slice(0,seats).map(color=>{
     const car=build(root,({box,ball})=>{
@@ -417,8 +441,9 @@ function hitch(root,seats,{T,build,group,white,dark,glow,hue}){
     return {car,pod}
   })
   return (s,t,seat,f)=>{
-    const e=s.event, danger=e.heat+e.riders>e.limit
-    ties.forEach((tie,i)=>tie.position.x=5.52-(.856*i+e.time*3.69)%11.128)
+    const e=s.event, danger=!e.bell&&e.heat+e.riders>e.limit
+    const travel=e.post+(e.bell?0:e.progress)
+    ties.forEach((tie,i)=>tie.position.x=5.52-(.856*i+travel*6.848)%11.128)
     engine.position.y=.68+.073*Math.sin(14*t)
     engine.rotation.z=e.vent?-.185:.036*Math.sin(6*t)
     flame.visible=!e.vent&&!e.bell
@@ -428,12 +453,19 @@ function hitch(root,seats,{T,build,group,white,dark,glow,hue}){
     meter.rotation.x=-Math.asin(f.pitch)
     heat.position.x=-5.08
     heat.scale.x=Math.max(.001,e.heat/e.limit*10.16)
-    next.position.x=heat.position.x+heat.scale.x
+    // Flash the end of the gauge on overflow instead of drawing beyond it.
+    next.position.x=heat.position.x+Math.min(9.72,heat.scale.x)
     next.visible=!e.bell&&!e.vent&&e.riders>0
-    next.scale.x=e.riders/e.limit*10.16
-    next.material.color.setHex(danger?red:mint)
+    next.scale.x=Math.min(5.08-next.position.x,e.riders/e.limit*10.16)
+    next.material.color.setHex(danger?(Math.sin(t*11)>.5?white:red):mint)
+    posts.forEach((fill,i)=>{
+      fill.visible=i<=e.post
+      fill.scale.x=1.14*(i<e.post?1:Math.max(.001,e.progress))
+      fill.material.color.setHex(i<e.post?mint:danger||e.vent?red:gold)
+    })
     const h=Math.max(.78,17/f.unit)
-    label(f,e.vent?'Vented!':e.bell?'Bell!':('Post '+e.post+'/7'),.02,-2.11*f.pitch,h,danger?red:gold)
+    label(f,e.vent?'Vented!':e.bell?'Bell!':('Post '+e.post+'/7'),0,
+      Math.max(f.floor+h/2,-5.25*f.pitch-h/2),h,e.vent||danger?red:gold)
     s.players.forEach((p,i)=>{
       const {car,pod}=cars[i]
       const x=-1.26+row(i,seats,8.43/seats), r=Math.min(1.38,7.86/seats)

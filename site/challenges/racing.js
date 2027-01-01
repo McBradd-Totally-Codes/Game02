@@ -67,11 +67,13 @@ export function setup(s, random = seeded) {
   }
   if (s.id === 'hitch') {
     Object.assign(e, { post: 0, heat: 0, limit: 4 * n, riders: n, vent: false, bell: false, progress: 0 })
+    // Early exits at posts 2, 3 and 4 leave exactly enough heat for a
+    // solo rider to make the bell. Other crews may instead force a vent.
+    const early = s.humans === 1 && random(s) < .25
     s.players.forEach((p, seat) => {
-      // One wildcard can bail early or gamble that the other riders leave.
       const wild = seat === s.humans + 1
-      const cautious = wild && random(s) < .65
-      Object.assign(p, { riding: true, leftAt: -1, wait: .28 + random(s) * .34, cautious, risk: wild && !cautious })
+      const bail = early ? seat + 1 : wild && random(s) < .65 ? 3 : 7
+      Object.assign(p, { riding: true, leftAt: -1, wait: .28 + random(s) * .34, bail, risk: wild && bail === 7 })
     })
   }
 }
@@ -142,11 +144,15 @@ function wake(s, p, inLane) {
 }
 
 function slingBot(s, p, dt, random) {
-  if (p.stun || p.burst) return {}
+  if (p.stun) return {}
+  // Pull out of a crowded center lane for the pass, so a pilot cannot
+  // keep drafting the whole field by simply sitting in the middle.
+  if (p.burst) return { x: p.flank }
   p.wait -= dt
   if (p.wait > 0) return {}
   if (p.charge === 1) {
     p.wait = .24 + .55 * random(s)
+    p.flank = Math.abs(p.x) < 1.5 ? (random(s) < .5 ? -1 : 1) : 0
     return { action: true }
   }
   const leader = s.players[p.wake < 0 ? wake(s, p, false) : p.wake]
@@ -272,6 +278,10 @@ function quarry(s, inputs, dt, random) {
   }
 }
 
+export function uncoupleNow(e) {
+  return e.bell || e.heat + e.riders > e.limit && (e.heat === e.limit || e.progress >= .65)
+}
+
 function hitch(s, inputs) {
   const e = s.event
   if (e.vent) return
@@ -281,7 +291,7 @@ function hitch(s, inputs) {
     if (!p.riding) return
     const jump = i < s.humans ? inputs[i]?.action :
       e.bell ? e.time >= 13 + p.wait * .7 :
-        e.progress >= p.wait && (danger && !p.risk || p.cautious && e.post >= 3)
+        e.progress >= p.wait && (danger && !p.risk || e.post >= p.bail)
     if (!jump) return
     award(p, e.post + 1)
     p.shield = .6
@@ -350,8 +360,8 @@ export function cue(s, seat, shared) {
   if (s.id === 'hitch') {
     if (!me.riding && !(shared && s.players[1].riding)) return status(p => p.score ? '+' + p.score : 'Vented')
     if (e.bell) return 'Bell! Uncouple!'
-    if (e.heat < e.limit && e.heat + e.riders > e.limit && e.progress < .65) return 'Watch riders!'
-    if (e.heat + e.riders > e.limit) return 'Too hot! Uncouple!'
+    if (uncoupleNow(e)) return 'Too hot! Uncouple!'
+    if (e.heat + e.riders > e.limit) return 'Watch riders!'
     return 'Heat ' + e.heat + '/' + e.limit + ' · +' + e.riders
   }
   return ''

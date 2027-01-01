@@ -1,6 +1,6 @@
 # Chibinauts! Party Patrol
 
-[Play](https://mcbradd-totally-codes.github.io/Game02/) · [Sprint 10](https://github.com/McBradd-Totally-Codes/Game02/milestone/10) · [Backlog](https://github.com/McBradd-Totally-Codes/Game02/issues)
+[Play](https://mcbradd-totally-codes.github.io/Game02/) · [Sprint 11](https://github.com/McBradd-Totally-Codes/Game02/milestone/11) · [Backlog](https://github.com/McBradd-Totally-Codes/Game02/issues)
 
 Explore one planet with up to eight people. Roll your own die, choose a path at each fork and play a different minigame after every turn. Work together to fuel the rocket while racing for Mission VIP.
 
@@ -12,11 +12,11 @@ Bots bring smaller groups up to four characters. Cat, Rabbit, Fox and Bear make 
 
 ## Practice
 
-Choose **Practice** from the main menu. Browse all 45 minigames in the grid or filter by **Brain**, **Flight**, **Crew**, **Clash**, **Survival**, **Sport**, **Puzzle** or **Classics**. Select a game to see its rules, scoring and controls. Choose **Play** for a 14-second round against three bots. Practice skips the board and keeps scores separate from your voyage. After the round, choose **Replay** to try again or **Practice** to return to the guide.
+Choose **Practice** from the main menu. Browse all 57 minigames in the grid or filter by **Brain**, **Flight**, **Crew**, **Clash**, **Survival**, **Sport**, **Puzzle**, **Rescue**, **Tactics**, **Racing** or **Classics**. Select a game to see its rules, scoring and controls. Choose **Play** for a 14-second round against three bots. Practice skips the board and keeps scores separate from your voyage. After the round, choose **Replay** to try again or **Practice** to return to the guide.
 
 ## How to play
 
-Choose a tour in **Board rules** before playing solo, sharing a keyboard or hosting. Guests use the host's tour. Each turn ends in a different 14-second minigame. Orbit, Charted and Wingmates run for 45 turns and use every minigame once. Flash picks five different games from the same lineup. The turn counter and fuel target adjust to your tour.
+Choose a tour in **Board rules** before playing solo, sharing a keyboard or hosting. Guests use the host's tour. Each turn ends in a different 14-second minigame. Orbit, Charted and Wingmates run for 57 turns and use every minigame once. Flash picks five different games from the same lineup. The turn counter and fuel target adjust to your tour.
 
 | Tour | What changes |
 | --- | --- |
@@ -27,7 +27,7 @@ Choose a tour in **Board rules** before playing solo, sharing a keyboard or host
 
 Everyone starts by choosing a drop zone. **A · Palm Bay** puts Pip on your path and the first core four steps away. **B · Reef Cut** puts the core two steps away with a risk of sliding back. The crew uncovers the map as it travels.
 
-Use the controls shown on screen. In solo, practice and online play, the hints follow the input you use. Choose **Same device** for two players sharing a keyboard. In Glacier Run, Sentry Shift and Solar Saves, move only left or right. Use A and D for Cat and the left and right arrows for Rabbit.
+Use the controls shown on screen. In solo, practice and online play, the hints follow the input you use. Choose **Same device** for two players sharing a keyboard. In Glacier Run, Sentry Shift, Solar Saves, Keel Keepers, Burrow Ambush and Slipstream Sling, move only left or right. Use A and D for Cat and the left and right arrows for Rabbit.
 
 | Input | Drop, fork, stop or vote | Roll | Move or steer | Primary action | Alternate action |
 | --- | --- | --- | --- | --- | --- |
@@ -40,7 +40,7 @@ Use the controls shown on screen. In solo, practice and online play, the hints f
 
 On a keyboard, use the arrows or Tab to navigate menus, Enter to select and Esc to go back. On a gamepad, use the left stick or D-pad, A to select and B to go back. To enter a room code with a gamepad, move up or down to change a letter, left or right to move between letters and press A to join.
 
-Roll one to six spaces. Pilots move together one step at a time. At each fork, compare the stops and projected landing or next fork. Higher initiative goes first on the same step. Tied initiative uses rotating seat order. Select **Map** (G or D-pad up) during board play to inspect spaces, standings and order.
+Roll one to six spaces. Pilots move together one step at a time. At each fork, compare the stops and projected landing or next fork. Higher initiative goes first on the same step. Tied initiative uses rotating seat order. Select **Map** (G or D-pad up) during board play to inspect spaces, standings and order. Scroll below the planet for the upcoming game's rules, scoring and controls. Charted shows both options before the vote and the chosen game once the votes are in.
 
 **Gear** cycles through your pack and back to a normal roll. Use Enter, F for P1, Shift for P2, B on a controller or the Gear button. Roll to commit. Dial chooses the die face, Twin adds another die, Guard blocks one slip, flare, raid or trap, Magnet takes up to six credits from a leading rival, and Snare traps your current spot. Pass striped stalls to buy items before the last turn. Carry up to three.
 
@@ -52,11 +52,11 @@ One pilot must pass the rocket and the crew must fill the tank by the last turn.
 
 | Human players | Orbit, Charted or Wingmates | Flash |
 | --- | --- | --- |
-| 1-4 | 82 fuel | 10 fuel |
-| 5 | 90 fuel | 10 fuel |
-| 6 | 98 fuel | 11 fuel |
-| 7 | 106 fuel | 12 fuel |
-| 8 | 115 fuel | 13 fuel |
+| 1-4 | 104 fuel | 10 fuel |
+| 5 | 114 fuel | 10 fuel |
+| 6 | 124 fuel | 11 fuel |
+| 7 | 135 fuel | 12 fuel |
+| 8 | 145 fuel | 13 fuel |
 
 ### Win Mission VIP
 
@@ -83,10 +83,15 @@ Use the primary action for the first option and the alternate action for the sec
 | Pipe Pivot | Left | Right |
 | Fusion Drop | Left | Right |
 | Star Twins | Match | Odd |
+| Scrap Auction | Bid | Pass |
+| Spore Pact | Seed | Pick |
+| Freight Falls | Lift | Ramp |
 
 Follow the prompts to alternate actions in Balloon Blast and Moon Groove. In Echo Code, the same symbol can appear twice in a row. Orbit Rally and Star Sketch move automatically. Steer toward the highlighted target. On a shared keyboard, cyan marks Cat's next target, coral marks Rabbit's and gold means both are aiming for the same spot.
 
 ## Minigames
+
+The highest score wins each round. Tied leaders share the win. In Freight Falls, the fastest finishers earn the biggest bonus.
 
 - **Star Scramble** awards one point per gold star. Dash into rivals to bump them away. The team target scales with the number of human players.
 - **Laser Leap** awards one point per successful jump over the sweeping beam. A hit briefly stuns you.
@@ -138,27 +143,44 @@ Follow the prompts to alternate actions in Balloon Blast and Moon Groove. In Ech
 - **Star Twins** asks you to compare the two star patterns. Choose Match if the right pattern mirrors the left across the center line. Choose Odd if a star moved. Each correct choice earns one point.
 - **Gate Run** lets you steer through three mazes. Tap Dash on straight paths. Reach the glowing star at each exit for one point before the maze changes.
 
+- **Crater Crown** gives you one shot per wave. Fire in the striped rear ring before halfway with another pilot to crack the shell for one point each. Save your shot for the glowing ring around the exposed repair arm. A hit earns one point, or two if you helped crack the shell in an earlier wave. Hit the arm in three waves to give every contributor one extra point.
+- **Spark Chain** asks you to move together with your highlighted partner. If you hold the spark, tap Pass when close. Both pilots score one point for a successful handoff. You have one try per beat. Partners change each beat and one pilot rests in odd crews.
+- **Keel Keepers** asks you to steer opposite the sliding block. Keep the deck within eight degrees of level for the last 0.4 seconds before the bell to earn one point. Too much weight tips the deck the other way.
+- **Lasso Lagoon** lets you tap Stake once inside the reef ring each wave. Place at least three distinct corners as a crew. If the fish is strictly inside the rope at the horn, each corner earns its pilot two points. Buoys along a side earn nothing.
+
+- **Fault Finder** lets you light a row or column by stepping on its scanner. Both clues appear after two seconds. Tap Probe once beside the battery where the rails cross before the three-second reveal for two points, plus one if you scanned early.
+- **Scrap Auction** gives you two tickets for four lots. Bid to spend a ticket or Pass to save it. Bidders split the lot's points equally, rounding down to at least one point each.
+- **Spore Pact** gives you a new group each wave. Choose in secret. Choose Seed for two points each if everyone plants. A lone picker takes three points and the growers get zero. Multiple picks or a missing vote spoil the crop.
+- **Burrow Ambush** alternates drill and cage roles. Steer to a hill each wave. Idle pilots sit out. Drills dive after two seconds and can steer once more to move one hill unseen. Cages snap at three seconds. Earn one point for escaping or catching a drill.
+
+- **Freight Falls** gives you one second to choose each route. The ramp takes 1.8 seconds. The lift takes 1.2 seconds, or 2.4 if more than half ride. Score one point per trip. Finish all four for a bonus equal to the number of pilots minus the number of finishers with faster times. Tied times share a rank.
+- **Slipstream Sling** asks you to steer into a wake for 0.7 seconds, then tap Burst when charged. An early tap stalls you. Pass up to two rivals per burst and stay ahead for 0.3 seconds to earn one point each. The pack reverses halfway through the round.
+- **Switchback Quarry** lets you move to a seam and tap Cut once per ledge or follow a rival. Climb a stair for one point. Earn one extra point the first time another pilot uses your stair.
+- **Rocket Hitch** adds one heat per rider at each post. Watch the next heat increase. Tap Uncouple for one point plus the posts passed. Riders score zero if heat exceeds the limit. Reach the finish and tap at the bell for eight points.
+
 ## Try it out
 
 Choose **Practice** and select Echo Code. Read the rules, then switch from mouse to keyboard and check that the controls change. Play a round and compare your score with the number of symbols you entered correctly. Choose **Replay** and check that the scores reset.
 
-On a phone, choose **Brain** in Practice and check that the grid shows four games. Select Nova Count and check that the rules and Play button are reachable. Tap Lower on the left or Higher on the right. Check that each correct answer adds one point. Return to Practice and choose **All** to check that all 45 games are available.
+On a phone, choose **Brain** in Practice and check that the grid shows four games. Select Nova Count and check that the rules and Play button are reachable. Tap Lower on the left or Higher on the right. Check that each correct answer adds one point. Return to Practice and choose **All** to check that all 57 games are available.
 
 In Practice, check that **Survival**, **Sport** and **Puzzle** each show four games. In Pulse Tide, miss a jump and check that you return for the next heat. In Gale Disc, check that a shorter throw leaves your score unchanged. In Fusion Drop, choose the stack that starts a chain and count one point per merge. Replay each game and check that the score resets.
 
-Start solo and choose Palm Bay. Roll, watch your pilot move, then play the first minigame. Check your points and the team's fuel on the standings screen. Confirm the next turn starts from your last landing. Try the same sequence on a phone.
+In Practice, check that **Rescue**, **Tactics** and **Racing** each show four games. In Fault Finder, scan early and probe the battery where the rails cross for three points. In Scrap Auction, bid twice and check that you run out of tickets. In Rocket Hitch, uncouple before the first post for one point. Replay and check that your score resets.
+
+Start solo and choose Palm Bay. Open Map and check the upcoming game's rules and controls. Close Map, roll, watch your pilot move, then play the first minigame. Check your points and the team's fuel on the standings screen. Confirm the next turn starts from your last landing. Try the same sequence on a phone.
 
 To test a shared keyboard, choose **Same device**. Press A for Cat and 9 for Rabbit. Check that they land at different drop zones. Press Space and Enter to roll their dice separately. When a pilot reaches a fork, choose a path with that pilot's keys.
 
 To test **Flash**, check the five-turn counter and starting core. Play all five games, then compare the final standings and choose **Rematch**.
 
-To test a full room, choose Orbit and invite seven guests. Wait for **8/8 players** before starting. Check eight independent rolls, play all 45 games and compare the final fuel and VIP standings across devices. Choose **Rematch** on all eight devices and confirm everyone returns to the drop zones together.
+To test a full room, choose Orbit and invite seven guests. Wait for **8/8 players** before starting. Check eight independent rolls, play all 57 games and compare the final fuel and VIP standings across devices. Choose **Rematch** on all eight devices and confirm everyone returns to the drop zones together.
 
 ## Development
 
 Run `python -m http.server 8000 --directory site` and open http://localhost:8000/. Use relative URLs so assets work under /Game02/.
 
-Run `node tests/games.mjs` to simulate all 45 games with one to eight people and a shared keyboard. Check bot fill, scoring, routes, timeouts and rematches.
+Run `node tests/games.mjs` to simulate all 57 games with one to eight people and a shared keyboard. Check bot fill, scoring, routes, timeouts and rematches.
 
 Run `node tests/circuit.mjs` for board decisions and tour variations.
 
@@ -168,13 +190,17 @@ Run `node tests/brain.mjs` to check memory, tracking, counting and arrow choices
 
 Run `node tests/flight.mjs`, `node tests/teamwork.mjs` and `node tests/clash.mjs` to check the Flight, Crew and Clash games across crew sizes.
 
-Run `node tests/survival.mjs`, `node tests/sport.mjs` and `node tests/puzzle.mjs` to check the twelve new games.
+Run `node tests/survival.mjs`, `node tests/sport.mjs` and `node tests/puzzle.mjs` to check the Survival, Sport and Puzzle games.
 
-Run `node tests/private-votes.mjs` to verify that Nova Count and Signal Bloom keep answers private until the reveal.
+Run `node tests/rescue.mjs`, `node tests/tactics.mjs` and `node tests/racing.mjs` to check the twelve expedition games.
+
+Run `node tests/private-votes.mjs` to check that hidden choices stay private until the reveal, including Tactics picks and Freight Falls routes.
 
 With Playwright and Chromium installed, run `node tests/board.mjs http://localhost:8000/` for desktop and touch checks across all tours, including map inspection, gear, forks, stops and a Flash replay.
 
-With Playwright and Chromium installed, run `node tests/inputs.mjs http://localhost:8000/` to check practice filters, rules, input switching and layout on desktop, phone and tablet, including an emulated gamepad. Run `node tests/inputs.mjs http://localhost:8000/ events` to check just the twelve new games on desktop, phone and tablet.
+With Playwright and Chromium installed, run `node tests/inputs.mjs http://localhost:8000/` to check practice filters, rules, input switching and layout on desktop, phone and tablet, including an emulated gamepad. Run `node tests/inputs.mjs http://localhost:8000/ events` to check just Survival, Sport and Puzzle. Run `node tests/inputs.mjs http://localhost:8000/ expeditions` to check just Rescue, Tactics and Racing on desktop, phone and tablet.
+
+Run `node tests/scout.mjs http://localhost:8000/` to check the Map preview, control hints for both local pilots and the two Charted options before voting.
 
 Run `node tests/adaptive-input.mjs http://localhost:8000/` to switch between keyboard, mouse, emulated touch and gamepad during every Practice game and check the prompts and control layout on phone, tablet and desktop.
 

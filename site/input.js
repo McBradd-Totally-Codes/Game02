@@ -1,0 +1,279 @@
+const $ = id => document.getElementById(id)
+const direction = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
+const gamepadButtons = [0, 1, 8, 9, 12, 13, 14, 15]
+
+export const bindings = {
+  keyboard: ['WASD or arrows', 'Space', 'Enter'],
+  mouse: ['Point to move', 'Left click', 'Right click'],
+  touch: ['Drag on the left', 'Right button', 'Left button'],
+  gamepad: ['Stick or D-pad', 'A', 'B']
+}
+
+export function prompt(game, device) {
+  const [move, primary, alternate] = bindings[device]
+  if (game.control === 'echo') return 'Sun · ' + primary + ' / Moon · ' + alternate
+  if (game.id === 'relay') return move + ' · ' + primary + ' to load or drop'
+  if (game.control === 'alternate') return primary + ' → ' + alternate + ' → repeat'
+  if (game.control === 'steer') return device === 'mouse' ? 'Point to steer' : move
+  const action = primary + ' to ' + game.action.toLowerCase()
+  return game.control === 'tap' ? action : move + ' · ' + action
+}
+
+// Group buttons by rendered row so the same navigation follows portrait and landscape grids.
+function navigate(key) {
+  const panel = !$('menu').hidden ? $('menu') : !$('practiceGuide').hidden ? $('practiceGuide') : $('finish')
+  const buttons = [...panel.querySelectorAll('button:enabled')].filter(b => b.getClientRects().length)
+  if (!buttons.length) return
+  const current = buttons.includes(document.activeElement) ? document.activeElement : buttons[0]
+  if (key === 'select') return current.click()
+  const rows = []
+  for (const button of buttons) {
+    const first = rows.at(-1)?.[0]
+    if (!first || button.offsetParent !== first.offsetParent || button.offsetTop !== first.offsetTop) rows.push([])
+    rows.at(-1).push(button)
+  }
+  const row = rows.findIndex(r => r.includes(current))
+  const column = rows[row].indexOf(current)
+  const step = key === 'up' || key === 'left' ? -1 : 1
+  if (key === 'left' || key === 'right') {
+    const index = (buttons.indexOf(current) + step + buttons.length) % buttons.length
+    buttons[index].focus()
+  } else {
+    const target = rows[(row + step + rows.length) % rows.length]
+    target[Math.min(column, target.length - 1)].focus()
+  }
+}
+
+export function padCode(key) {
+  const field = $('roomCode')
+  const code = field.value.padEnd(4, 'A').split('')
+  let slot = Math.min(3, field.selectionStart)
+  if (key === 'left' || key === 'right') slot = (slot + (key === 'left' ? 3 : 1)) % 4
+  if (key === 'up' || key === 'down') {
+    const n = code[slot].charCodeAt(0) - 65
+    code[slot] = String.fromCharCode(65 + (n + (key === 'up' ? 1 : 25)) % 26)
+  }
+  field.value = code.join('')
+  field.dispatchEvent(new Event('input'))
+  field.focus()
+  field.setSelectionRange(slot, slot + 1)
+  if (key === 'select') $('connect').click()
+}
+
+function readPad(pad) {
+  const held = i => !!pad.buttons[i]?.pressed
+  let x = Number(held(15)) - Number(held(14))
+  let z = Number(held(13)) - Number(held(12))
+  if (!x && !z) {
+    const [a, b] = pad.axes
+    const radius = Math.hypot(a, b)
+    if (radius > .22) {
+      const scale = Math.min(1, (radius - .22) / .78) / radius
+      x = a * scale
+      z = b * scale
+    }
+  }
+  const dir = Math.max(Math.abs(x), Math.abs(z)) < .45 ? null :
+    Math.abs(x) > Math.abs(z) ? (x < 0 ? 'left' : 'right') : (z < 0 ? 'up' : 'down')
+  return { x, z, dir, buttons: gamepadButtons.filter(held) }
+}
+
+export function createControls({ state, shared, move, press, back, onDevice, point }) {
+  const held = new Set()
+  const pads = new Map()
+  let device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keyboard'
+  let fallback = device
+  let stick, mouse, lastMouse, currentPad, suspended = false
+  let getPads = navigator.getGamepads?.bind(navigator)
+  const active = () => state() && state().phase !== 'final'
+  const arena = () => active() && ['ready', 'play'].includes(state().phase)
+  const picking = () => state().phase === 'board' && ['drop', 'fork'].includes(state().board.stage)
+  document.body.dataset.input = device
+
+  function reset() {
+    held.clear()
+    stick = mouse = null
+    $('stick').hidden = true
+    move(0, 0)
+    if (shared()) move(0, 0, 1)
+  }
+
+  function use(next) {
+    if (device === next) return
+    // A mouse click can trigger a dash while WASD continues to set its direction.
+    if (!held.size || next !== 'mouse' && next !== 'keyboard') reset()
+    device = next
+    if (next !== 'gamepad') fallback = next
+    document.body.dataset.input = device
+    onDevice(device)
+  }
+
+  function keys() {
+    const down = (arrow, letter) => Number(held.has(letter) || !shared() && held.has(arrow))
+    move(down('ArrowRight', 'KeyD') - down('ArrowLeft', 'KeyA'),
+      down('ArrowDown', 'KeyS') - down('ArrowUp', 'KeyW'))
+    if (shared()) move(Number(held.has('ArrowRight')) - Number(held.has('ArrowLeft')),
+      Number(held.has('ArrowDown')) - Number(held.has('ArrowUp')), 1)
+  }
+
+  window.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return
+    const { code } = event
+    if (!event.repeat) use('keyboard')
+    if (code === 'Escape') {
+      if (!event.repeat) back()
+      return
+    }
+    if (!active()) {
+      if (event.target === $('roomCode')) return
+      if (direction[code]) {
+        event.preventDefault()
+        navigate(direction[code])
+      } else if (code === 'Enter' || code === 'Space') {
+        if (event.repeat || event.target === document.body) {
+          event.preventDefault()
+          if (!event.repeat) navigate('select')
+        }
+      }
+      return
+    }
+    if (code === 'KeyM' && !event.repeat) return $('mute').click()
+    if (picking()) {
+      const n = code === 'KeyA' ? 1 : code === 'KeyB' ? 2 : Number(event.key)
+      if (!event.repeat && (n === 1 || n === 2)) press('choice', n - 1)
+      if (shared() && !event.repeat && (n === 8 || n === 9)) press('choice', n - 8, 1)
+      return
+    }
+    if (arena() && (direction[code] || /^Key[WASD]$/.test(code))) {
+      event.preventDefault()
+      if (!event.repeat) {
+        held.add(code)
+        keys()
+      }
+      return
+    }
+    if (!['Space', 'Enter'].includes(code) && !(shared() && /^(KeyF|ShiftLeft|ShiftRight)$/.test(code))) return
+    event.preventDefault()
+    if (event.repeat) return
+    if (code === 'Space') press('action')
+    else if (shared()) press(code === 'Enter' ? 'action' : 'alt', -1, code === 'KeyF' ? 0 : 1)
+    else if (arena()) press('alt')
+  })
+  window.addEventListener('keyup', event => { if (held.delete(event.code)) keys() })
+
+  function pointMouse(event) {
+    if (!arena() || shared() || held.size || event.target.closest('button')) return
+    mouse = { x: event.clientX, y: event.clientY }
+  }
+  window.addEventListener('pointerdown', event => {
+    const pointer = event.pointerType === 'mouse' ? 'mouse' : 'touch'
+    if (pointer === 'mouse') lastMouse = { x: event.clientX, y: event.clientY }
+    if (!active() || !shared()) use(pointer)
+    if (!arena() || shared()) return
+    const button = event.target.closest('button')
+    if (button && button.id !== 'action' && button.id !== 'alt') return
+    if (pointer === 'mouse') pointMouse(event)
+    if (button || pointer === 'mouse' && [0, 2].includes(event.button)) {
+      event.preventDefault()
+      if (!button?.disabled) press(button?.id === 'alt' || event.button === 2 ? 'alt' : 'action')
+    } else if (event.target === $('steer') && !stick) {
+      event.preventDefault()
+      $('steer').setPointerCapture(event.pointerId)
+      stick = { id: event.pointerId, x: event.clientX, y: event.clientY }
+      $('stick').style.left = stick.x + 'px'
+      $('stick').style.top = stick.y + 'px'
+      $('stick').firstElementChild.style.transform = ''
+      $('stick').hidden = false
+    }
+  }, true)
+  window.addEventListener('pointermove', event => {
+    if (event.pointerType === 'mouse') {
+      if (active() && shared() || held.size || stick) return
+      if (device !== 'mouse' && lastMouse && Math.hypot(event.clientX - lastMouse.x, event.clientY - lastMouse.y) < 2) return
+      lastMouse = { x: event.clientX, y: event.clientY }
+      use('mouse')
+      pointMouse(event)
+    } else if (stick?.id === event.pointerId) {
+      const dx = event.clientX - stick.x, dz = event.clientY - stick.y
+      const distance = Math.hypot(dx, dz)
+      const scale = distance > 5 ? Math.max(34, distance) : Infinity
+      const x = dx / scale, z = dz / scale
+      $('stick').firstElementChild.style.transform = 'translate(' + x * 34 + 'px,' + z * 34 + 'px)'
+      move(x, z)
+    }
+  })
+  $('steer').onlostpointercapture = event => { if (event.pointerId === stick?.id) reset() }
+  document.documentElement.addEventListener('pointerleave', event => {
+    if (event.pointerType === 'mouse' && mouse) reset()
+  })
+  $('party').oncontextmenu = event => { if (arena()) event.preventDefault() }
+  for (const id of ['action', 'alt']) {
+    $(id).onclick = event => { if (!event.detail) press(id) }
+  }
+
+  function disconnect(index) {
+    pads.delete(index)
+    if (index !== currentPad) return
+    currentPad = null
+    if (device === 'gamepad') use(fallback)
+  }
+  window.addEventListener('gamepaddisconnected', event => disconnect(event.gamepad.index))
+  window.addEventListener('blur', () => { suspended = true; reset() })
+  window.addEventListener('focus', () => { suspended = false })
+  document.addEventListener('visibilitychange', () => { if (document.hidden) reset() })
+
+  function poll(now) {
+    if (suspended || document.hidden) return
+    let list = []
+    try {
+      if (getPads) list = getPads()
+    } catch {
+      // A frame's Permissions Policy can block the Gamepad API.
+      getPads = null
+    }
+    for (const index of pads.keys()) if (!list[index]?.connected) disconnect(index)
+    for (const pad of list) {
+      if (!pad?.connected || pad.mapping !== 'standard') continue
+      const sample = readPad(pad)
+      const previous = pads.get(pad.index)
+      const pressed = i => sample.buttons.includes(i) && !previous?.buttons.includes(i)
+      const changed = sample.dir && sample.dir !== previous?.dir
+      const moved = Math.hypot(sample.x, sample.z) > .10 &&
+        Math.hypot(sample.x - (previous?.x || 0), sample.z - (previous?.z || 0)) > .09
+      sample.repeat = changed ? now + 410 : previous?.repeat
+      pads.set(pad.index, sample)
+      if (active() && shared()) {
+        if (pressed(9)) return back()
+        if (pressed(8)) $('mute').click()
+        continue
+      }
+      if (moved || changed || sample.buttons.some(pressed)) {
+        currentPad = pad.index
+        use('gamepad')
+      }
+      if (device !== 'gamepad' || pad.index !== currentPad) continue
+      if (active()) {
+        if (pressed(9)) return back()
+        if (pressed(8)) $('mute').click()
+        if (arena()) move(sample.x, sample.z)
+        if (picking()) {
+          if (pressed(0) || pressed(1)) press('choice', pressed(0) ? 0 : 1)
+        } else if (pressed(0)) press('action')
+        else if (pressed(1)) press('alt')
+        continue
+      }
+      if (pressed(1)) return back()
+      const key = pressed(0) ? 'select' : changed || now >= sample.repeat ? sample.dir : null
+      if (key) {
+        if (!changed) sample.repeat = now + 160
+        if (!$('online').hidden && !$('joinForm').hidden) padCode(key)
+        else navigate(key)
+      }
+    }
+    if (mouse && arena()) {
+      const target = point(mouse.x, mouse.y)
+      if (target) move(target.x, target.z)
+    }
+  }
+  return { poll, reset, get device() { return device } }
+}

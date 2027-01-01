@@ -8,7 +8,11 @@ const { chromium } = createRequire(import.meta.url)('playwright')
 
 export async function voyage(url, count) {
   assert.ok([2, 4, 8].includes(count))
-  const browser = await chromium.launch()
+  assert.equal(games.length, 17)
+  const fast = process.env.GAME02_FAST === '1'
+  // Eight simultaneous software WebGL renders can exhaust a timing window.
+  const args = process.platform === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : []
+  const browser = await chromium.launch({ args })
   const crew = []
   const errors = []
   const everyone = fn => Promise.all(crew.map(fn))
@@ -36,6 +40,11 @@ export async function voyage(url, count) {
     await page.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
   }
 
+  const press = (page, i, alt = false) => i === count - 1
+    ? tap(page, alt ? '#alt' : '#action')
+    : page.keyboard.press(alt ? 'Enter' : 'Space')
+  const action = (alt = false) => everyone((page, i) => press(page, i, alt))
+
   async function phase(name, leg) {
     await everyone(page => page.waitForFunction(({ name, leg }) => {
       const s = getParty()
@@ -54,35 +63,40 @@ export async function voyage(url, count) {
     const before = await state(host)
     assert.deepEqual(before.board.votes.slice(0, count), crew.map((_, i) => i % 2))
     await everyone((page, i) => i === count - 1 ? tap(page, '#roll') : page.keyboard.press('Space'))
-    const handled = new Set()
-    while (true) {
-      const result = await host.waitForFunction(handled => {
-        const s = getParty()
-        if (s.phase !== 'board') return 'arrived'
-        if (s.board.stage !== 'fork') return false
-        const key = s.board.arrived.join(',')
-        return handled.includes(key) ? false : { key, board: s.board, positions: s.players.map(p => p.node) }
-      }, [...handled])
-      const step = await result.jsonValue()
-      if (step === 'arrived') break
-      handled.add(step.key)
-      await everyone(async (page, i) => {
-        if (!step.board.remaining[i] || nodes[step.positions[i]].next.length < 2) return
-        await page.waitForFunction(key => {
+    // Each client waits for its own fork. Other pilots and bots can arrive
+    // at different forks before this pilot has finished moving.
+    const forks = nodes.flatMap((node, i) => node.next.length > 1 ? [i] : [])
+    await everyone(async (page, i) => {
+      let last = -1
+      while (true) {
+        const result = await page.waitForFunction(({ i, forks, last }) => {
           const s = getParty()
-          return s.board.stage === 'fork' && s.board.arrived.join(',') === key
-        }, step.key)
+          if (s.phase !== 'board') return 'arrived'
+          const b = s.board
+          if (b.stage === 'fork' && b.remaining[i] && b.choices[i] < 0 &&
+              b.arrived[i] !== last && forks.includes(s.players[i].node)) return { step: b.arrived[i] }
+        }, { i, forks, last })
+        const next = await result.jsonValue()
+        if (next === 'arrived') return
+        last = next.step
         const choice = i % 2
         if (i === count - 1) await tap(page, '[data-choice="' + choice + '"]')
         else await page.keyboard.press(String(choice + 1))
-      })
-    }
+      }
+    })
     await phase('play', leg)
     const s = await state(host)
     assert.equal(s.humans, count)
     assert.equal(s.players.length, Math.max(4, count))
     assert.deepEqual(s.board.arrived, s.board.die.map((die, i) => die + s.board.bonus[i]))
     assert.ok(s.board.die.every(n => n >= 1 && n <= 6))
+    for (let i = 0; i < count; i++) {
+      let node = before.players[i].node
+      for (let n = 0; n < s.board.arrived[i]; n++) {
+        node = nodes[node].next[i % 2] ?? nodes[node].next[0]
+      }
+      assert.equal(s.board.from[i], node, 'Landing before any boost or setback for pilot ' + i)
+    }
     await everyone(async page => assert.equal(await page.locator('#scores > div').count(), s.players.length))
     return s
   }
@@ -99,7 +113,7 @@ export async function voyage(url, count) {
       if (seats === 'scored') return
       assert.notEqual(seats, 'expired')
       await everyone((page, i) => {
-        if (seats[i]) return i === count - 1 ? tap(page, '#action') : page.keyboard.press('Space')
+        if (seats[i]) return press(page, i)
       })
       await host.waitForFunction(() => {
         const s = getParty()
@@ -113,10 +127,89 @@ export async function voyage(url, count) {
     assert.ok(s.players.slice(0, count).every(p => p.score > 0))
   }
 
+  async function echo(host, code) {
+    assert.deepEqual(new Set(code), new Set([0, 1]))
+    // Each pilot replies at their own pace within the short answer window.
+    // Waiting for a round trip from every peer between symbols can miss it.
+    await everyone(async (page, i) => {
+      await page.waitForFunction(() =>
+        !getParty().showing && document.querySelector('#action:enabled') && document.querySelector('#alt:enabled'))
+      for (const symbol of code) await press(page, i, Boolean(symbol))
+    })
+    const result = await host.waitForFunction(length => {
+      const s = getParty()
+      const scores = s.players.slice(0, s.humans).map(p => p.score)
+      if (s.wave || scores.every(points => points === length)) return scores
+    }, code.length)
+    assert.deepEqual(await result.jsonValue(), crew.map(() => code.length), 'First Echo Code')
+  }
+
+  async function lock(host) {
+    // Input latency can move a tap from the bullseye to the outer band.
+    // All humans should lock, and at least one must hit the target.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await host.waitForFunction(() => {
+        const s = getParty()
+        return s.id === 'precision' && !s.players[0].cooldown && Math.abs(s.needle - s.bull) <= .06
+      })
+      await action()
+      await host.waitForFunction(() => {
+        const s = getParty()
+        return s.id === 'precision' && s.players.slice(0, s.humans).every(p => p.lock >= 0)
+      })
+      const players = (await state(host)).players.slice(0, count)
+      if (players.some(p => p.score > 0)) return
+    }
+    assert.fail('No pilot scored in Power Lock')
+  }
+
+  async function deliver(host, s) {
+    // Approach the right-hand cell, then run east to the dock.
+    const cell = s.cells.find(point => point.x > .5)
+    const dock = s.docks.find(point => point.x > 4)
+    for (const point of [cell, dock]) {
+      for (const axis of ['z', 'x']) {
+        const delta = point[axis] - (await state(host)).players[0][axis]
+        if (Math.abs(delta) < .4) continue
+        const key = axis === 'z' ? (delta > 0 ? 'ArrowDown' : 'ArrowUp') :
+          (delta > 0 ? 'ArrowRight' : 'ArrowLeft')
+        await host.keyboard.down(key)
+        await host.waitForFunction(({ axis, goal, sign }) =>
+          (goal - getParty().players[0][axis]) * sign < .3,
+        { axis, goal: point[axis], sign: Math.sign(delta) })
+        await host.keyboard.up(key)
+      }
+      await host.keyboard.press('Space')
+      await host.waitForFunction(load => {
+        const s = getParty(), p = s.players[0]
+        return s.id === 'relay' && p.carry === load && p.score === (load ? 0 : 1)
+      }, point === cell)
+    }
+  }
+
+  async function checkWave(host) {
+    // Take a stationary sample before impact. The two games award points
+    // on opposite sides of their marked circles.
+    const sample = await host.waitForFunction(() => {
+      const s = getParty()
+      if (s.progress < .75 && s.players.slice(0, s.humans).every(p => !p.vx && !p.vz)) return s
+    })
+    const before = await sample.jsonValue()
+    await host.waitForFunction(wave => getParty().wave > wave, before.wave)
+    const after = await state(host)
+    assert.equal(after.wave, before.wave + 1)
+    for (const [i, p] of before.players.slice(0, count).entries()) {
+      const inside = before.zones.some(zone => Math.hypot(zone.x - p.x, zone.z - p.z) <= zone.r)
+      const saved = inside === (before.id === 'shelter')
+      assert.equal(after.players[i].score, p.score + Number(saved), before.id + ' pilot ' + i)
+    }
+  }
+
   async function play(s) {
     const host = crew[0]
-    const action = () => everyone((page, i) => i === count - 1 ? tap(page, '#action') : page.keyboard.press('Space'))
     if (s.id === 'signals') return scoreSignals(host)
+    if (s.id === 'echo') return echo(host, s.code)
+    if (s.id === 'precision') return lock(host)
     if (s.id === 'balloon') {
       await action()
       await host.waitForFunction(() => {
@@ -124,7 +217,7 @@ export async function voyage(url, count) {
         return s.id === 'balloon' && s.phase === 'play' &&
           s.players.slice(0, s.humans).every(p => p.score === 1 && !p.cooldown)
       })
-      await everyone((page, i) => i === count - 1 ? tap(page, '#alt') : page.keyboard.press('Enter'))
+      await action(true)
       await host.waitForFunction(() => {
         const s = getParty()
         return s.id === 'balloon' && s.phase === 'play' &&
@@ -148,13 +241,29 @@ export async function voyage(url, count) {
     }
     const key = i => i % 2 ? 'ArrowLeft' : 'ArrowRight'
     await everyone((page, i) => page.keyboard.down(key(i)))
-    if (games[s.round].control === 'move') await action()
+    // Switching to touch releases held keys. Verify movement before the
+    // phone pilot changes devices to tap the on-screen action.
     await host.waitForFunction(id => {
       const s = getParty()
       return s.id === id && s.phase === 'play' && s.players.slice(0, s.humans).every((p, i) =>
         i % 2 ? p.vx < -.5 : p.vx > .5)
     }, s.id)
+    if (games[s.round].control === 'move') {
+      const phone = crew.at(-1)
+      assert.equal(await phone.getAttribute('body', 'data-input'), 'keyboard')
+      await action()
+      assert.equal(await phone.getAttribute('body', 'data-input'), 'touch')
+    }
     await everyone((page, i) => page.keyboard.up(key(i)))
+    if (s.id === 'relay') return deliver(host, s)
+    if (s.id === 'shelter' || s.id === 'meteors') return checkWave(host)
+    if (s.id === 'turf') {
+      await host.waitForFunction(() => {
+        const s = getParty()
+        return s.id === 'turf' && s.pads.some(p => p.owner >= 0 && p.owner < s.humans) &&
+          s.players.slice(0, s.humans).some(p => p.score > 0)
+      })
+    }
   }
 
   try {
@@ -169,15 +278,15 @@ export async function voyage(url, count) {
       await guest.click('#connect')
       await host.waitForFunction(n => document.querySelector('#roster').textContent.startsWith(n + '/8'), i + 1)
     }
-    if (process.env.GAME02_FAST === '1') {
-      // Keep board inputs and the first match at normal speed.
+    if (fast) {
+      // Keep board decisions, input windows and score checks at real speed.
       await host.evaluate(() => {
         const clock = performance.now.bind(performance)
         let last = clock(), scaled = last
         performance.now = () => {
           const now = clock()
           const s = getParty()
-          const fast = s?.phase === 'play' && s.leg > 0 && s.remaining < 10
+          const fast = s?.phase === 'play' && s.leg === window.checkedLeg
           scaled += (now - last) * (fast ? 8 : 1)
           last = now
           return scaled
@@ -188,17 +297,18 @@ export async function voyage(url, count) {
     const played = new Set()
     for (let leg = 0; leg < games.length; leg++) {
       const s = await travel(leg)
+      console.log('Playing turn', leg + 1, s.id)
       assert.ok(!played.has(s.id))
       played.add(s.id)
       await play(s)
-      console.log(count, 'pilots played', leg + 1, s.id)
+      if (fast) await host.evaluate(leg => { window.checkedLeg = leg }, leg)
       await phase(leg === games.length - 1 ? 'final' : 'break', leg)
     }
     const states = await everyone(state)
     const final = states[0]
     for (const s of states) assert.deepEqual(s, final)
     assert.ok(final.done.every(Boolean))
-    assert.equal(played.size, games.length)
+    assert.deepEqual(played, new Set(games.map(game => game.id)))
     assert.equal(final.success, final.launch && final.fuel >= final.fuelGoal)
     assert.ok(final.winners.length > 0)
     console.log('Synchronized standings', final.players.map(p => p.points), 'fuel', final.fuel)

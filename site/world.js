@@ -2,13 +2,20 @@
 import * as T from './vendor/three.js'
 import { games } from './catalog.js'
 import { nodes, drops } from './planet.js'
-import { laneWidth } from './events.js'
+import { laneWidth, goalRadius } from './events.js'
+import { extraProps } from './extra-world.js'
 
 const worlds = new WeakMap()
 const viewport = new T.Vector3()
 const tau = Math.PI * 2
 const hue = [0x37e1f5, 0xff635b, 0xffbd21, 0xb78aff, 0x65e058, 0xff83bf, 0x6186ff, 0xff9944]
 const dark = 0x162448, white = 0xfffdfa
+const laneGames=new Set(['signals','runner','balloon','dance','precision','echo'])
+const arenaColors={
+  fishing:0x7fffe7, tag:0xffacfc, runner:0xffb498, dance:0x9036c4, draw:0x574d96,
+  laser:0xffc3ff, bumper:0xff9bb4, shelter:0xff9089, meteors:0x664aa0,
+  precision:0x9973f8, echo:0x4c8fc4, relay:0x83f6eb, turf:0x8782b1
+}
 const satin = new T.MeshStandardMaterial({vertexColors:true,roughness:.48})
 const glow = new T.MeshBasicMaterial({vertexColors:true})
 const sphere = new T.SphereGeometry(1,14,10)
@@ -167,11 +174,12 @@ function starGeometry() {
   return new T.ExtrudeGeometry(shape,{depth:.084,bevelThickness:.045,bevelSize:.04,bevelSegments:2})
 }
 
-function marker(scene,text='YOU',background='#142043') {
+function labelTexture(text,background,below=false) {
   const canvas=document.createElement('canvas')
   canvas.width=256
   canvas.height=145
   const c=canvas.getContext('2d')
+  if(below)c.setTransform(1,0,0,-1,0,145)
   c.fillStyle=background
   c.beginPath()
   c.roundRect(5,4,246,108,47)
@@ -179,13 +187,21 @@ function marker(scene,text='YOU',background='#142043') {
   c.lineTo(128,145)
   c.lineTo(160,106)
   c.fill()
+  c.resetTransform()
   c.fillStyle='white'
-  c.font='1000 82px system-ui'
+  c.font='1000 89px system-ui'
   c.textAlign='center'
-  c.fillText(text,128,87)
+  c.fillText(text,128,below?119:90,225)
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
+  return map
+}
+
+function marker(scene,text='YOU',background='#142043') {
+  const map=labelTexture(text,background)
   const m=new T.Sprite(new T.SpriteMaterial({map,depthTest:false,depthWrite:false}))
+  m.userData.above=map
+  m.userData.below=labelTexture(text,background,true)
   m.renderOrder=20
   scene.add(m)
   return m
@@ -231,6 +247,101 @@ function initialize(canvas) {
   return {renderer,scene,field,camera,players,stage,beam,stars,pointers,backdrop:space(scene,camera)}
 }
 
+// Map a CSS pointer to the floor using the same orthographic view as the last frame.
+export function groundPoint(canvas,clientX,clientY) {
+  const world=worlds.get(canvas)
+  if(!world) return null
+  const rect=canvas.getBoundingClientRect()
+  if(!rect.width||!rect.height)return null
+  const {camera}=world
+  const x=camera.left+(clientX-rect.left)/rect.width*(camera.right-camera.left)
+  const y=camera.top-(clientY-rect.top)/rect.height*(camera.top-camera.bottom)
+  // Our camera always looks at the origin and pitches only around X.
+  return {x,z:y/camera.matrixWorld.elements[6]}
+}
+
+// Fit the playable bounds between the actual controls, including the second
+// row of scores on phones. Distances here are CSS pixels, independent of DPR.
+function framePlayfield(canvas,camera,state,id) {
+  const w=canvas.clientWidth,h=canvas.clientHeight
+  const board=state.phase==='board'
+  const rect=selector=>document.querySelector(selector)?.getBoundingClientRect()
+  const header=rect('#party header')
+  const top=Math.max(header?.bottom||0,rect(board?'#path':'#team')?.bottom||0)+6
+  let bottom=h
+  for(const selector of board?['#routes']:['#scores','#duo','#action','#alt','#moveHint']){
+    const box=rect(selector)
+    if(box?.height)bottom=Math.min(bottom,box.top-8)
+  }
+  const height=Math.max(100,bottom-top)
+  const lanes=laneGames.has(id)
+  // A steeper view separates distant players in portrait. Lanes are mostly
+  // viewed face-on so balloons, lights and jump height are easy to read.
+  const pitch=board?.74:lanes?.71:Math.max(.65,Math.min(.88,.55+.31*height/w))
+  const lift=Math.sqrt(1-pitch*pitch)
+  if(camera.position.y!==30*pitch){
+    camera.position.set(0,30*pitch,30*lift)
+    camera.lookAt(0,0,0)
+  }
+  let sx=1,sz=1
+  let span,north,south
+  if(board){
+    sx=Math.min(1.45,Math.max(1,.64*w/height))
+    sz=Math.min(1.78,Math.max(1,1.42*height/w))
+    span=24.45*sx
+    north=5.12*sz+1.68
+    south=6.11*sz+.94
+  }else if(lanes){
+    // Only the decorative rim may extend under the HUD on the lane stages.
+    span=id==='signals'?12.45:id==='balloon'||id==='runner'?10.7:11.9
+    north=id==='signals'?4.16:4.72
+    south=id==='runner'?4.15:id==='balloon'?2.85:3.54
+  }else{
+    const r=state.radius
+    span=r*2+1.14
+    north=(r-.44)*pitch+lift*(id==='laser'?3.65:2.22)
+    south=r*pitch+.62
+  }
+  const headroom=board||lanes?6:17
+  const unit=Math.min(w/span,(height-headroom)/(north+south))
+  const view=h/unit,width=w/unit
+  const ceiling=(north-south+(height+headroom)/unit)/2
+  const cameraTop=top/unit+ceiling
+  if(camera.right!==width/2||camera.top!==cameraTop||camera.bottom!==cameraTop-view){
+    camera.left=-width/2
+    camera.right=width/2
+    camera.top=cameraTop
+    camera.bottom=cameraTop-view
+    camera.updateProjectionMatrix()
+  }
+  return {width,view,unit,ceiling,floor:ceiling-height/unit,pitch,lift,sx,sz,labels:[]}
+}
+
+// The point of each label starts just above its pilot or destination. Keep
+// text readable at phone sizes and separate P1/P2 when they share a tile.
+function placeLabel(frame,m,x,y,z,w,h,feet,players=[]) {
+  const {width,sx,sz,ceiling,pitch,lift,labels}=frame
+  const limit=(width-w)/2
+  const anchor=Math.max(-limit,Math.min(limit,x*sx))
+  const above=y*lift-z*sz*pitch+h/2
+  const below=feet*lift-z*sz*pitch-.63-h/2
+  // When two rows overlap, put the pointer below the front pilot so the
+  // other face stays visible. Check the HUD and any existing route signs.
+  const blocked=level=>labels.some(o=>Math.abs(level-o.level)<(h+o.h)/2 && Math.abs(anchor-o.center)<(w+o.w)/2)
+    ||players.some(p=>!p.out&&Math.abs(anchor-p.x)<w/2+.38&&Math.abs(level-((p.y+1)*lift-p.z*pitch))<.51+h/2)
+  const flip=below-h/2>=frame.floor && (above-h/2>ceiling || blocked(above)&&!blocked(below))
+  m.material.map=flip?m.userData.below:m.userData.above
+  const level=flip?below:Math.min(ceiling-h/2,above)
+  const neighbors=labels.filter(o=>Math.abs(level-o.level)<(h+o.h)/2)
+  const candidates=[anchor]
+  for(const o of neighbors)candidates.push(o.center-(w+o.w)/2,o.center+(w+o.w)/2)
+  const center=candidates.sort((a,b)=>Math.abs(a-anchor)-Math.abs(b-anchor))
+    .find(v=>Math.abs(v)<=limit && neighbors.every(o=>Math.abs(v-o.center)>=(w+o.w)/2-.001))??anchor
+  labels.push({center,level,w,h})
+  m.position.set(center/sx,(level+z*sz*pitch)/lift,z)
+  m.scale.set(w/sx,h,1)
+}
+
 export function drawWorld(canvas,state,localIndex=0) {
   const w=canvas.width,h=canvas.height
   if (!w||!h) return
@@ -248,26 +359,17 @@ export function drawWorld(canvas,state,localIndex=0) {
   if (world.map) world.map.root.visible=onBoard
   field.visible=!onBoard
   const t=performance.now()/1000
-  const compact=onBoard && canvas.clientHeight<=385 && w>h
-  const center=compact?.421:.45
-  const view=onBoard?Math.max(compact?24.6:23.6,24.83*h/w):Math.max(16.4,13.34*h/w)*(.45+.55*state.radius/6)
-  const width=view*w/h
+  const id=state.id||games[state.round].id
+  const frame=framePlayfield(canvas,camera,state,id)
+  const {width,view,unit}=frame
   renderer.getSize(viewport)
   if (viewport.x!==w || viewport.y!==h) renderer.setSize(w,h,false)
-  if(camera.right!==width/2||camera.top!==view*center) {
-    camera.left=-width/2
-    camera.right=width/2
-    camera.top=view*center
-    camera.bottom=view*(center-1)
-    camera.updateProjectionMatrix()
-  }
   backdrop(width,view,t)
   if(onBoard){
-    world.map.animate(state,t,localIndex,players,w/h)
+    world.map.animate(state,t,localIndex,players,frame)
     renderer.render(scene,camera)
     return
   }
-  const id=state.id||games[state.round].id
   for(const {rig,shadow} of players){
     if(rig.parent!==field)field.add(rig)
     shadow.material.color.setHex(0x101634)
@@ -280,10 +382,10 @@ export function drawWorld(canvas,state,localIndex=0) {
     world.events.set(key,{container,animate:missionProps(container,id,count)})
   }
   for(const [name,event] of world.events)event.container.visible=name===key
-  world.events.get(key).animate(state,t,localIndex)
+  world.events.get(key).animate(state,t,localIndex,frame)
   stage.scale.set(state.radius/6,1,state.radius/6)
-  const tint={fishing:0x7fffe7,tag:0xffacfc,signals:state.green?0x9affbc:0xff7391,runner:0xffb498,dance:0x9036c4,draw:0x574d96}
-  stage.children[0].material.color.setHex(tint[id]||({laser:0xffc3ff,bumper:0xff9bb4}[id]||0xffffff))
+  const tint=id==='signals'?(state.green?0x9affbc:0xff7391):arenaColors[id]
+  stage.children[0].material.color.setHex(tint||0xffffff)
   stars.forEach((m,i)=>{
     const star=state.stars?.[i]
     m.visible=!!star && id==='stars'
@@ -294,7 +396,7 @@ export function drawWorld(canvas,state,localIndex=0) {
   beam.visible=id==='laser'
   beam.rotation.y=-state.beam
   for(const {marker,beacon} of pointers) marker.visible=beacon.visible=false
-  const inLane=['signals','runner','balloon','dance'].includes(id)
+  const inLane=laneGames.has(id)
   const scale=inLane?Math.min(1,laneWidth(count)*.69):count>6?.89:1
   players.forEach(({rig,root,body,head,limbs,badge,shadow,fx},i)=>{
     rig.visible=i<count
@@ -344,20 +446,15 @@ export function drawWorld(canvas,state,localIndex=0) {
       beacon.visible=!p.out
       beacon.position.set(p.x,0,p.z)
       marker.visible=!p.out
-      const size=Math.min(1.19,Math.max(.91,view*.069))
-      marker.scale.set(1.36*size,.77*size,1)
-      marker.position.set(p.x,p.y+2.16*scale,p.z-.56*size)
+      const size=Math.max(21/unit,Math.min(.87,46/unit))
+      let y=p.y+2.12*scale, z=p.z-.18
       if(id==='balloon'){
-        marker.position.z=p.z-1.19
-        marker.position.y=3.42+1.97*(1-Math.exp(-p.score*.056))+.866
+        z=p.z-1.19*laneWidth(count)/2
+        y=3.61+1.94*(1-Math.exp(-p.score*.056))
       }
-      if(id==='motor')marker.position.y+=.262
-      if(id==='tag'&&state.it===i)marker.position.x-=.747
-      const north=.673*marker.position.y-.74*marker.position.z
-      if(north>view*.307) {
-        marker.position.z+=(north-view*.307)/.74
-        marker.position.x+=Math.min(1.17,(north-view*.307)*2.4)*(p.x>0?-1:1)
-      }
+      if(id==='motor')y+=.262
+      if(marker.visible)placeLabel(frame,marker,p.x,y,z,size*(state.local?1.52:1.86),size,
+        inLane?undefined:p.y,state.players)
     }
   })
   renderer.render(scene,camera)
@@ -722,7 +819,7 @@ function navigation(root,slot=0){
   },glow.clone())
   const paths=labels.map(()=>[arrow.clone(),arrow.clone()])
   paths.flat().forEach(m=>{m.material=glow.clone();root.add(m)})
-  return (s,seat,t)=>{
+  return (s,seat,t,frame)=>{
     const b=s.board, here=nodes[s.players[seat].node]
     const fork=b.stage==='fork' && here.type==='fork' && b.remaining[seat]>0
     const show=b.stage==='drop'||fork
@@ -732,8 +829,8 @@ function navigation(root,slot=0){
       if(slot){tag.visible=false;route.visible=fork}
       ring.visible=show
       const sign=fork?route:tag
-      sign.position.set(target.x,target.y+1.88,target.z-.56)
-      sign.scale.set(1.843/root.scale.x,1.216,1)
+      const size=Math.max(21/frame.unit,1.15)
+      if(sign.visible)placeLabel(frame,sign,target.x,target.y+.45,target.z-.63,1.36*size,size)
       ring.position.set(target.x,target.y+.29,target.z)
       ring.scale.setScalar(1+.091*Math.sin(t*6))
     })
@@ -770,17 +867,17 @@ function boardScene(scene){
   const secondGuide=navigation(second,1)
   const secondDie=dieModel(root)
   const label=['YOU','P1','P2'].map((name,i)=>marker(root,name,['#142043','#065c80','#af331c'][i]))
-  return {root,animate(s,t,seat,players,aspect){
+  return {root,animate(s,t,seat,players,frame){
     const b=s.board
-    root.scale.set(Math.min(1.41,Math.max(1,aspect*.89)),1,Math.min(1.58,Math.max(1,1/aspect)))
+    root.scale.set(frame.sx,1,frame.sz)
     rocket(s,t)
     mist(s,t)
     const rolling=b.stage==='roll'||b.stage==='move'
     die(b.die[seat],t,rolling,s.local?-.837:0)
     secondDie(b.die[1],t,rolling&&s.local,.837)
-    guide(s,seat,t)
+    guide(s,seat,t,frame)
     second.visible=!!s.local && b.stage==='fork' && s.players[0].node!==s.players[1].node
-    if(second.visible)secondGuide(s,1,t)
+    if(second.visible)secondGuide(s,1,t,frame)
     for(const m of label)m.visible=false
     const positions=s.players.map(p=>p.node)
     players.forEach(({rig,root:pawn,body,limbs,head,shadow,badge},i)=>{
@@ -815,7 +912,7 @@ function boardScene(scene){
       const x=waiting?(s.local?(i?.704:-.704):0):a.x+(n.x-a.x)*f+dx
       const z=waiting?.814:a.z+(n.z-a.z)*f+dz+1.223*launchOffset
       const y=waiting?.145:a.y+(n.y-a.y)*f+.339
-      const scale=waiting?1.027:old[2]*(1-f)+next[2]*f
+      const scale=(waiting?1.027:old[2]*(1-f)+next[2]*f)*Math.min(1.24,Math.max(1,18/frame.unit))
       pawn.position.set(x,y+jump*(b.stage==='land'?2.8:.672),z)
       pawn.rotation.y=Math.atan2(n.x-a.x,Math.abs(n.z-a.z)+.6)*.48
       pawn.scale.set(scale/root.scale.x,scale,scale/root.scale.z)
@@ -834,8 +931,8 @@ function boardScene(scene){
       if(local){
         const m=label[s.local?i+1:0]
         m.visible=true
-        m.position.set(x,pawn.position.y+scale*2.08,z-.55/root.scale.z)
-        m.scale.set(2.074/root.scale.x,1.191,1)
+        const size=Math.max(21/frame.unit,1.15)
+        placeLabel(frame,m,x,pawn.position.y+scale*2.15,z-.17,size*(s.local?1.52:1.86),size,pawn.position.y)
       }
     })
   }}
@@ -991,15 +1088,17 @@ function missionProps(root,id,seats){
     const it=marker(root,'IT','#bf290f')
     it.scale.set(1.147,.671,1)
     const halo=build(root,({ring})=>ring(0xff5233,0,.079,0,1.6,.063),glow)
-    return (s,t,seat)=>{
+    return (s,t,seat,frame)=>{
       const p=s.players[s.it]
       halo.position.set(p.x,0,p.z)
       const taggedLocal=s.local?s.it<2:seat===s.it
-      it.position.set(Math.min(6,p.x+(taggedLocal?.704:0)),2.187,p.z-.59)
+      const size=Math.max(21/frame.unit,.81)
+      const offset=taggedLocal?size*(p.x>0?-1.58:1.58):0
+      placeLabel(frame,it,p.x+offset,2.12,p.z-.18,1.31*size,size)
     }
   }
   if(id==='motor'||id==='draw')return course(root,id,seats)
-  return ()=>{}
+  return extraProps(root,id,seats,{T,build,group,marker,hue,dark,white,glow,tau})
 }
 
 function course(root,id,seats){
@@ -1027,6 +1126,20 @@ function course(root,id,seats){
   },glow)
   const partnerHeading=heading.clone()
   root.add(partnerHeading)
+  // Gates and pencil points can already have a rival on them. Show the
+  // scoring radius outside their silhouette, even on an eight-pilot grid.
+  const targets=[0,1].map(()=>{
+    const target=group(root)
+    const radius=goalRadius(id)
+    build(target,({ring})=>ring(dark,0,.089,0,radius,.143),glow)
+    const edge=build(target,({ring,add})=>{
+      ring(white,0,.18,0,radius,.081)
+      for(const side of [-1,1]){
+        add(new T.ConeGeometry(1,1,4),white,side*(radius+.32),.28,0,.212,.38,.213,0,0,side*Math.PI/2)
+      }
+    },glow.clone())
+    return {target,edge}
+  })
   const rides=hue.slice(0,seats).map(c=>{
     const cart=motor?toy(root,'motor',c):build(root,({box,ball})=>{
       box(c,0,.192,.22,.278,.203,1.557)
@@ -1044,6 +1157,15 @@ function course(root,id,seats){
     partnerHeading.visible=!!s.local
     partnerHeading.position.set(partner.x,0,partner.z)
     partnerHeading.rotation.y=partner.angle
+    const split=s.local&&player.next!==partner.next
+    targets.forEach(({target,edge},j)=>{
+      target.visible=j===0||!!split
+      if(!target.visible)return
+      const goal=points[j?partner.next:player.next]
+      target.position.set(goal.x,0,goal.z)
+      edge.material.color.setHex(split?hue[j]:0xffda15)
+      edge.position.y=.04+.04*Math.cos(t*9)
+    })
     marks.forEach(({post,line},j)=>{
       const point=points[j],prev=points[(j+count-1)%count]
       const dx=point.x-prev.x,dz=point.z-prev.z

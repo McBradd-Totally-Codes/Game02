@@ -1,4 +1,5 @@
 import { games } from './catalog.js'
+import { bindings, prompt } from './input.js'
 
 const rules = {
   stars: 'Run over gold stars for a point each. Dash through a cluster or bump a rival away from the next star.',
@@ -18,23 +19,6 @@ const rules = {
   meteors: 'Stay outside the red circles when the meteors land. Each wave you dodge earns one point. Dash into open space before impact.',
   precision: 'Tap as the needle crosses the bullseye for two points. The outer band earns one point. A miss scores zero and locks you out briefly.',
   turf: 'Walk over pads to paint them. Use Pulse to claim nearby pads at once. Every two seconds, score one point for each pad you own.'
-}
-
-const controls = {
-  keyboard: ['WASD or arrows', 'Space', 'Enter'],
-  mouse: ['Point to steer', 'Left click', 'Right click'],
-  touch: ['Drag on the left', 'Right button', 'Left button'],
-  gamepad: ['Left stick or D-pad', 'A', 'B']
-}
-
-function prompt(game, device) {
-  const [move, primary, alternate] = controls[device]
-  if (game.control === 'echo') return 'Sun · ' + primary + ' / Moon · ' + alternate
-  if (game.id === 'relay') return move + ' · ' + primary + ' to load or drop'
-  if (game.control === 'alternate') return primary + ' → ' + alternate + ' → repeat'
-  if (game.control === 'steer') return move
-  const action = primary + ' to ' + game.action.toLowerCase()
-  return game.control === 'tap' ? action : move + ' · ' + action
 }
 
 export function mountPractice({ start, back }) {
@@ -69,7 +53,7 @@ export function mountPractice({ start, back }) {
   let device = 'keyboard'
 
   function setDevice(next) {
-    device = controls[next] ? next : 'keyboard'
+    device = bindings[next] ? next : 'keyboard'
     hints.textContent = prompt(games[selected], device)
   }
 

@@ -91,7 +91,9 @@ export async function finals({ game, read, until, move, act, miss }) {
   let lastX = 0
   let lastZ = 0
   let state = await read()
-  while (state.phase === 'play' && state.event.phase !== 'reveal') {
+  // A drag dispatched from the final frame can land on the podium instead
+  // of the stick. Release before the horn, then watch the actual last snap.
+  while (state.phase === 'play' && state.event.phase !== 'reveal' && state.event.time < 13.8) {
     const [pilot] = state.players
     if (pilot.out) break
     if (state.event.phase === 'play' && pilot.target >= 0 && pilot.partner === -1 && !pilot.cooldown) {
@@ -107,6 +109,7 @@ export async function finals({ game, read, until, move, act, miss }) {
     state = await until(s => s.event.time > state.event.time || s.phase !== 'play')
   }
   await move(0, 0)
+  await until(s => s.phase === 'final' || s.event.phase === 'reveal')
   return ({ players: [pilot] }) => {
     assert.ok(pilot.links > 0)
     assert.equal(pilot.score, 5)

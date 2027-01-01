@@ -217,7 +217,8 @@ export async function orchard(page, device, helpers, families, only) {
         try {
           const horizontal = game.horizontal || id === 'draft' && !swapped
           const move = device === 'mouse' && horizontal ? sideways : input.move
-          verify = await drive({ read: input.read, until: input.until, move, act, page, game: id, miss, swapped })
+          const point = device === 'mouse' ? input.point : undefined
+          verify = await drive({ read: input.read, until: input.until, move, point, act, page, game: id, miss, swapped })
           assert.equal(typeof verify, 'function', label + ' missing outcome check')
         } finally {
           await input.move(0, 0)
@@ -272,7 +273,7 @@ export async function orchard(page, device, helpers, families, only) {
 
 // All decisions use public snapshots and the same steering and action inputs
 // as the live client. Keep the full timers and score only at the podium.
-export async function drive({ game, miss, swapped, read, until, move, act, page }) {
+export async function drive({ game, miss, swapped, read, until, move, point, act, page }) {
   const wait = test => until(({ players: [p], event: e }) => test(p, e))
   const next = (s, ticks = 5) => wait((p, e) => e.decided || e.tick >= s.event.tick + ticks)
   const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -471,7 +472,10 @@ export async function drive({ game, miss, swapped, read, until, move, act, page 
       await move(miss ? -1 : 1, 0)
       await wait((p, e) => Math.abs(e.angle) >= 1)
     } else if (miss) {
-      await move(1, 0)
+      // A four-unit mouse move from −3.9 stops within the dead zone of
+      // +0.1, just short of center. Aim past center on the same strip.
+      if (point) await point(1, (await read()).players[0].z)
+      else await move(1, 0)
       await wait(p => p.x >= 0)
     } else {
       let s = await read()

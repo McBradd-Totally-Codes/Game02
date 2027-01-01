@@ -22,6 +22,17 @@ export function prompt(game, device) {
 // Group buttons by rendered row so the same navigation follows portrait and landscape grids.
 function navigate(key) {
   const panel = document.querySelector('dialog[open]') || (!$('menu').hidden ? $('menu') : !$('practiceGuide').hidden ? $('practiceGuide') : $('finish'))
+  const step = key === 'up' || key === 'left' ? -1 : 1
+  if (panel === $('atlas') && key !== 'select') {
+    if (key === 'up' || key === 'down') return panel.scrollBy(0, step * panel.clientHeight / 3)
+    const spots = [...panel.querySelectorAll('[data-spot]')]
+    const index = spots.indexOf(panel.querySelector('.selected'))
+    const next = spots[(index + step + spots.length) % spots.length]
+    next.focus({ preventScroll: true })
+    next.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    $('spotInfo').scrollIntoView({ block: 'nearest' })
+    return
+  }
   const buttons = [...panel.querySelectorAll('button:enabled')].filter(b => b.getClientRects().length)
   if (!buttons.length) return
   const current = buttons.includes(document.activeElement) ? document.activeElement : buttons[0]
@@ -35,11 +46,14 @@ function navigate(key) {
   }
   const row = rows.findIndex(r => r.includes(current))
   const column = rows[row].indexOf(current)
-  const step = key === 'up' || key === 'left' ? -1 : 1
   if (key === 'left' || key === 'right') {
     const index = (buttons.indexOf(current) + step + buttons.length) % buttons.length
     buttons[index].focus()
   } else {
+    if (panel === $('boardRules') && (key === 'down' && row === rows.length - 1 &&
+        panel.scrollTop + panel.clientHeight < panel.scrollHeight - 1 || key === 'up' && panel.scrollTop > 0)) {
+      return panel.scrollBy(0, step * panel.clientHeight / 3)
+    }
     const target = rows[(row + step + rows.length) % rows.length]
     target[Math.min(column, target.length - 1)].focus()
   }
@@ -254,9 +268,16 @@ export function createControls({ state, shared, move, press, back, onDevice, poi
       pads.set(pad.index, sample)
       const modal = document.querySelector('dialog[open]')
       if (modal) {
+        if (changed || sample.buttons.some(pressed)) {
+          currentPad = pad.index
+          use('gamepad')
+        }
         if (pressed(1) || pressed(9)) modal.close()
         else if (pressed(0)) navigate('select')
-        else if (changed) navigate(sample.dir)
+        else if (sample.dir && (changed || now >= sample.repeat)) {
+          if (!changed) sample.repeat = now + 160
+          navigate(sample.dir)
+        }
         continue
       }
       if (active() && shared()) {

@@ -2,7 +2,7 @@
 import * as T from './vendor/three.js'
 import { games } from './catalog.js'
 import { landmarks } from './landmarks.js'
-import { exit } from './circuit.js'
+import { exit, gates, forecast, gateOpen } from './circuit.js'
 import { nodes, drops } from './planet.js'
 import { laneWidth, goalRadius } from './events.js'
 import { extraProps } from './extra-world.js'
@@ -653,6 +653,7 @@ const tileColors={switch:0x4efae7,battle:0xe73d4c,theft:0x7133bc,cache:0x018057,
 const routeColors=[0x25def4,0xff5942]
 
 function roads(root){
+  const gateArrows=[]
   const star=starGeometry()
   const bolt=new T.Shape()
   bolt.moveTo(.19,.51)
@@ -676,7 +677,10 @@ function roads(root){
           const f=.5+m*.102
           box(0xf8aa5b,x+dx*f,y+dy*f+.014,z+dz*f,1.04,.076,.176,pitch,angle)
         }
-        add(arrow,0x5e3b61,x+dx*.51,y+dy*.51+.088,z+dz*.51,1,1,.32,Math.PI/2,angle)
+        const direction=add=>add(arrow,0x5e3b61,x+dx*.51,y+dy*.51+.088,z+dz*.51,1,1,.32,Math.PI/2,angle)
+        const gate=gates.indexOf(nodes.indexOf(n))
+        if(gate<0)direction(add)
+        else gateArrows[gate]=build(root,({add})=>direction(add))
       })
       const pad=(color,h,r,d)=>add(chip,color,x,y+h,z,r,d,r)
       pad(0x233358,-.148,.879,.467)
@@ -711,6 +715,7 @@ function roads(root){
       }
     }
   })
+  return s=>gateArrows.forEach((arrow,i)=>{arrow.visible=i!==s.circuit.sun})
 }
 
 function rocketPad(root){
@@ -839,30 +844,33 @@ function navigation(root,slot=0){
   return (s,seat,t,frame)=>{
     const b=s.board, here=nodes[s.players[seat].node]
     const fork=b.stage==='fork' && here.type==='fork' && b.remaining[seat]>0
+    const sharedFork=slot && here===nodes[s.players[0].node] && b.remaining[0]>0
     const show=b.stage==='drop'||fork
     labels.forEach(({tag,route,ring},j)=>{
-      const target=nodes[(fork?here.next:drops)[j]]
+      const target=nodes[fork?forecast(s,s.players[seat].node,j,b.remaining[seat],seat).path.at(-1):drops[j]]
       tag.visible=show
       if(slot){tag.visible=false;route.visible=fork}
-      ring.visible=show
+      ring.visible=show && !(sharedFork && b.remaining[0]===b.remaining[seat])
       const sign=fork?route:tag
       const size=Math.max(21/frame.unit,1.15)
-      if(sign.visible)placeLabel(frame,sign,target.x,target.y+.45,target.z-.63,1.36*size,size)
+      const height=target===nodes[s.circuit.core]?2.97:.45
+      if(sign.visible)placeLabel(frame,sign,target.x,target.y+height,target.z-.63,1.36*size,size)
       ring.position.set(target.x,target.y+.29,target.z)
       ring.scale.setScalar(1+.091*Math.sin(t*6))
     })
     function point(m,n,end,f,color){
       const x=end.x-n.x,z=end.z-n.z
-      m.position.set(n.x+x*f,n.y+(end.y-n.y)*f+.39,n.z+z*f)
+      const lift=gateOpen(s,nodes.indexOf(n))?1.72:.39
+      m.position.set(n.x+x*f,n.y+(end.y-n.y)*f+lift,n.z+z*f)
       m.rotation.y=Math.atan2(x,z)
       m.material.color.setHex(color)
     }
-    arrow.visible=!show
+    arrow.visible=!show && b.stage!=='fork'
     if(arrow.visible)point(arrow,here,nodes[exit(s,s.players[seat].node)],.53+.075*Math.sin(t*7),white)
     paths.forEach((pair,j)=>{
       let n=fork?here:nodes[drops[j]]
       for(const m of pair){
-        m.visible=show
+        m.visible=show && !sharedFork && !gateOpen(s,nodes.indexOf(n))
         const end=nodes[exit(s,nodes.indexOf(n),n.type==='fork'?j:0)]
         m.scale.setScalar(1.28+.173*Math.sin(t*7))
         point(m,n,end,.5+.11*Math.sin(t*6),routeColors[j])
@@ -875,7 +883,7 @@ function navigation(root,slot=0){
 function boardScene(scene){
   const root=group(scene)
   landscape(root)
-  roads(root)
+  const directions=roads(root)
   const rocket=rocketPad(root)
   const mist=mistLayer(root)
   const beacons=landmarks(root,{build,group,glow})
@@ -890,12 +898,13 @@ function boardScene(scene){
     root.scale.set(frame.sx,1,frame.sz)
     rocket(s,t)
     mist(s,t)
-    beacons(s,t,seat)
+    directions(s)
+    beacons(s,t)
     const rolling=b.stage==='roll'||b.stage==='move'
     die(b.die[seat],t,rolling,s.local?-.837:0)
     secondDie(b.die[1],t,rolling&&s.local,.837)
     guide(s,seat,t,frame)
-    second.visible=!!s.local && b.stage==='fork' && s.players[0].node!==s.players[1].node
+    second.visible=!!s.local && b.stage==='fork' && b.remaining[1]>0 && nodes[s.players[1].node].type==='fork'
     if(second.visible)secondGuide(s,1,t,frame)
     for(const m of label)m.visible=false
     const positions=s.players.map(p=>p.node)

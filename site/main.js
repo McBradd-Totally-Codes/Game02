@@ -179,12 +179,18 @@ function connect(code = '') {
       } else if (!seat && active() && message.type === 'input') {
         const remote = inputs[sender]
         if (!sender || !remote) return
-        if (party.phase === 'board' && message.decision !== decision(sender)) return
+        if ((message.decision ?? '') !== decision(sender)) return
+        if (party.phase === 'board') {
+          if (party.board.stage === 'roll') {
+            if (message.action === true) press('action', -1, sender)
+            else if (message.alt === true) press('alt', -1, sender)
+          } else if ([0, 1].includes(message.choice)) press('choice', message.choice, sender)
+          return
+        }
         remote.x = axis(message.x)
         remote.z = axis(message.z)
         if (message.action === true) press('action', -1, sender)
         else if (message.alt === true) press('alt', -1, sender)
-        if ([0, 1].includes(message.choice)) remote.choice = message.choice
       } else if (party && !active()) {
         if (!seat && message.type === 'again') requestRematch(sender)
         if (seat && message.type === 'ready') rematchCount(message.count)
@@ -355,7 +361,14 @@ function changePhase() {
   show('clock', !final && (phase !== 'board' || !!room))
   show('board', phase === 'board')
   if (phase !== 'board') circuit.hide()
-  if (phase === 'ready') writeText('stakes', party.practice ? '' : stakes(party,pilots))
+  if (phase === 'ready') {
+    writeText('stakes', party.practice ? '' : stakes(party,pilots))
+    const sides = party.circuit?.sides || []
+    const split = new Set(sides).size > 1
+    for (const [i,score] of [...$('scores').children].entries()) {
+      score.dataset.side = split ? (sides[i] ? 'red' : 'blue') : ''
+    }
+  }
   show('controls', phase === 'ready' || phase === 'play')
   show('podium', scores)
   show('exit', !final)
@@ -479,7 +492,7 @@ function update() {
     elapsed -= tick
     sinceSync += tick
     for (let i = 0; i < inputs.length; i++) {
-      if (party.phase !== 'play') pending[i].length = 0
+      if (party.phase !== 'play' && !canRoll(i)) pending[i].length = 0
       if (pending[i].length) inputs[i][pending[i].shift()] = true
     }
     stepParty(party, inputs, tick)
@@ -524,12 +537,22 @@ function decision(index) {
   return party.phase === 'board' ? [party.leg,party.board.stage,party.board.arrived[index]].join('/') : ''
 }
 
+function canRoll(index) {
+  return party.phase === 'board' && party.board.stage === 'roll' && !party.board.die[index]
+}
+
 function press(key, choice = -1, index = seat) {
   if (!active()) return
   const local = inputs[index]
+  if (party.phase === 'board') {
+    if (key === 'choice') {
+      if (local.choice !== -1 || !['drop', 'fork', 'stop', 'vote'].includes(party.board.stage)) return
+    } else if (!canRoll(index)) return
+  }
   // Preserve the order of short taps arriving together between host ticks.
-  if (!seat && party.phase === 'play' && key !== 'choice') {
-    if (pending[index].length < 5) pending[index].push(key)
+  if (!seat && (party.phase === 'play' || canRoll(index)) && key !== 'choice') {
+    // A pack can contain three six-face Dials, followed by the roll.
+    if (pending[index].length < (party.phase === 'play' ? 5 : 19)) pending[index].push(key)
     return
   }
   local[key] = key === 'choice' ? choice : true

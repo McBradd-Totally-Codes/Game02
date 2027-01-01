@@ -6,13 +6,15 @@ import { actionWave, challengeGames, controlsFor, familyFor } from './index.js'
 import { privateRuns, pulses } from './motion.js'
 import { replayProspect } from './prospectors.js'
 
-const timed = new Set(['trials', 'tremors', 'outposts', 'shipyard', 'pursuit', 'lifelines', 'rimworks', 'prospectors', 'hollows'])
+const timed = new Set(['trials', 'tremors', 'outposts', 'shipyard', 'pursuit', 'lifelines', 'rimworks', 'prospectors', 'hollows',
+  'runways', 'forage', 'squalls'])
 const games = new Map(challengeGames.filter(g => timed.has(familyFor(g.id))).map(g => [g.id, g]))
 const privateMotion = new Set(['inlay', 'caliper', 'gondola', 'vapor', ...privateRuns])
 const windows = { whisker: 90, spritz: 96, vane: 144, chorus: pearl.live, ...pulses }
-// The final 18 live steps of Prism Press finish compressions already underway.
-const single = id => id === 'chorus' || id === 'prismpress' || !!pulses[id]
-const limit = id => id === 'prismpress' ? 774 : privateMotion.has(id) ? 792 : windows[id]
+// Preserve 18 settling steps for the lens and 48 for the brake before transit.
+const single = id => id === 'chorus' || id === 'prismpress' || id === 'softstop' || !!pulses[id]
+const tapOnly = id => id === 'whisker' || id === 'chorus' || id === 'prismpress' || id === 'husk' || id === 'softstop'
+const limit = id => id === 'softstop' ? 744 : id === 'prismpress' ? 774 : privateMotion.has(id) ? 792 : windows[id]
 const tick = seconds => Math.floor(seconds * 60 + 1e-8)
 const transit = 48, tolerance = 1 / 60 + 1e-8
 const live = phase => phase === 'live' || phase === 'transit'
@@ -28,16 +30,21 @@ export function firstCueAge(id, e) {
 
 function attempt(s, i) {
   const { id, event: e } = s, p = s.players[i]
-  const control = controlsFor(s, i)?.control ?? games.get(id).control
+  // A private action may arrive after the host has moved past the visible
+  // opportunity. Replay evaluates availability at the original step.
+  const base = games.get(id)
+  const tools = privateRuns.has(id) ? base : controlsFor(s, i)
+  const control = tools?.control ?? base.control
+  const horizontal = !!(base.horizontal || tools?.horizontal)
   const enabled = control === 'move' || control === 'tap' || control === 'choice'
   const wave = actionWave(s, i) ?? (id === 'tiller' ? e.teams[p.crew].wave
     : id === 'knuckle' ? p.hop : e.wave ?? 0)
   const token = privateMotion.has(id) ? e.roundId : e.token ?? null
-  return { roundId: e.roundId, decision: s.leg + '/' + id, turn: id + ':' + wave, wave, token, enabled }
+  return { roundId: e.roundId, decision: s.leg + '/' + id, turn: id + ':' + wave, wave, token, enabled, horizontal }
 }
 
-function axes(id, { x, z }) {
-  if (games.get(id).horizontal) z = 0
+function axes(horizontal, { x = 0, z = 0 }) {
+  if (horizontal) z = 0
   const scale = Math.max(1, Math.hypot(x, z))
   return { x: x / scale, z: z / scale }
 }
@@ -93,7 +100,7 @@ export function createTiming() {
     const offset = privateMotion.has(id) ? tick(e.time) * 1000 / 60 : firstCueAge(id, e) * 1000
     local[i] = {
       ...a, id, cue: pulses[id] ? e : null, observedPhase: e.phase, seq: a.roundId === old?.roundId ? old.seq : 0,
-      at: e.phase === 'live' ? now - offset : null, history: [], stick: id === 'vane' ? axes(id, input) : null
+      at: e.phase === 'live' ? now - offset : null, history: [], stick: id === 'vane' ? axes(a.horizontal, input) : null
     }
     if (id !== 'vane' && id !== 'whisker' && id !== 'chorus') {
       return capture(i, input, undefined, now)
@@ -113,8 +120,8 @@ export function createTiming() {
     const action = key === 'action', alt = key === 'alt', tap = action || alt
     if (observedPhase === 'reveal' || observedPhase === 'warmup' ||
       alt && id !== 'whisker' || tap && !v.enabled ||
-      (id === 'whisker' || id === 'chorus' || id === 'prismpress') && !tap) return
-    const next = axes(id, input)
+      tapOnly(id) && !tap) return
+    const next = id === 'husk' || id === 'softstop' ? { x: 0, z: 0 } : axes(v.horizontal, input)
     if (!tap && stick && next.x === stick.x && next.z === stick.z) return
     v.stick = next
     const m = { type: 'input', roundId, decision, turn, wave, token, observedPhase,
@@ -182,9 +189,10 @@ export function createTiming() {
       e.phase === 'reveal' || e.phase === 'warmup' ||
       !Number.isSafeInteger(seq) || seq <= lane.seq || lane.queue.length >= 128 ||
       !Number.isFinite(x) || !Number.isFinite(z) || Math.hypot(x, z) > 1 + 1e-8 ||
-      games.get(id).horizontal && z !== 0 || typeof action !== 'boolean' ||
+      a.horizontal && z !== 0 || typeof action !== 'boolean' ||
       typeof alt !== 'boolean' || alt && (action || id !== 'whisker') ||
-      action && !a.enabled || id === 'whisker' && !action && !alt ||
+      action && !a.enabled || tapOnly(id) && !action && !alt ||
+      (id === 'husk' || id === 'softstop') && (x !== 0 || z !== 0) ||
       id === 'knuckle' && action && m.hop !== a.wave) return false
     const age = (now - sent) / 1000
     if (!Number.isFinite(age) || age < 0) return false
@@ -238,7 +246,7 @@ export function createTiming() {
     return seats.map((lane, i) => {
       const a = attempt(s, i), edges = [], queue = lane.queue
       lane.queue = []
-      let tap, revision
+      let tap, revision, flick
       for (const m of queue.sort((l, r) => l.seq - r.seq)) {
         // Another pilot may have taken the tool since this tap was queued.
         if (m.action && !a.enabled || m.wave !== null && a.turn !== m.turn || e.phase === 'reveal' ||
@@ -254,6 +262,9 @@ export function createTiming() {
           continue
         }
         lane.seq = m.seq
+        // Only a flick before Ride can select center for that tap.
+        if (id === 'barkecho' && !tap && Math.abs(m.x) >= .3 &&
+          (Math.abs(lane.held.x) < .3 || lane.held.x * m.x < 0)) flick = true
         lane.held = { x: m.x, z: m.z }
         if (m.action || m.alt) tap ??= m
         if (id === 'vane' && (m.fresh || !revision)) revision = m
@@ -269,7 +280,10 @@ export function createTiming() {
       // An empty object activates Vane's direct simulation fallback. An
       // explicit null token keeps a pre-held direction from committing.
       if (id === 'vane') return revision ?? { token: null }
-      return tap ?? lane.held
+      // Ride, Fill and Hop use the axes at the press. A later release or
+      // reversal is already in lane.held for the next simulation step.
+      const sample = tap ?? lane.held
+      return flick && Math.abs(sample.x) < .3 ? { ...sample, flick } : sample
     })
   }
 

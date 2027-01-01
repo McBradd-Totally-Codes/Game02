@@ -7,6 +7,7 @@ const { chromium } = createRequire(import.meta.url)('playwright')
 const url = process.argv[2] || 'http://localhost:8000/'
 const docksOnly = process.argv[3] === 'docks'
 const craterOnly = process.argv[3] === 'crater'
+const orchardOnly = process.argv[3] === 'orchard'
 const args = process.platform === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : []
 const browser = await chromium.launch({ args })
 const page = await browser.newPage({ hasTouch: true })
@@ -46,6 +47,8 @@ async function preview(id, first, second) {
       const other = second + (id === 'chorus' ? ' pump' : '')
       assert.ok(labels[0].startsWith(initial + ' · ') && labels[1].startsWith(other + ' · '), hint)
       if (id === 'bellows') assert.deepEqual(labels, ['Operator first · Push right', 'Crew · Push left'])
+      if (id === 'draft') assert.deepEqual(labels, ['Operator first · Sideways', 'Gatherer · Free'])
+      if (id === 'fanfold') assert.deepEqual(labels, ['Operator first · Steer', 'Runner · Hop'])
     }
     for (const selector of ['#practiceRules', '#practiceControls', '#practiceStart']) {
       assert.ok(await page.locator(selector).evaluate(el => el.scrollHeight <= el.clientHeight + 1 &&
@@ -107,7 +110,16 @@ async function fresh(id, other, job) {
     assert.equal(s.event.phase, 'live')
   } else assert.deepEqual(s.event.teams[0].seats, other ? [1, 0] : [0, 1])
   assert.ok(!s.event.teams || s.event.teams.every(t => !t.wave && !t.score))
-  assert.ok(s.players.every(p => !p.score && p.helped === false))
+  const orchard = id === 'draft' || id === 'fanfold'
+  assert.ok(s.players.every(p => !p.score && (orchard ? !p.helped : p.helped === false)))
+  if (orchard) {
+    assert.equal(s.event.solo, Number(other))
+    assert.equal(s.players[s.event.solo].z, id === 'draft' ? -4 : -3.3)
+    assert.ok(s.players.every(p => !p.captured && !p.out && !p.attempt))
+    const hint = await page.textContent('#introHint')
+    if (id === 'draft' && other) assert.doesNotMatch(hint, /sideways|left or right|left\/right/i)
+    if (id === 'fanfold') assert.equal(/hop/i.test(hint), other)
+  }
   assert.equal(await page.isVisible('#swapJobs'), false)
   assert.ok((await page.textContent('#introHint')).startsWith(job + ' · '))
   const layout = page.viewportSize()
@@ -194,7 +206,12 @@ try {
   ]
   const crater = games.filter(game => ['rimworks', 'prospectors', 'hollows'].includes(familyFor(game.id)))
   assert.equal(crater.length, 12)
-  const docks = games.filter(game => game.jobs && game.id !== 'bellows')
+  const orchard = games.filter(game => ['runways', 'forage', 'squalls'].includes(familyFor(game.id)))
+  assert.equal(orchard.length, 12)
+  const jobs = orchard.filter(game => hasJobs(game.id))
+  assert.deepEqual(jobs.map(game => game.id), ['draft', 'fanfold'])
+  assert.deepEqual(jobs.map(game => game.jobs), [['Operator', 'Gatherer'], ['Operator', 'Runner']])
+  const docks = games.filter(game => game.jobs && game.id !== 'bellows' && !orchard.includes(game))
   const bellows = crater.find(game => game.id === 'bellows')
   assert.deepEqual(crater.filter(game => hasJobs(game.id)).map(g => g.id), ['bellows'])
   assert.deepEqual(bellows.jobs, ['Operator', 'Crew'])
@@ -205,8 +222,14 @@ try {
     ['lung', 'Inlet', 'Exhaust', 'gamepad', 1024, 768],
     ['copper', 'Striker', 'Feeder + Guard', 'mouse', 1366, 768],
     ...docks.map((game, i) => [game.id, ...game.jobs, ...layouts[i % layouts.length]]),
-    ['bellows', ...bellows.jobs, 'gamepad', 320, 568]
-  ].filter(([id]) => craterOnly ? id === 'bellows' : !docksOnly || docks.some(game => game.id === id))
+    ['bellows', ...bellows.jobs, 'gamepad', 320, 568],
+    ['draft', ...jobs[0].jobs, 'keyboard', 568, 320],
+    ['fanfold', ...jobs[1].jobs, 'touch', 320, 568]
+  ].filter(([id]) => {
+    if (orchardOnly) return jobs.some(game => game.id === id)
+    if (craterOnly) return id === 'bellows'
+    return !docksOnly || docks.some(game => game.id === id)
+  })
   for (const [width, height] of [[320, 568], [480, 275]]) {
     await page.setViewportSize({ width, height })
     for (const [id, first, second] of cases) await preview(id, first, second)
@@ -219,7 +242,7 @@ try {
     await finish()
     await swap(device)
     await fresh(id, true, second)
-    const dock = docks.some(game => game.id === id) || id === 'bellows'
+    const dock = games.find(game => game.id === id).jobs
     if (!dock) await contribute(id)
     await finish()
     if (!dock) assert.ok((await read()).players[0].score > 0)
@@ -240,7 +263,8 @@ try {
   }
   if (!docksOnly) {
     await page.setViewportSize({ width: 320, height: 568 })
-    for (const game of crater.filter(g => g.id !== 'bellows')) {
+    const singleJobs = [...(orchardOnly ? [] : crater), ...(craterOnly ? [] : orchard)]
+    for (const game of singleJobs.filter(g => !g.jobs)) {
       await preview(game.id)
       assert.doesNotMatch(await page.textContent('#practiceControls'), /Swap jobs/)
       if (game.id === 'sipper') assert.match(await page.textContent('#practiceControls'), /rise or hide/i)
@@ -250,7 +274,7 @@ try {
       assert.equal(await page.textContent('#practiceTitle'), game.title)
     }
   }
-  if (!docksOnly && !craterOnly) {
+  if (!docksOnly && !craterOnly && !orchardOnly) {
     await preview('flutes')
     await page.locator('#practiceStart').evaluate(el => el.click())
     await finish(false)

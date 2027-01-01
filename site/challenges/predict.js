@@ -8,8 +8,11 @@ import { privateRuns, pulses, frameInput } from './motion.js'
 import * as rimworks from './rimworks.js'
 import * as prospectors from './prospectors.js'
 import * as hollows from './hollows.js'
+import * as runways from './runways.js'
+import * as forage from './forage.js'
+import * as squalls from './squalls.js'
 
-const simulate = new Map([rimworks, prospectors, hollows]
+const simulate = new Map([rimworks, prospectors, hollows, runways, forage, squalls]
   .flatMap(f => f.games.filter(g => privateRuns.has(g.id)).map(g => [g.id, f.advancePrivate])))
 const instruments = new Set(['inlay', 'caliper', 'gondola', 'vapor', ...privateRuns])
 const duration = { whisker: 90, spritz: 96, vane: 144, chorus: pearl.live, ...pulses }
@@ -50,7 +53,7 @@ export function createPrediction(timing) {
     if (!lane || lane.round !== m.roundId || lane.wave !== m.wave) return
     if (lane.player) {
       lane.edges.push(m)
-      if (lane.id === 'prismpress' && m.action) lane.locked = true
+      if ((lane.id === 'prismpress' || lane.id === 'softstop') && m.action) lane.locked = true
     }
     else if (m.fresh) lane.fin = direction(m)
     else if (m.action || m.alt) {
@@ -92,7 +95,7 @@ export function createPrediction(timing) {
         event.time = end / 60
         event.phase = end < 792 ? 'live' : 'transit'
         players[i] = advance(id, event, lane, end)
-        if (id === 'prismpress' && lane.locked) players[i] = { ...players[i], locked: true }
+        if ((id === 'prismpress' || id === 'softstop') && lane.locked) players[i] = { ...players[i], locked: true }
         continue
       }
       const pilot = players[i] = { ...p }

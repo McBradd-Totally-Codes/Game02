@@ -109,8 +109,8 @@ console.log('Eight event mechanics passed')
 assert.throws(() => createPractice('missing'), RangeError)
 assert.throws(() => createPractice('stars', 9), RangeError)
 assert.equal(new Set(games.map(g => g.id)).size, games.length)
-assert.equal(games.length, 117)
-assert.equal(challengeGames.length, 100)
+assert.equal(games.length, 129)
+assert.equal(challengeGames.length, 112)
 // Keep practice indices stable. The Crew game 'rescue' predates the Rescue family.
 const families = {
   brain: ['cache', 'tracker', 'census', 'decoder'],
@@ -137,14 +137,18 @@ const families = {
   lifelines: ['seedling', 'relayreef', 'mothrun', 'chorus'],
   rimworks: ['corkscrew', 'bellows', 'pumice', 'dimple'],
   prospectors: ['scarline', 'geode', 'facet', 'prismpress'],
-  hollows: ['sipper', 'drumfoot', 'tessera', 'capstan']
+  hollows: ['sipper', 'drumfoot', 'tessera', 'capstan'],
+  runways: ['branchline', 'husk', 'windstitch', 'barkecho'],
+  forage: ['hatrack', 'sunspool', 'nectar', 'draft'],
+  squalls: ['porters', 'irisrain', 'fanfold', 'softstop']
 }
 const docks = [...families.shipyard, ...families.pursuit, ...families.lifelines]
 const crater = [...families.rimworks, ...families.prospectors, ...families.hollows]
-const jobs = [...families.squads, ...docks, 'bellows']
+const orchard = [...families.runways, ...families.forage, ...families.squalls]
+const jobs = [...families.squads, ...docks, 'bellows', 'draft', 'fanfold']
 assert.deepEqual(games.map(g => g.id).filter(hasJobs), jobs)
 const additions = [...families.fieldwork, ...families.finals, ...families.squads,
-  ...families.tremors, ...families.trials, ...families.outposts, ...docks, ...crater]
+  ...families.tremors, ...families.trials, ...families.outposts, ...docks, ...crater, ...orchard]
 assert.deepEqual(games.slice(17).map(g => g.id), Object.values(families).flat())
 for (const [family, ids] of Object.entries(families)) {
   assert.deepEqual(games.filter(g => familyFor(g.id) === family).map(g => g.id), ids)
@@ -163,7 +167,7 @@ for (const [round, entry] of games.entries()) {
     assert.equal(s.players.length, Math.max(4, humans))
     assert.deepEqual(s.lineup, [round])
     assert.equal(s.phase, 'ready')
-    if (crater.includes(s.id)) {
+    if (crater.includes(s.id) || orchard.includes(s.id)) {
       assert.ok(!s.event.teams)
       if (s.id === 'bellows') assert.equal(s.event.solo, 0)
       if (s.id === 'dimple') {
@@ -187,7 +191,7 @@ for (const [round, entry] of games.entries()) {
         assert.equal(typeof cue, 'string', entry.id)
         assert.doesNotMatch(cue, /undefined|NaN/, entry.id)
         if (s.local) assert.doesNotMatch(challengeCue(s, 0, true), /undefined|NaN/, entry.id)
-        if (docks.includes(entry.id) || crater.includes(entry.id)) {
+        if (docks.includes(entry.id) || crater.includes(entry.id) || orchard.includes(entry.id)) {
           const seat = humans - 1
           assert.equal(event.tick, f)
           if (hasJobs(entry.id)) assert.ok(role(guest, seat), entry.id)
@@ -355,6 +359,14 @@ function mission(humans, shared = false) {
     const points = s.players.map(p => p.points)
     const fuel = s.fuel
     const positions = s.players.map(p => p.node)
+    const gear = s.players.map(p => {
+      assert.ok(Array.isArray(p.gear), s.id + ' replaced board inventory')
+      return p.gear.slice()
+    })
+    if (s.id === 'draft' || s.id === 'fanfold') {
+      assert.equal(s.event.solo, s[s.id + 'Start'])
+      assert.equal(s[s.id + 'Count'], 1)
+    }
     const challenge = familyFor(s.id)
     if (challenge === 'pursuit') {
       assert.equal(s.event.solo, (s.pursuitStart + pursuits) % count)
@@ -381,7 +393,7 @@ function mission(humans, shared = false) {
       frames++
     }
     assert.equal(frames, 840)
-    if (crater.includes(s.id)) {
+    if (crater.includes(s.id) || orchard.includes(s.id)) {
       assert.equal(s.event.tick, 840)
       assert.equal(s.event.phase, 'reveal')
       assert.equal(s.players.length, count)
@@ -395,6 +407,7 @@ function mission(humans, shared = false) {
       assert.equal(s.lit[s.round], peak >= s.targets[s.round], s.id + ' team target')
     }
     assert.deepEqual(s.players.map(p => p.node), positions)
+    assert.deepEqual(s.players.map(p => p.gear), gear)
     assert.equal(s.fuel - fuel, s.lit[s.round] ? 2 : 0)
     assert.ok(s.done[s.round])
     // Only the last leg uses board standings. Keep all ties through each tiebreak.

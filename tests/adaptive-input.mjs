@@ -27,10 +27,16 @@ const crater = {
   scarline: ['move', 'Cut'], geode: ['move', 'Ride'], facet: ['move', 'Chip'], prismpress: ['tap', 'Seal'],
   sipper: ['move', 'Rise'], drumfoot: ['steer'], tessera: ['move', 'Seat'], capstan: ['steer']
 }
-const sharedGames = ['snail', 'ember', 'lung', 'copper', ...Object.keys(timed), ...Object.keys(docks), ...Object.keys(crater)]
+const orchard = {
+  branchline: ['move', 'Puff'], husk: ['tap', 'Gear up'], windstitch: ['steer'], barkecho: ['move', 'Ride'],
+  hatrack: ['steer'], sunspool: ['steer'], nectar: ['move', 'Fill'], draft: ['steer'],
+  porters: ['steer'], irisrain: ['steer'], fanfold: ['move', 'Hop'], softstop: ['tap', 'Brake']
+}
+const sharedGames = ['snail', 'ember', 'lung', 'copper', ...Object.keys(timed), ...Object.keys(docks),
+  ...Object.keys(crater), ...Object.keys(orchard)]
 const selected = id => !filter || filter === id || filter === 'timed' && id in timed ||
   filter === 'objectives' && objectives.has(id) || filter === 'docks' && id in docks ||
-  filter === 'crater' && id in crater
+  filter === 'crater' && id in crater || filter === 'orchard' && id in orchard
 
 function installPad() {
   window.testPad = {
@@ -99,7 +105,8 @@ function checkPrompts({ game, mode, objective, shared = false }) {
   const team = e?.teams?.[p.crew]
   const dock = !!game.jobs
   const crater = ['rimworks', 'prospectors', 'hollows'].includes(game.family)
-  const timed = dock || crater || ['tremors', 'trials', 'outposts'].includes(game.family)
+  const orchard = ['runways', 'forage', 'squalls'].includes(game.family)
+  const timed = dock || crater || orchard || ['tremors', 'trials', 'outposts'].includes(game.family)
   function prompts(i) {
     const player = state.players[i]
     if (!crater) return controlsFor(state, i)
@@ -114,13 +121,14 @@ function checkPrompts({ game, mode, objective, shared = false }) {
     }
     return { control: game.control, action: id === 'sipper' && player.rising ? 'Hide' : game.action }
   }
-  const job = (dock || crater) && prompts(0)
+  const job = (dock || crater || orchard) && prompts(0)
+  const horizontal = game.horizontal || id === 'draft' && e.solo === 0
   const control = job ? job.control : id === 'snail' || id === 'ember' || id === 'copper' && team.phase === 'pass'
     ? 'steer' : game.control
   const opening = id === 'choir' && p.samples >= 2 && (p.fork < 0 || p.fans.some(f => f.fork === p.fork))
   const [primary, secondary, direction] = {
     mouse: ['Left click', 'Right click', 'Point'],
-    keyboard: ['Space', 'Enter', game.horizontal ? 'A/D' : 'WASD'],
+    keyboard: ['Space', 'Enter', horizontal ? 'A/D' : 'WASD'],
     touch: ['Tap', 'Tap', 'Drag'],
     gamepad: ['A', 'B', 'Stick']
   }[mode]
@@ -203,10 +211,11 @@ function checkPrompts({ game, mode, objective, shared = false }) {
         lung: ['In · Space\nOut · F', 'In · Enter\nOut · Shift'],
         copper: team?.phase === 'pass' ? ['A/D', 'Left/Right\nPass · Enter'] : ['A/D\nShoot · Space', 'Left/Right']
       }[id]
-      if (dock || crater) {
+      if (dock || crater || orchard) {
         expected = [0, 1].map(i => {
           const { control, action } = prompts(i)
-          const move = game.horizontal ? ['A/D', 'Left/Right'][i] : ['WASD', 'Arrows'][i]
+          const sideways = game.horizontal || id === 'draft' && e.solo === i
+          const move = sideways ? ['A/D', 'Left/Right'][i] : ['WASD', 'Arrows'][i]
           if (control === 'watch') return 'Watch'
           if (control === 'steer') return move
           return (control === 'move' ? move + '\n' : '') + action + ' · ' + ['Space', 'Enter'][i]
@@ -258,7 +267,10 @@ function checkPrompts({ game, mode, objective, shared = false }) {
         (id !== 'tessera' || !p.retry && !p.seating)
       if (document.getElementById('action').disabled === allowed) issues.push('Wrong tool availability for ' + id)
     }
-    if (!dock && !crater && control !== 'steer') {
+    if (orchard && document.getElementById('action').disabled === ['move', 'tap'].includes(control)) {
+      issues.push('Wrong tool availability for ' + id)
+    }
+    if (!dock && !crater && !orchard && control !== 'steer') {
       for (const button of control === 'choice' ? ['action', 'alt'] : ['action']) {
         if (document.getElementById(button).disabled === enabled) {
           issues.push(button + ' should be ' + (enabled ? 'enabled' : 'disabled') + ' at ' + (team ?? e).phase)
@@ -299,7 +311,7 @@ function checkPrompts({ game, mode, objective, shared = false }) {
     if (primaryLeft !== (game.control === 'choice')) issues.push('Buttons reversed')
   }
   const move = checkLayout('moveHint', ['move', 'steer'].includes(control))
-  if (move && (!move.innerText.includes(direction) || game.horizontal && !/left|sideways/.test(move.innerText))) {
+  if (move && (!move.innerText.includes(direction) || horizontal && !/left|sideways/.test(move.innerText))) {
     issues.push('Unexpected movement hint ' + move.innerText)
   }
   if (timed && mode === 'mouse' && move) {
@@ -419,6 +431,132 @@ async function checkStages(page, game, mode, shared = false, actionMode = mode) 
     const issues = await page.evaluate(checkPrompts, { game, mode, objective: true, shared })
     assert.deepEqual(issues, [], id + ' ' + mode + ' ' + phase + ' at ' + time)
     return state
+  }
+  if (orchard[id]) {
+    const count = shared ? 2 : 1
+    const pilots = state => state.players.slice(0, count)
+    const keys = async (pair, down) => {
+      for (const key of pair.slice(0, count)) await page.keyboard[down ? 'down' : 'up'](key)
+    }
+    const press = async () => {
+      if (shared) await page.keyboard.press('Enter')
+      await useAction(page, mode)
+      return pilots(await check('live'))
+    }
+    if (mode !== 'keyboard') {
+      mode = 'keyboard'
+      await switchInput(page, mode)
+    }
+    const initial = await check('live')
+    const right = ['d', 'ArrowRight'], up = ['w', 'ArrowUp']
+    if (id === 'husk') {
+      // Gear up uses only the primary action. Shift alone must do nothing.
+      await page.keyboard.press('Shift')
+      await page.clock.fastForward(40)
+      assert.ok(pilots(await check('live')).every(p => p.huskGear === 0))
+      assert.ok((await press()).every(p => p.huskGear === 1))
+      assert.ok((await press()).every(p => p.cooldown > 0))
+      assert.ok(pilots(await check('live', 1.6)).every(p => !p.cooldown))
+    }
+    if (id === 'branchline') {
+      for (const air of [2, 1, 0]) assert.ok((await press()).every(p => p.air === air))
+      assert.ok(pilots(await check('live')).every(p => p.fold > 0))
+      assert.ok(pilots(await check('live', 2.6)).every(p => p.fold === 0 && p.air > 0))
+    }
+    if (id === 'barkecho') {
+      await keys(right, true)
+      assert.ok(pilots(await check('live', 1)).every(p => p.line === 2))
+      assert.ok((await press()).every(p => p.ride > 0 && p.attempt === 1))
+      assert.ok(pilots(await check('live', 2.5)).every(p => !p.ride && p.line === -1))
+      await keys(right, false)
+      await check('live', 2.6)
+      await keys(right, true)
+      assert.ok(pilots(await check('live', 3)).every(p => p.line === 2))
+      await keys(right, false)
+    }
+    if (id === 'windstitch') {
+      await keys(right, true)
+      await check('live', .8)
+      await keys(right, false)
+      await keys(up, true)
+      const active = pilots(await check('live', 1.3))
+      assert.ok(active.every(p => p.distance > 0 && p.side === 1))
+      await keys(up, false)
+      assert.deepEqual(pilots(await check('live', 1.7)).map(p => p.distance), active.map(p => p.distance))
+    }
+    if (id === 'hatrack' || id === 'sunspool') {
+      await keys(up, true)
+      const active = pilots(await check('live', 1.15))
+      assert.ok(active.every((p, i) => p.z < initial.players[i].z))
+      if (id === 'sunspool') assert.ok(active.every(p => p.awake))
+      await keys(up, false)
+      if (id === 'hatrack') assert.ok(pilots(await check('live', 1.65)).every(p => !p.vz))
+    }
+    if (id === 'nectar') {
+      // Steer along each axis to a visible flower before testing the
+      // change from Fill to movement-only while carrying nectar.
+      const flowers = initial.event.flowers.filter(f => f.value !== 3)
+      for (let i = 0; i < count; i++) {
+        for (const axis of ['x', 'z']) {
+          const p = (await check('live')).players[i]
+          const delta = flowers[i][axis] - p[axis]
+          if (Math.abs(delta) < .08) continue
+          const pair = axis === 'x' ? delta > 0 ? right : ['a', 'ArrowLeft'] :
+            delta < 0 ? up : ['s', 'ArrowDown']
+          await page.keyboard.down(pair[i])
+          await page.clock.fastForward(Math.round(1000 * Math.abs(delta) / (.088 * 60)))
+          await page.keyboard.up(pair[i])
+        }
+      }
+      assert.ok((await press()).every(p => p.bulb && p.attempt === 1))
+    }
+    if (id === 'draft') {
+      await keys(up, true)
+      const active = pilots(await check('live', 1.1))
+      await keys(up, false)
+      for (const [i, p] of active.entries()) {
+        if (i === initial.event.solo) assert.equal(p.z, -4)
+        else assert.ok(p.awake && p.z < initial.players[i].z)
+      }
+      await keys(right, true)
+      assert.ok((await check('live', 1.5)).event.on)
+      await keys(right, false)
+    }
+    if (id === 'porters' || id === 'irisrain') {
+      await keys(up, true)
+      assert.ok(pilots(await check('live', 1.2)).every(p => p.active))
+      await keys(up, false)
+      await check('live', 1.5)
+    }
+    if (id === 'fanfold') {
+      await keys(right, true)
+      await check('live', .9)
+      const active = await press()
+      assert.ok(active.every((p, i) => i === initial.event.solo ? !p.attempt : p.attempt === 1))
+      await keys(right, false)
+      await check('live', 1.3)
+      await check('live', 2.6)
+    }
+    if (id === 'softstop') {
+      if (shared) {
+        await page.keyboard.press('Space')
+        const first = await check('live', 1.6)
+        assert.ok(first.players[0].brake && !first.players[1].brake)
+        await check('live', 12.45)
+        await page.keyboard.press('Enter')
+        assert.equal((await check('live', 12.6)).players[1].brake, 0)
+      } else {
+        await check('live', 1.2)
+        mode = actionMode
+        const first = (await press())[0].brake
+        assert.ok(first)
+        await page.keyboard.press('Space')
+        mode = 'keyboard'
+        assert.equal((await check('live', 1.6)).players[0].brake, first)
+      }
+      await check('transit', 13.5)
+    }
+    return
   }
   if (crater[id]) {
     const count = shared ? 2 : 1
@@ -887,6 +1025,20 @@ async function checkShared(page, game) {
     if (state.phase === 'play') break
     if (state.phase === 'brief') {
       assert.deepEqual(state.readySeats, [false, false, true, true])
+      if (orchard[game.id]) {
+        assert.equal(await page.textContent('#briefTitle'), game.title)
+        assert.equal(await page.locator('#briefLesson .lessonArt svg').count(), 1)
+        const bindings = await page.locator('#briefStations .briefKeys').allTextContents()
+        const expected = [0, 1].map(i => {
+          const solo = i === state.event.solo
+          const horizontal = game.horizontal || game.id === 'draft' && solo
+          const movement = horizontal ? ['A/D', 'Left/Right'][i] : ['WASD', 'Arrows'][i]
+          const action = game.id === 'fanfold' && solo ? '' : game.action
+          if (!action) return movement
+          return (game.control === 'move' ? movement + ' / ' : '') + action + ' · ' + ['Space', 'Enter'][i]
+        })
+        assert.deepEqual(bindings, expected, game.id + ' briefing controls')
+      }
       await page.keyboard.press('Space')
       assert.deepEqual(await page.evaluate(() => getParty().readySeats), [true, false, true, true])
       await page.keyboard.press('Enter')
@@ -919,14 +1071,14 @@ async function run(name, width, height, touch, actionMode) {
   try {
     await openPractice(page)
     const rounds = [...games.entries()].filter(([, game]) => selected(game.id))
-    if (!filter) assert.equal(rounds.length, 117)
+    if (!filter) assert.equal(rounds.length, 129)
     // The default seed gives the local pilot a mouse. Replay with the sleeper.
     const snore = games.findIndex(game => game.id === 'snore')
     if (!filter || filter === 'snore') rounds.push([snore, games[snore], 1 / 16])
     for (const [round, [index, entry, seed]] of rounds.entries()) {
       const game = { ...entry, family: familyFor(entry.id) }
-      if (timed[game.id] || crater[game.id]) {
-        const [control, action = '', alternate] = timed[game.id] ?? crater[game.id]
+      if (timed[game.id] || crater[game.id] || orchard[game.id]) {
+        const [control, action = '', alternate] = timed[game.id] ?? crater[game.id] ?? orchard[game.id]
         assert.deepEqual([game.control, game.action, game.secondary], [control, action, alternate], game.id)
       }
       label = name + '-' + game.id
@@ -953,7 +1105,7 @@ async function run(name, width, height, touch, actionMode) {
         label = name + '-' + game.id + '-availability'
         await checkExpedition(page, game, actionMode)
       }
-      if (objectives.has(game.id) || timed[game.id] || docks[game.id] || crater[game.id]) {
+      if (objectives.has(game.id) || timed[game.id] || docks[game.id] || crater[game.id] || orchard[game.id]) {
         label = name + '-' + game.id + '-stages'
         await checkStages(page, game, modes.at(-1), false, actionMode)
       }

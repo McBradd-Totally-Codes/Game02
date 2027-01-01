@@ -343,7 +343,9 @@ function trace(id, n, total, hz, delay, plan = null) {
   return { plan: commandsBySeat, result: { verdicts, pilots: s.players } }
 }
 
-for (const id of [...privateRuns, ...Object.keys(pulses)]) {
+const courses = games.map(g => g.id).filter(id => privateRuns.has(id))
+assert.equal(courses.length, 7)
+for (const id of [...courses, ...Object.keys(pulses)]) {
   for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 5.5, 7.5]) {
     const count = Math.floor(n), total = Math.max(4, Math.ceil(n))
     const base = trace(id, count, total, 60, 0)

@@ -38,11 +38,14 @@ import { props as lifelines } from './challenges/lifelines-world.js'
 import { props as rimworks } from './challenges/rimworks-world.js'
 import { props as prospectors } from './challenges/prospectors-world.js'
 import { props as hollows } from './challenges/hollows-world.js'
+import { props as runways } from './challenges/runways-world.js'
+import { props as forage } from './challenges/forage-world.js'
+import { props as squalls } from './challenges/squalls-world.js'
 
 const challengeProps = {
   brain, flight, crew, clash, survival, sport, puzzle, rescue, tactics, racing,
   partners, showdown, instinct, fieldwork, finals, squads, tremors, trials, outposts,
-  shipyard, pursuit, lifelines, rimworks, prospectors, hollows
+  shipyard, pursuit, lifelines, rimworks, prospectors, hollows, runways, forage, squalls
 }
 const worlds = new WeakMap()
 const viewport = new T.Vector3()
@@ -59,7 +62,7 @@ const sharedTargets=new Set([
 const customStages=new Set([
   'racing','partners','showdown','instinct','fieldwork','finals','squads',
   'tremors','trials','outposts','shipyard','pursuit','lifelines',
-  'rimworks','prospectors','hollows'
+  'rimworks','prospectors','hollows','runways','forage','squalls'
 ])
 const labelsBelow=new Set(['keeper','discus'])
 const arenaColors={
@@ -511,7 +514,7 @@ export function drawWorld(canvas,state,localIndex=0) {
     badge.visible=!!p.badge
     fx(p,t,id,pose)
     const rolling=id==='putt'&&p.shot
-    const run=rolling?Math.min(1,p.shot.length):Math.min(1,Math.hypot(p.vx,p.vz)/3)
+    const run=rolling?Math.min(1,p.shot.length):(pose?.run??Math.min(1,Math.hypot(p.vx,p.vz)/3))
     const wave=Math.sin(t*16+i)*run
     let {x:feetX,y:feetY,z:feetZ}=positions[i]
     const ground=pose?.ground??(pose||id==='keel'?feetY:floor)

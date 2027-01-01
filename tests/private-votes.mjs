@@ -64,7 +64,7 @@ export async function join(humans, transfer = json) {
   connect(0)
   await flush()
   host.transfer = transfer
-  assert.equal(host.address, 'game02-party-v18-' + code)
+  assert.equal(host.address, 'game02-party-v19-' + code)
   for (let i = 1; i < humans; i++) connect(i)
   await flush()
   assert.deepEqual(roster, rooms.map((_, i) => [humans, i]))
@@ -179,13 +179,16 @@ assert.equal(docks.length, 12)
 export const crater = challengeGames.map(g => g.id).filter(id =>
   ['rimworks', 'prospectors', 'hollows'].includes(familyFor(id)))
 assert.equal(crater.length, 12)
+export const orchard = challengeGames.map(g => g.id).filter(id =>
+  ['runways', 'forage', 'squalls'].includes(familyFor(id)))
+assert.equal(orchard.length, 12)
 const primary = { action: true }, alternate = { alt: true }
 
 function check(state, guest, seat) {
   const { id, event } = state
   const e = guest.event
   assert.ok(!('private' in e) && !('picks' in e), id)
-  if (docks.includes(id) || crater.includes(id)) {
+  if (docks.includes(id) || crater.includes(id) || orchard.includes(id)) {
     assert.equal(role(guest, seat), role(state, seat), id)
     assert.deepEqual(controlsFor(guest, seat), controlsFor(state, seat), id)
     assert.equal(actionWave(guest, seat), actionWave(state, seat), id)
@@ -541,7 +544,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     try {
       board(room, humans)
       briefings(room, humans)
-      for (const id of [...revealsByWave, ...otherRounds, ...objectives, ...weather, ...docks, ...crater]) play(room, humans, id)
+      for (const id of [...revealsByWave, ...otherRounds, ...objectives, ...weather, ...docks, ...crater, ...orchard]) play(room, humans, id)
       for (const id of ['whisker', 'spritz']) contest(room, humans, id)
       hiddenLift(room, humans)
       for (const id of ['scarline', 'geode', 'facet']) hiddenPulse(room, humans, id)

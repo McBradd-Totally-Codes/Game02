@@ -232,7 +232,12 @@ function dewdrop(s, inputs, dt, random) {
       p.load += e.clouds[p.near].value
       p.shield = .22
     }
-    move(p, input, e.speed, dt)
+    // A fresh cloud catches a diver moving out through it. Leave time for
+    // the Bottle prompt and its reply to cross the network. Turning home
+    // always uses cruise speed so the displayed return time stays valid.
+    const outbound = p.x * (input.x || 0) + p.z * (input.z || 0) > 0
+    const caught = outbound && p.near >= 0 && !input.action
+    move(p, input, caught ? e.radius : e.speed, dt)
     const outside = Math.hypot(p.x, p.z) > e.home + eps
     if (p.diving) {
       p.seal = Math.max(0, p.seal - dt)

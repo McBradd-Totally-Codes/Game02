@@ -62,11 +62,37 @@ function moon(points) {
   play(s, 1)
   play(s, 1, [tap, tap])
   assert.deepEqual([a.partner, b.partner, c.partner], [1, 0, -1])
-  play(s, 53, [{ z: 1 }, {}, tap])
+  assert.equal(cue(s, 0, false), 'Snap 1.4')
+  play(s, 83, [{ z: 1 }, {}, tap])
   assert.equal(a.links, 0)
   play(s, 1)
   assert.ok(a.vz > 0 && b.vz < 0, 'steering changes the impulse direction')
   assert.ok([a, b].every(p => p.links === 1 && p.turn === 1 && p.cooldown === 1.5 && !p.score))
+}
+
+// The second pilot learns of the link only after its snapshot arrives.
+// Steer after 350 ms down, 300 ms to react, then 350 ms back to host.
+for (const lag of [12, 54, 60]) {
+  const s = moon([-1.2, 1.2])
+  const [, guest] = s.players
+  play(s, 1, [tap])
+  play(s, lag)
+  play(s, 84 - lag, [{}, { z: 1 }])
+  assert.equal(guest.links, 1)
+  assert.ok(Math.atan2(guest.vz, guest.vx) > Math.PI / 10, 'at least 18 degrees of deflection')
+}
+
+// On the smallest rim, having the inside end and steering back after
+// the snap should still beat the outside end. A longer stun wipes both.
+{
+  const s = moon([-.35, .49])
+  play(s, 600)
+  assert.equal(s.radius, 2.4)
+  play(s, 1, [tap])
+  play(s, 84)
+  play(s, 35, [{ x: 1 }, { x: -1 }])
+  assert.deepEqual(s.winners, [0])
+  assert.deepEqual(s.players.slice(0, 2).map(p => p.out), [0, 1])
 }
 
 // Even a veteran with three earlier snaps loses to the passive endpoint
@@ -79,7 +105,7 @@ for (const direction of [-1, 1]) {
   b.x = direction * .4
   a.angle = -direction * Math.PI / 2
   play(s, 1, [tap])
-  play(s, 54)
+  play(s, 84)
   assert.equal(b.links, 1)
   assert.deepEqual(scores(s), [0, 0, 0, 0])
   finish(s)
@@ -100,7 +126,7 @@ for (const direction of [-1, 1]) {
 {
   const s = moon([-1, 1, 2.2])
   play(s, 1, [tap])
-  play(s, 54)
+  play(s, 84)
   // The one pilot who never completed a link cannot inherit the win.
   for (const p of s.players.slice(0, 2)) p.x = 6
   finish(s)

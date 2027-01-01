@@ -152,7 +152,9 @@ function link(s, moves) {
     }
     p.partner = j
     q.partner = i
-    p.snap = q.snap = s.event.time + .9
+    // Even after 350 ms each way and a 300 ms reaction, the other end
+    // can still steer the spring for 400 ms before the impulse.
+    p.snap = q.snap = s.event.time + 1.4
   }
 }
 
@@ -192,7 +194,9 @@ function moon(s, inputs, dt, random) {
     if (length > .08) p.angle = Math.atan2(x, z) || 0
     p.cooldown = Math.max(0, p.cooldown - dt)
     p.spark = Math.max(0, p.spark - dt)
-    const steer = (p.cooldown > 1.24 ? 0 : p.partner >= 0 ? 2.25 : 3.8) / Math.max(1, length)
+    // The fourth snap now lands on the smallest rim. Give steering
+    // back after .2 s so a pilot on the inside can still recover.
+    const steer = (p.cooldown > 1.3 ? 0 : p.partner >= 0 ? 2.25 : 3.8) / Math.max(1, length)
     const decay = Math.exp(-5.4 * dt)
     p.x += x * steer * dt + p.vx * (1 - decay) / 5.4
     p.z += z * steer * dt + p.vz * (1 - decay) / 5.4

@@ -143,6 +143,31 @@ assert.equal(singers.size, 7)
   assert.deepEqual(scores(s), [2, 4, 0, 0])
 }
 
+// React to the first visible Bottle prompt, never a predicted clock time.
+// A 350 ms network trip each way plus 200 ms to react costs 54 ticks.
+for (const wait of [12, 54, 60, 64, 72]) {
+  for (let seed = 1; seed <= 8; seed++) {
+    const s = start('dewdrop', 4, Math.imul(seed, 2654435761) >>> 0)
+    const prompted = []
+    for (let frame = 0; frame < 360; frame++) {
+      const inputs = s.event.clouds.map(({ x, z }, i) => {
+        const p = s.players[i]
+        if (p.score || p.lost) return {}
+        if (p.near === i && prompted[i] === undefined) {
+          assert.match(cue(s, i, false), /^Bottle/)
+          prompted[i] = frame
+        }
+        const turn = prompted[i] + wait
+        const scale = (frame >= turn ? -1 : 1) / Math.hypot(x, z)
+        return { x: x * scale, z: z * scale, action: frame === turn }
+      })
+      stepParty(s, inputs, dt)
+    }
+    assert.deepEqual(scores(s), [1, 2, wait === 72 ? 0 : 4, 0], 'cue delay ' + wait)
+    assert.equal(s.players[2].lost, wait === 72 ? 4 : 0, 'far trip still has a real deadline')
+  }
+}
+
 // Place the final stitch on the line and check both sides of the threshold.
 {
   const s = start('hem')

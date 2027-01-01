@@ -1,3 +1,4 @@
+import { prepare, settle, champions } from './circuit.js'
 import { games } from './catalog.js'
 import { board, travel, random } from './voyage.js'
 import { setupEvent, stepEvent } from './events.js'
@@ -60,6 +61,7 @@ export function createParty(solo, previousWinners = [], pack = 0, humanCount = s
     const j = Math.floor(random(s) * (i + 1))
     ;[s.lineup[i], s.lineup[j]] = [s.lineup[j], s.lineup[i]]
   }
+  prepare(s, pack)
   s.round = s.lineup[0]
   reset(s)
   board(s)
@@ -239,14 +241,14 @@ function finish(s) {
   const scores = s.players.map(p => p.score)
   for (const p of s.players) p.points += scores.filter(score => score < p.score).length
   s.done[s.round] = true
-  const final = s.leg === games.length - 1
+  const final = s.leg === s.lineup.length - 1
   const best = Math.max(...scores)
   for (const p of s.players) p.bonus = p.score === best && best > 0 ? 1 : 0
+  settle(s, final)
   if (final) s.success = s.launch && s.fuel >= s.fuelGoal
   s.phase = final ? 'final' : 'break'
   s.remaining = final ? 0 : 3
-  const totals = final ? s.players.map(p => p.points) : scores
-  s.winners = totals.flatMap((score, i) => score === Math.max(...totals) ? [i] : [])
+  s.winners = final ? champions(s) : scores.flatMap((score, i) => score === best ? [i] : [])
 }
 
 export function stepParty(s, inputs, dt) {

@@ -1,6 +1,8 @@
 // Toy astronauts and the orbital party stage. One world per canvas.
 import * as T from './vendor/three.js'
 import { games } from './catalog.js'
+import { landmarks } from './landmarks.js'
+import { exit } from './circuit.js'
 import { nodes, drops } from './planet.js'
 import { laneWidth } from './events.js'
 
@@ -550,7 +552,7 @@ function landscape(root) {
   })
 }
 
-const tileColors={plain:0x3eb4ff, start:0xf5fcff, fork:0xfaf5ba, game:0xf849b0, energy:0xffbd18, boost:0x28ec72, setback:0xfd4747}
+const tileColors={switch:0x4efae7,battle:0xe73d4c,theft:0x7133bc,cache:0x018057,plain:0x3eb4ff, start:0xf5fcff, fork:0xfaf5ba, game:0xf849b0, energy:0xffbd18, boost:0x28ec72, setback:0xfd4747}
 const routeColors=[0x25def4,0xff5942]
 
 function roads(root){
@@ -587,6 +589,21 @@ function roads(root){
       if(type==='game')add(star,0xffdf42,x,top,z,1.118,1.118,.55,-Math.PI/2)
       if(type==='energy')add(power,0x742f05,x,top,z,1.04,1.04,1,-Math.PI/2)
       if(type==='plain')ball(white,x,top,z,.144,.045,.144)
+      if(type==='switch') {
+        box(dark,x,top,z-.125,.16,.09,.54)
+        ball(dark,x,top,z+.32,.12)
+      }
+      if(type==='battle')for(const dir of [-1,1]){
+        box(white,x+.201*dir,top,z,.184,.09,.884,0,-.3)
+      }
+      if(type==='cache') {
+        box(white,x,top,z,.81,.083,.677)
+        box(0xf13364,x,top+.06,z,.124,.056,.701)
+        box(0xf13364,x,top+.06,z,.806,.056,.113)
+      }
+      if(type==='theft')for(const dir of [-1,1]) {
+        box(white,x+dir*.196,top,z,.263,.08,.426,0,-dir*.47)
+      }
       if(type==='fork')for(const side of [-1,1]) {
         box(0x28395c,x+side*.133,top,z-.097,.125,.077,.404,0,-side*.863)
         box(0x28395c,x,top,z+.151,.146,.077,.373)
@@ -700,8 +717,8 @@ function mistLayer(root){
     return m
   })
   return (s,t)=>clouds.forEach((m,i)=>{
-    const target=s.board.seen[i]?0:1
-    const a=m.material.opacity+(target-m.material.opacity)*.23
+    const target=s.board.seen[i]?0:.19
+    const a=Math.min(.19,m.material.opacity+(target-m.material.opacity)*.23)
     m.visible=a>.021
     m.material.opacity=a
     m.scale.set(4.22,3.54*root.scale.z,1)
@@ -744,12 +761,12 @@ function navigation(root,slot=0){
       m.material.color.setHex(color)
     }
     arrow.visible=!show
-    if(arrow.visible)point(arrow,here,nodes[here.next[0]],.53+.075*Math.sin(t*7),white)
+    if(arrow.visible)point(arrow,here,nodes[exit(s,s.players[seat].node)],.53+.075*Math.sin(t*7),white)
     paths.forEach((pair,j)=>{
       let n=fork?here:nodes[drops[j]]
       for(const m of pair){
         m.visible=show
-        const end=nodes[n.next[n.type==='fork'?j:0]]
+        const end=nodes[exit(s,nodes.indexOf(n),n.type==='fork'?j:0)]
         m.scale.setScalar(1.28+.173*Math.sin(t*7))
         point(m,n,end,.5+.11*Math.sin(t*6),routeColors[j])
         n=end
@@ -764,6 +781,7 @@ function boardScene(scene){
   roads(root)
   const rocket=rocketPad(root)
   const mist=mistLayer(root)
+  const beacons=landmarks(root,{build,group,glow})
   const die=dieModel(root)
   const guide=navigation(root)
   const second=group(root)
@@ -775,6 +793,7 @@ function boardScene(scene){
     root.scale.set(Math.min(1.41,Math.max(1,aspect*.89)),1,Math.min(1.58,Math.max(1,1/aspect)))
     rocket(s,t)
     mist(s,t)
+    beacons(s,t,seat)
     const rolling=b.stage==='roll'||b.stage==='move'
     die(b.die[seat],t,rolling,s.local?-.837:0)
     secondDie(b.die[1],t,rolling&&s.local,.837)

@@ -78,6 +78,12 @@
       <output id="clock"></output>
     </header>
     <section id="board" aria-label="Planet board">
+      <output id="greeting" hidden></output>
+      <div id="boardCamera" role="group" aria-label="Board camera">
+        <button id="zoomIn" aria-label="Zoom in" title="Zoom in (+)" aria-keyshortcuts="+"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></button>
+        <button id="zoomOut" aria-label="Zoom out" title="Zoom out (−)" aria-keyshortcuts="-"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg></button>
+        <button id="follow" aria-label="Reset camera" title="Reset camera · Follow your roll (0)" aria-keyshortcuts="0"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="1.9"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button>
+      </div>
       <div id="routes">
         <h2 id="task"></h2>
         <div id="stations">
@@ -150,6 +156,7 @@
     <p><strong>Win Mission VIP</strong> by collecting the most solar cores ◆. Pass the gold diamond to buy one for 20 credits, or 12 in Flash. It moves after each sale. Credits break ties, then points. Complete a lap and fill the fuel tank together.</p>
     <p><strong>Minigame rewards</strong> include an extra step for winners. Most games pay by rank, with 10 credits for first. Dew Divers pays each pilot 1 credit per banked drop instead. In red vs blue rounds the side with the higher average earns 3 extra credits each.</p>
     <p><strong>Gear</strong> cycles through your items before you roll. A Dial lets you pick a number. Twin adds a die. Guard blocks one raid or slip. Magnet takes credits. Snare traps your space. Tow moves both wingmates 2 extra steps. Land on the same spot after a Tow for 6 credits each. Visit striped shops to restock.</p>
+    <p><strong>Explore the board.</strong> Drag to look around. Pinch, scroll or use + and − to zoom. Select the target or press 0 to follow your roll again. On a gamepad use the shoulder buttons to zoom and D-pad down to reset. Numbers show the fewest steps to each lit space. A gold badge marks the end of your range. Shared pilots get cyan and coral rings, with cream for both. Tap a resident to say hello, or try the volcano, palms, mountains and mushrooms.</p>
     <p><strong>Find Pip</strong> to challenge the crew. Win the next game to double your credit pads and buy two cores for three turns. The finder wins ties. Catch the carrier to take Pip.</p>
     <p><strong>Watch the crater.</strong> Every fourth turn outside Charted, pilots ending in the orange region pay up to 8 credits into a winner’s pot. A Guard blocks the heat. The green sun gate moves to a new shortcut every turn.</p>
     <p><strong>Final three turns</strong> bring 12-credit cores, half-price gear, double stakes on blue and red pads, and duels when rivals meet. Flash duels start on turn one. The higher scorer takes up to 5 credits from the other pilot, or 10 in Flash. Open Map to inspect spaces and preview this turn’s minigame rules and controls.</p>

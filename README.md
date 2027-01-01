@@ -16,6 +16,14 @@ Choose **Practice** from the main menu. Browse all 81 minigames in the grid or f
 
 After a solo **Squads** round, choose **Swap jobs** on the results screen to start a fresh round in your partner’s role. **Replay** keeps your current job. To start in the original role, return to **Practice** and choose **Play**. Voyages assign jobs by seat.
 
+## Exploring Party Planet
+
+The camera follows your pilot and the paths within a roll. It adjusts for Dial, Twin, Tow, bonus steps and the moving gate. A number shows the fewest steps to that space. A gold badge marks a space at the end of your range. Shared play frames both pilots and uses cyan rings for P1, coral for P2 and cream for both.
+
+- Use **+** and **−**, the mouse wheel, a pinch or the controller shoulder buttons to zoom. Zoom out fully to see the planet. Drag to pan.
+- Select the **target** button, press **0** or use **D-pad down** to reset the camera. The next movement brings you back from a pan and keeps your chosen zoom. Each online player has their own view.
+- Tap or click an island friend to say hello. Try the palms, snowy peaks, volcano and mushrooms too. Exploring never spends a roll. Online timers keep running.
+
 ## How to play
 
 Choose a tour in **Board rules** before playing solo, sharing a keyboard or hosting. Guests use the host's tour. Each turn ends in a different 14-second minigame. Orbit, Charted and Wingmates run for 81 turns and use every minigame once. Flash picks five different games from the same lineup. The turn counter and fuel target adjust to your tour.
@@ -239,7 +247,9 @@ Run `python -m http.server 8000 --directory site` and open http://localhost:8000
 
 Run `node tests/games.mjs` to simulate all 81 games with one to eight people and a shared keyboard. Check bot fill, scoring, routes, timeouts and rematches.
 
-Run `node tests/circuit.mjs` for board decisions and tour variations.
+Run `node tests/circuit.mjs` for board decisions and tour variations. Run `node tests/board-view.mjs` for reach and framing from all 33 spaces.
+
+Run `node tests/explore.mjs http://localhost:8000/` with Playwright and Chromium to test zoom, pan, reset, gestures, greetings and route visibility. Run `node tests/board-room.mjs http://localhost:8000/` to check independent cameras, a crowded drop and the return from a minigame with eight online browser players.
 
 Run `node tests/extras.mjs` to check Solar Shelter through Color Circuit.
 

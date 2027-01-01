@@ -1,8 +1,14 @@
 // Toy astronauts and the orbital party stage. One world per canvas.
 import * as T from './vendor/three.js'
 import { games } from './catalog.js'
+import { boardCamera } from './board-view.js'
+import { astronaut } from './pilots.js'
+import { friends } from './friends.js'
+import { biomes } from './biomes.js'
+import { islands } from './islands.js'
+import { roads, trailLights } from './paths.js'
 import { landmarks } from './landmarks.js'
-import { exit, gates, forecast, gateOpen } from './circuit.js'
+import { exit, forecast, gateOpen } from './circuit.js'
 import { nodes, drops } from './planet.js'
 import { laneWidth, goalRadius } from './events.js'
 import { extraProps } from './extra-world.js'
@@ -87,95 +93,6 @@ function build(root,fn,material=satin) {
   const mesh=new T.Mesh(T.mergeGeometries(pieces),material)
   root.add(mesh)
   return mesh
-}
-
-function astronaut(scene,i) {
-  const root=group(scene), body=group(root), head=group(body,0,1.08,0)
-  const color=hue[i]
-  const fur=[0xf7b168,0xffe4d7,0xe67424,0x994f37,0x92eb5f,0xfbf7e7,0x91b7ef,0xadc1d0][i]
-  const suit=[0xff8527,0xfb574f,0xffc728,0xb78aff,0x65e058,0xff83bf,0x6186ff,0xff9944][i]
-  const shell=[0x14283f,0xd94447,0xe4831f,0x664ba6,0x16663d,0xb5366c,0x1d4096,0xa9471f][i]
-  const muzzle=[0xffebcd,0xffffff,0xffefe1,0xeab585,0xd7ff87,0xfffefe,0xe6f4ff,0xf2f6fb][i]
-  build(head,({ball,box,add})=>{
-    ball(shell,0,0,0,.61,.57,.55)
-    ball(color,0,0,.13,.6,.54,.49)
-    ball(0x122039,0,-.02,.23,.539,.478,.433)
-    ball(fur,0,-.045,.355,.475,.398,.38)
-    box(color,0,.464,.303,.269,.064,.124)
-    for(const s of [-1,1]){
-      // Ears emerge through the shell. Each silhouette reads from overhead.
-      if(i===0 || i===2){
-        const tall=i===2?.64:.51
-        add(new T.ConeGeometry(1,1,8),i===2?dark:fur,.436*s,.521,.021,.226,tall,.184,0,0,-s*.42)
-        add(new T.ConeGeometry(1,1,8),i===2?fur:0xff8a86,.44*s,.54,.116,.146,tall*.76,.118,0,0,-s*.42)
-      }else if(i===1){
-        ball(fur,.297*s,.659,.026,.147,.384,.147,-.22*s)
-        ball(0xfa8287,.304*s,.696,.117,.093,.291,.085,-.22*s)
-      }else if(i===4){
-        ball(fur,.319*s,.496,.122,.211)
-        ball(white,.319*s,.524,.189,.171)
-        ball(dark,.319*s,.548,.294,.094)
-      }else if(i===5){
-        ball(dark,.409*s,.433,.048,.217)
-        ball(dark,.194*s,-.037,.636,.176,.163,.083,-.37*s)
-      }else if(i===6){
-        add(new T.ConeGeometry(1,1,7),dark,.37*s,.55,.032,.212,.621,.206,0,0,-s*.22)
-        add(new T.ConeGeometry(1,1,7),fur,.37*s,.535,.149,.147,.43,.122,0,0,-s*.22)
-        ball(white,.249*s,.115,.663,.111,.042,.037,s*.341)
-      }else if(i===7){
-        ball(fur,.506*s,.347,.027,.268)
-        ball(0xffb2b1,.513*s,.368,.135,.165)
-      }else{
-        ball(fur,.396*s,.448,.028,.204)
-        ball(0xeab585,.403*s,.471,.128,.127)
-      }
-      ball(0x101930,.518*s,0,0,.153,.221,.228)
-      ball(color,.582*s,0,0,.126,.176,.184)
-      ball(shell,.635*s,0,0,.087,.111,.119)
-      ball(0xf27568,.28*s,-.144,.65,.071,.048,.032)
-      ball(white,.178*s,-.035,.691,.102,.119,.045)
-      ball(0x111d38,.178*s,-.035,.713,.079,.112,.056)
-      ball(white,.178*s-.022,.012,.762,.029)
-      ball(muzzle,.076*s,-.183,.7,.122,.103,.081)
-      if(i===0 || i===2){
-        for(const y of [-.108,-.189]) box(0x623623,.344*s,y,.651,.163,.027,.034,0,0,s*(y>-.15?.28:-.28))
-      }
-      if(i===0) ball(0xb05624,.141*s,.234,.601,.04,.091,.035,s*.15)
-    }
-    if(i===7)ball(dark,0,-.119,.76,.094,.141,.094)
-    else if(i!==4)ball(0x361d2f,0,-.133,.781,.065,.047,.038)
-    ball(0x602235,0,-.265,.732,.061,.047,.025)
-  })
-  head.rotation.x=-.49
-  build(body,({box,ball})=>{
-    box(dark,0,.548,-.239,.626,.54,.38)
-    box(color,0,.558,-.27,.55,.45,.36)
-    ball(suit,0,.475,0,.348,.353,.293)
-    ball(color,0,.627,0,.377,.123,.325)
-    for(const s of [-1,1]) box(dark,.181*s,.51,.234,.057,.34,.055)
-    box(dark,0,.324,.246,.516,.116,.091)
-    box(color,0,.325,.294,.178,.084,.038)
-  })
-  const badge=build(body,({add})=>add(starGeometry(),0xffdf22,0,.456,.378,.57,.57,.57,-.65),glow)
-  const limbs=[-1,1].map(s=>{
-    const arm=group(body,s*.325,.56,0)
-    build(arm,({ball})=>{
-      ball(suit,s*.07,-.10,0,.127,.181,.135,-s*.3)
-      ball(color,s*.098,-.179,0,.142,.085,.14)
-      ball(dark,s*.125,-.256,.025,.144,.145,.149)
-    })
-    const leg=group(body,s*.158,.27,0)
-    build(leg,({ball,box})=>{
-      ball(dark,0,-.044,0,.137,.151,.14)
-      box(dark,0,-.178,.046,.265,.18,.364)
-      box(color,0,-.155,.05,.251,.063,.372)
-    })
-    return {arm,leg,s}
-  })
-  const shadow=new T.Mesh(new T.CircleGeometry(.55,24),new T.MeshBasicMaterial({color:0x101634,transparent:true,opacity:.35,depthWrite:false}))
-  shadow.rotation.x=-Math.PI/2
-  scene.add(shadow)
-  return {root,body,head,limbs,badge,shadow,fx:playerFX(scene,i)}
 }
 
 function arena(scene) {
@@ -297,7 +214,7 @@ export function groundPoint(canvas,clientX,clientY) {
 
 // Fit the playable bounds between the actual controls, including the second
 // row of scores on phones. Distances here are CSS pixels, independent of DPR.
-function framePlayfield(canvas,camera,state,id) {
+function framePlayfield(canvas,camera,state,id,boardView,seat,t) {
   const w=canvas.clientWidth,h=canvas.clientHeight
   const board=state.phase==='board'
   const rect=selector=>document.querySelector(selector)?.getBoundingClientRect()
@@ -325,15 +242,18 @@ function framePlayfield(canvas,camera,state,id) {
     camera.position.set(0,30*pitch,30*lift)
     camera.lookAt(0,0,0)
   }
-  let sx=1,sz=1
-  let span,north,south
   if(board){
-    sx=Math.min(1.45,Math.max(1,.64*w/height))
-    sz=Math.min(1.78,Math.max(1,1.42*height/w))
-    span=24.45*sx
-    north=5.12*sz+1.68
-    south=6.11*sz+.94
-  }else if(id==='maze'){
+    const focus=boardView.frame(state,seat,{w,h,top,bottom,pitch,lift},t)
+    const width=w/focus.unit,view=h/focus.unit
+    camera.left=focus.left
+    camera.right=focus.left+width
+    camera.top=focus.top
+    camera.bottom=focus.top-view
+    camera.updateProjectionMatrix()
+    return {...focus,width,view,pitch,lift,sx:1,sz:1,labels:[]}
+  }
+  let span,north,south
+  if(id==='maze'){
     // A square overhead view keeps all nine rows of corridors in reach.
     span=10
     north=south=5
@@ -364,7 +284,7 @@ function framePlayfield(canvas,camera,state,id) {
     north=(r-.44)*pitch+lift*(id==='laser'?3.65:2.22)
     south=r*pitch+.62
   }
-  const headroom=board||lanes?6:17
+  const headroom=lanes?6:17
   const unit=Math.min(w/span,(height-headroom)/(north+south))
   const view=h/unit,width=w/unit
   const ceiling=(north-south+(height+headroom)/unit)/2
@@ -376,17 +296,22 @@ function framePlayfield(canvas,camera,state,id) {
     camera.bottom=cameraTop-view
     camera.updateProjectionMatrix()
   }
-  return {width,view,unit,ceiling,floor:ceiling-height/unit,pitch,lift,sx,sz,singleColumn,singleRow,labels:[],pilots:[]}
+  return {width,view,unit,ceiling,floor:ceiling-height/unit,pitch,lift,sx:1,sz:1,singleColumn,singleRow,labels:[],pilots:[]}
 }
 
 // The point of each label starts just above its pilot or destination. Keep
 // text readable at phone sizes and separate P1/P2 when they share a tile.
 function placeLabel(frame,m,x,y,z,w,h,feet,players=[],preferBelow=false) {
   const {width,sx,sz,ceiling,pitch,lift,labels}=frame
-  const limit=(width-w)/2
-  const anchor=Math.max(-limit,Math.min(limit,x*sx))
+  const left=frame.left??-width/2
+  const right=left+width
+  const anchor=Math.max(left+w/2,Math.min(right-w/2,x*sx))
+  if(frame.routes && (x<left || x>right || y*lift-z*pitch<frame.floor || (feet??y)*lift-z*pitch>ceiling+.2)){
+    m.visible=false
+    return
+  }
   const above=y*lift-z*sz*pitch+h/2
-  const below=feet===undefined?-Infinity:feet*lift-z*sz*pitch-.63-h/2
+  const below=feet===undefined?-Infinity:feet*lift-z*sz*pitch-(frame.routes?.32:.63)-h/2
   // When two rows overlap, put the pointer below the front pilot so the
   // other face stays visible. Check the HUD and any existing route signs.
   const blocked=level=>labels.some(o=>Math.abs(level-o.level)<(h+o.h)/2 && Math.abs(anchor-o.center)<(w+o.w)/2)
@@ -395,10 +320,18 @@ function placeLabel(frame,m,x,y,z,w,h,feet,players=[],preferBelow=false) {
   m.material.map=flip?m.userData.below:m.userData.above
   const level=flip?below:Math.min(ceiling-h/2,above)
   const neighbors=labels.filter(o=>Math.abs(level-o.level)<(h+o.h)/2)
+  // In a tight group both rows can be occupied. Allow a small sideways
+  // adjustment that keeps the point over the helmet.
+  if(frame.routes&&!neighbors.length)for(const p of players){
+    if(Math.abs(level-((p.y+1)*lift-p.z*pitch))<.37+h/2 &&
+       Math.abs(anchor-p.x)<w/2+.33 && Math.abs(anchor-p.x)>=w/2-.14){
+      neighbors.push({center:p.x,w:.66})
+    }
+  }
   const candidates=[anchor]
   for(const o of neighbors)candidates.push(o.center-(w+o.w)/2,o.center+(w+o.w)/2)
   const center=candidates.sort((a,b)=>Math.abs(a-anchor)-Math.abs(b-anchor))
-    .find(v=>Math.abs(v)<=limit && neighbors.every(o=>Math.abs(v-o.center)>=(w+o.w)/2-.001))??anchor
+    .find(v=>v>=left+w/2 && v<=right-w/2 && neighbors.every(o=>Math.abs(v-o.center)>=(w+o.w)/2-.001))??anchor
   labels.push({center,level,w,h})
   m.position.set(center/sx,(level+z*sz*pitch)/lift,z)
   m.scale.set(w/sx,h,1)
@@ -452,16 +385,20 @@ export function drawWorld(canvas,state,localIndex=0) {
   // Keep a whole pilot, including their FX and shadow, in one visibility group.
   while(players.length<count){
     const rig=group(field)
-    players.push({rig,...astronaut(rig,players.length)})
+    players.push({rig,...astronaut(rig,players.length,{group,build,starGeometry,glow,playerFX,hue,dark,white})})
   }
   const onBoard=state.phase==="board"
-  if (onBoard && !world.map) world.map=boardScene(scene)
+  if (onBoard && !world.map) {
+    world.map=boardScene(scene)
+    world.boardView=boardCamera(canvas,world.map.residents)
+  }
+  if (!onBoard && world.map?.root.visible) world.boardView.cancel()
   if (world.map) world.map.root.visible=onBoard
   field.visible=!onBoard
   const id=state.id||games[state.round].id
   const counting=!onBoard&&id==='nap'&&state.event.phase==='play'
   const t=counting?0:performance.now()/1000
-  const frame=framePlayfield(canvas,camera,state,id)
+  const frame=framePlayfield(canvas,camera,state,id,world.boardView,localIndex,t)
   world.pointerX=world.pointerZ=0
   const {width,view,unit}=frame
   renderer.getSize(viewport)
@@ -476,8 +413,13 @@ export function drawWorld(canvas,state,localIndex=0) {
     renderer.render(scene,camera)
     return
   }
-  for(const {rig,shadow} of players){
-    if(rig.parent!==field)field.add(rig)
+  for(const pilot of players){
+    const {rig,shadow}=pilot
+    if(rig.parent!==field){
+      field.add(rig)
+      pilot.head.rotation.y=0
+      for(const {arm} of pilot.limbs)arm.position.z=0
+    }
     shadow.material.color.setHex(0x101634)
     shadow.material.opacity=.35
   }
@@ -673,6 +615,7 @@ function space(scene,camera) {
     skyObjects.visible=!counting
     if(counting)return
     const portrait=w<h
+    skyObjects.position.set((camera.left+camera.right)/2,(camera.top+camera.bottom)/2,0)
     dust.scale.set(w,h,1)
     const u=Math.min(w,h)
     planet.scale.setScalar(.102*u)
@@ -729,148 +672,7 @@ function playerFX(scene,i) {
   }
 }
 
-// Four raised land masses sit on a shared ocean. Coastlines use the same
-// coordinates as the party route, leaving water for the bridges to cross.
-function landscape(root) {
-  const sea=0x2584c7
-  const rock=new T.DodecahedronGeometry(1)
-  const cone=new T.ConeGeometry(1,1,7)
-  build(root,({ball,add,box,disk,ring})=>{
-    ball(0x193569,0,-2.03,0,11.75,1.69,8.2)
-    ball(0x2ca8f3,0,-1.22,0,11.82,.821,8.23)
-    add(new T.SphereGeometry(1,56,24),sea,0,-1.02,0,11.91,.84,8.27)
-    disk(0x1a437c,0,-.214,.814,1.854,.486)
-    disk(0x29729a,0,.016,.814,1.83,.076)
-    ring(0x73fffb,0,.078,.814,1.667,.062)
-    ring(0x94b8e6,0,.082,.814,1.177,.036)
-    function island(points,height,wall,lip,turf) {
-      const outline=new T.Shape()
-      points.forEach(([x,z],i)=>outline[i?'lineTo':'moveTo'](x,-z))
-      outline.closePath()
-      function slab(y,h,tone,bevel) {
-        const geometry=new T.ExtrudeGeometry(outline,{depth:h,bevelSize:bevel,bevelThickness:bevel,bevelSegments:2})
-        add(geometry,tone,0,y,0,1,1,1,-Math.PI/2)
-      }
-      slab(-1.68,1.26+height,wall,.182)
-      slab(height-.435,.139,lip,.187)
-      slab(height-.302,.133,turf,.112)
-    }
-    island([[-10.28,2.86],[-9.93,.1],[-8.38,-.97],[-6.76,-.31],[-5.5,1.11],[-3.33,1.67],[-1.67,3.08],[-1.97,6.14],[-4.46,7.04],[-7.11,6.27],[-9.33,5]],-.084,0x6c4065,0xd5ae62,0x44b476)
-    island([[-10.36,-2.27],[-9,-5.27],[-6.5,-6.73],[-3.68,-6.56],[-1.36,-5.61],[-1.71,-2.63],[-4.53,-1.19],[-7.01,-.76]],.24,0x403992,0x519fd8,0x9deaf0)
-    island([[.34,-5.28],[3.13,-6.9],[6.6,-6.49],[9.54,-4.66],[10.49,-1.42],[8.69,-.53],[4.56,-.64],[2.55,-.72],[.34,-2.19]],.235,0x753555,0xde5636,0xff9d4e)
-    island([[2.32,1.95],[5.63,1.51],[8.35,.056],[10.28,1.29],[10.23,3.49],[7.71,6.11],[5.48,7.11],[2.4,6.53],[1.06,4.03]],.03,0x582768,0x8853ce,0xdc8adc)
-    for(let j=0;j<48;j++){
-      const a=j*tau/48, r=.24+.3*(1+Math.sin(107*j))*.5
-      add(rock,j%2?0x526599:0x6b71b5,11.3*Math.cos(a),-1.21,7.7*Math.sin(a),r,.9*r,r,a,j)
-    }
-    // Surf, palm grove and flowers.
-    for(const [x,z,size] of [[-10.09,1.2,1],[-7.47,3.55,.94],[-6.63,4.04,.74],[-4.64,4.52,.62],[-3.04,5.92,.73],[-7.53,.56,.77]]){
-      box(0x814352,x,.47*size,z,.194,1.35*size,.201)
-      for(let j=0;j<6;j++){
-        const a=j*tau/6
-        add(sphere,j%2?0x4ed45b:0xaeea42,x+.34*size*Math.sin(a),1.12*size,z+.34*size*Math.cos(a),.195*size,.134,.561*size,.27,a)
-      }
-      ball(0xfb7043,x,1.14*size,z,.215)
-    }
-    // Ice peaks and evergreens.
-    for(const [x,z,h] of [[-8.89,-3.82,.97],[-6.66,-3.9,2.25],[-5.36,-3.93,1.53],[-4.77,-6.16,1.12],[-2.41,-5.87,1.8]]){
-      add(cone,0x5769bc,x,h*.48,z,h*.425,h,h*.425)
-      add(cone,white,x,h*.879,z,h*.206,h*.487,h*.206)
-    }
-    for(const [x,z] of [[-9.87,-1.38],[-8,-2.5],[-3.62,-3.57],[-3.24,-2.78],[-5.54,-1.42]]){
-      for(let k=0;k<3;k++)add(cone,k===2?white:0x157d93,x,.45+k*.326,z,.44-k*.088,.955,.44-k*.088)
-    }
-    // A hot crater with a yellow inner lip.
-    add(new T.CylinderGeometry(.63,1.5,1.87,9),0x863849,5.48,1.03,-3.62,1,1,1)
-    disk(0xff301d,5.48,1.96,-3.62,.663,.1)
-    ring(0xffce22,5.48,2.062,-3.62,.563,.102)
-    for(const [x,z] of [[1.49,-3],[2.37,-5.78],[8.87,-3.58],[7.36,-2.28],[4.33,-6.17],[3.29,-3.96]]){
-      add(rock,0xf95228,x,.395,z,.367,.594,.497)
-      add(rock,0xf9d64d,x+.24,.516,z,.161,.567,.224,0,0,-.31)
-    }
-    // Giant candy mushrooms and violet geodes.
-    for(const [x,z,r] of [[8.25,3.46,.74],[7.51,3.04,.427],[5.13,4.153,.66],[2.68,4.17,.461],[6.01,5.08,.35],[9.44,1.56,.385]]){
-      disk(0xffefd5,x,r*.57,z,r*.31,r*1.31)
-      ball(0xd92997,x,r*1.25,z,r,.62*r,r)
-      ball(white,x-.17*r,r*1.761,z+.26*r,.199*r)
-      ball(white,x+.388*r,r*1.647,z-.293*r,.174*r)
-    }
-    for(let j=0;j<16;j++){
-      const a=j*127.773
-      const x=1.51*Math.cos(a), z=2.27*Math.sin(a)+.576
-      box(0x89e3f6,x,-.437,z,.251+.17*Math.sin(a),.073,.087)
-    }
-  })
-}
-
-const tileColors={switch:0x4efae7,battle:0xe73d4c,theft:0x7133bc,cache:0x018057,plain:0x3eb4ff, start:0xf5fcff, fork:0xfaf5ba, game:0xf849b0, energy:0xffbd18, boost:0x28ec72, setback:0xfd4747}
 const routeColors=[0x25def4,0xff5942]
-
-function roads(root){
-  const gateArrows=[]
-  const star=starGeometry()
-  const bolt=new T.Shape()
-  bolt.moveTo(.19,.51)
-  for(const [x,y] of [[-.087,.09],[.286,.09],[-.186,-.476],[-.03,-.072],[-.312,-.072]])bolt.lineTo(x,y)
-  bolt.closePath()
-  const power=new T.ExtrudeGeometry(bolt,{depth:.064,bevelSize:.018,bevelThickness:.017,bevelSegments:1})
-  const chip=new T.CylinderGeometry(1,1,1,28)
-  const arrow=new T.ConeGeometry(.172,.315,3)
-  build(root,({add,box,ball})=>{
-    for(const n of nodes){
-      const {x,y,z,type}=n
-      n.next.forEach((j,k)=>{
-        const end=nodes[j],dx=end.x-x,dz=end.z-z,dy=end.y-y
-        const len=Math.hypot(dx,dz,dy), angle=Math.atan2(dx,dz)
-        const pitch=-Math.asin(dy/len)
-        const paint=type==='fork'?routeColors[k]:0xffde92
-        const bridge=Math.abs(dx)>2.28||Math.abs(x)<1.66||Math.abs(z)<.91
-        box(0x553051,x+dx/2,y+dy/2-.181,z+dz/2,1.083,.231,len,pitch,angle)
-        box(bridge?0xc1784b:paint,x+dx/2,y+dy/2-.071,z+dz/2,.895,.122,len,pitch,angle)
-        if(bridge)for(let m=-2;m<=2;m++){
-          const f=.5+m*.102
-          box(0xf8aa5b,x+dx*f,y+dy*f+.014,z+dz*f,1.04,.076,.176,pitch,angle)
-        }
-        const direction=add=>add(arrow,0x5e3b61,x+dx*.51,y+dy*.51+.088,z+dz*.51,1,1,.32,Math.PI/2,angle)
-        const gate=gates.indexOf(nodes.indexOf(n))
-        if(gate<0)direction(add)
-        else gateArrows[gate]=build(root,({add})=>direction(add))
-      })
-      const pad=(color,h,r,d)=>add(chip,color,x,y+h,z,r,d,r)
-      pad(0x233358,-.148,.879,.467)
-      pad(white,.095,.792,.102)
-      pad(tileColors[type],.177,.697,.104)
-      const top=y+.259
-      if(type==='game')add(star,0xffdf42,x,top,z,1.118,1.118,.55,-Math.PI/2)
-      if(type==='energy')add(power,0x742f05,x,top,z,1.04,1.04,1,-Math.PI/2)
-      if(type==='plain')ball(white,x,top,z,.144,.045,.144)
-      if(type==='switch') {
-        box(dark,x,top,z-.125,.16,.09,.54)
-        ball(dark,x,top,z+.32,.12)
-      }
-      if(type==='battle')for(const dir of [-1,1]){
-        box(white,x+.201*dir,top,z,.184,.09,.884,0,-.3)
-      }
-      if(type==='cache') {
-        box(white,x,top,z,.81,.083,.677)
-        box(0xf13364,x,top+.06,z,.124,.056,.701)
-        box(0xf13364,x,top+.06,z,.806,.056,.113)
-      }
-      if(type==='theft')for(const dir of [-1,1]) {
-        box(white,x+dir*.196,top,z,.263,.08,.426,0,-dir*.47)
-      }
-      if(type==='fork')for(const side of [-1,1]) {
-        box(0x28395c,x+side*.133,top,z-.097,.125,.077,.404,0,-side*.863)
-        box(0x28395c,x,top,z+.151,.146,.077,.373)
-      }
-      if(type==='setback')for(const a of [-.78,.78])box(white,x,top,z,.188,.076,.864,0,a)
-      if(type==='boost')for(const f of [-.186,.186])for(const side of [-1,1]){
-        box(0x104951,x+side*.163,top,z+f,.43,.091,.149,0,-side*.524)
-      }
-    }
-  })
-  return s=>gateArrows.forEach((arrow,i)=>{arrow.visible=i!==s.circuit.sun})
-}
 
 function rocketPad(root){
   const {x,y,z}=nodes[0]
@@ -924,15 +726,19 @@ function dieModel(root){
   pivot.rotation.x=-.83
   pivot.add(body)
   let last=0,began=0
-  return (die,t,visible,offset=0)=>{
+  return (die,t,visible,frame,slot=0)=>{
     if(die!==last){began=t;last=die}
     const age=t-began,spin=die?Math.max(0,1-age/.39):1
     pivot.visible=visible
     const [a,b]=angles[die||1]
     body.rotation.set(a+(die?spin*spin*tau:t*3.6),b+(die?spin*tau:t*5.1),.144)
-    dock.scale.set(1/root.scale.x,1,1/root.scale.z)
-    body.scale.setScalar((offset?1.403:1.897)+.186*spin)
-    pivot.position.set(offset,1.299+.29*spin,1.175*root.scale.z)
+    // Pin each die to the edge of the view, above the board geometry.
+    const tall=frame.view*frame.unit>530
+    const size=(tall?Math.min(39,frame.width*frame.unit*.091):Math.min(38,frame.view*frame.unit*.087))/frame.unit
+    const u=tall?frame.dieX:frame.left+size*1.26
+    const v=tall?frame.dieY+size*(slot===-1?2.9:1.13):(frame.ceiling+frame.floor)/2-slot*size*.89
+    body.scale.setScalar(size*(1+.1*spin))
+    pivot.position.set(u,v*frame.lift+frame.pitch*12,-v*frame.pitch+frame.lift*12)
   }
 }
 
@@ -972,9 +778,9 @@ function mistLayer(root){
     root.add(m)
     return m
   })
-  return (s,t)=>clouds.forEach((m,i)=>{
-    const target=s.board.seen[i]?0:.19
-    const a=Math.min(.19,m.material.opacity+(target-m.material.opacity)*.23)
+  return (s,t,frame)=>clouds.forEach((m,i)=>{
+    const target=s.board.seen[i]||frame.routes.some(path=>path.has(i))?0:.22
+    const a=Math.min(.22,m.material.opacity+(target-m.material.opacity)*.23)
     m.visible=a>.021
     m.material.opacity=a
     m.scale.set(4.22,3.54*root.scale.z,1)
@@ -986,9 +792,10 @@ function navigation(root,slot=0){
   const labels=['A','B'].map((text,i)=>{
     const bg=i?'#bc351b':'#00667f'
     const tag=marker(root,text,bg)
+    const shared=slot?null:marker(root,text+'/'+(8+i),bg)
     const route=slot?marker(root,String(8+i),bg):tag
     const ring=build(root,({ring})=>ring(routeColors[i],0,0,0,.963,.108),glow)
-    return {tag,route,ring}
+    return {tag,shared,route,ring}
   })
   const arrow=build(root,({box})=>{
     for(const s of [-1,1])box(white,s*.201,0,0,.554,.123,.208,0,s*.616)
@@ -1000,17 +807,24 @@ function navigation(root,slot=0){
     const fork=b.stage==='fork' && here.type==='fork' && b.remaining[seat]>0
     const sharedFork=slot && here===nodes[s.players[0].node] && b.remaining[0]>0
     const show=b.stage==='drop'||fork
-    labels.forEach(({tag,route,ring},j)=>{
+    labels.forEach(({tag,shared,route,ring},j)=>{
       const target=nodes[fork?forecast(s,s.players[seat].node,j,b.remaining[seat],seat).path.at(-1):drops[j]]
-      tag.visible=show
-      if(slot){tag.visible=false;route.visible=fork}
-      ring.visible=show && !(sharedFork && b.remaining[0]===b.remaining[seat])
-      const sign=fork?route:tag
-      const size=Math.max(21/frame.unit,1.15)
-      const height=target===nodes[s.circuit.core]?2.97:.45
-      if(sign.visible)placeLabel(frame,sign,target.x,target.y+height,target.z-.63,1.36*size,size)
+      // When the same lane ends at the same space for both pilots, use
+      // one pointer. Pushing two apart can point at a neighbouring pad.
+      const other=slot?0:1
+      const together=s.local && show && (!fork || (here===nodes[s.players[other].node] && b.remaining[other]>0 &&
+        target===nodes[forecast(s,s.players[other].node,j,b.remaining[other],other).path.at(-1)]))
+      tag.visible=!slot && show && !together
+      if(slot)route.visible=fork && !together
+      else shared.visible=together
+      ring.visible=show && !(slot && together)
+      const sign=together&&!slot?shared:fork?route:tag
+      const size=Math.max(23,Math.min(44,frame.unit*.76))/frame.unit
+      const occupied=s.players.some((p,i)=>nodes[p.node]===target&&(b.stage!=='drop'||i<s.humans&&b.votes[i]>=0))
+      const height=target===nodes[s.circuit.core]?2.97:occupied?2.08:.39
+      if(sign.visible)placeLabel(frame,sign,target.x,target.y+height,target.z-.63,(together?1.85:1.36)*size,size)
       ring.position.set(target.x,target.y+.29,target.z)
-      ring.scale.setScalar(1+.091*Math.sin(t*6))
+      ring.scale.setScalar(1+.045*Math.sin(t*5))
     })
     function point(m,n,end,f,color){
       const x=end.x-n.x,z=end.z-n.z
@@ -1026,7 +840,7 @@ function navigation(root,slot=0){
       for(const m of pair){
         m.visible=show && !sharedFork && !gateOpen(s,nodes.indexOf(n))
         const end=nodes[exit(s,nodes.indexOf(n),n.type==='fork'?j:0)]
-        m.scale.setScalar(1.28+.173*Math.sin(t*7))
+        m.scale.setScalar(.94+.11*Math.sin(t*6))
         point(m,n,end,.5+.11*Math.sin(t*6),routeColors[j])
         n=end
       }
@@ -1036,8 +850,12 @@ function navigation(root,slot=0){
 
 function boardScene(scene){
   const root=group(scene)
-  landscape(root)
-  const directions=roads(root)
+  const kit={build,group,glow,satin,starGeometry}
+  const water=islands(root,kit)
+  const scenery=biomes(root,kit)
+  const locals=friends(root,kit)
+  const directions=roads(root,kit)
+  const reach=trailLights(root)
   const rocket=rocketPad(root)
   const mist=mistLayer(root)
   const beacons=landmarks(root,{build,group,glow})
@@ -1046,27 +864,33 @@ function boardScene(scene){
   const second=group(root)
   const secondGuide=navigation(second,1)
   const secondDie=dieModel(root)
+  let lastStage,stageStart
   const label=['YOU','P1','P2'].map((name,i)=>marker(root,name,['#142043','#065c80','#af331c'][i]))
-  return {root,animate(s,t,seat,players,frame){
+  return {root,residents:[...locals.residents,...scenery.residents],animate(s,t,seat,players,frame){
     const b=s.board
-    root.scale.set(frame.sx,1,frame.sz)
+    if(lastStage!==b.stage){lastStage=b.stage;stageStart=t}
+    water(s,t)
+    scenery.animate(s,t)
+    locals.animate(s,t)
     rocket(s,t)
-    mist(s,t)
+    mist(s,t,frame)
     directions(s)
+    reach(s,t,frame)
     beacons(s,t)
     const rolling=b.stage==='roll'||b.stage==='move'
-    die(b.die[seat],t,rolling,s.local?-.837:0)
-    secondDie(b.die[1],t,rolling&&s.local,.837)
+    die(b.die[seat],t,rolling,frame,s.local?-1:0)
+    secondDie(b.die[1],t,rolling&&s.local,frame,1)
     guide(s,seat,t,frame)
     second.visible=!!s.local && b.stage==='fork' && b.remaining[1]>0 && nodes[s.players[1].node].type==='fork'
     if(second.visible)secondGuide(s,1,t,frame)
     for(const m of label)m.visible=false
     const positions=s.players.map(p=>p.node)
-    players.forEach(({rig,root:pawn,body,limbs,head,shadow,badge},i)=>{
+    const poses=[]
+    players.forEach(({rig,root:pawn,body,limbs,head,shadow,badge,gesture},i)=>{
       const p=s.players[i]
       const local=s.local?i<2:i===seat
       const waiting=b.stage==='drop'&&b.votes[i]<0
-      rig.visible=!!p&&(!waiting||local)
+      rig.visible=!!p&&(!waiting||local)&&!(b.stage==='drop' && i>=s.humans)
       if(!rig.visible)return
       if(rig.parent!==root)root.add(rig)
       for(const child of rig.children)child.visible=child===shadow||child===pawn
@@ -1084,9 +908,14 @@ function boardScene(scene){
           total++
         })
         if(!total)return [0,0,.922]
-        const angle=tau*rank/total
+        // Put this screen's pilot at the back of the fan so the pointer
+        // stays above their helmet. Keep P1 and P2 side by side on shared keys.
+        const home=positions[seat]===index?seat:s.local&&positions[1]===index?1:-1
+        const paired=s.local && positions[0]===index && positions[1]===index
+        const leader=home<0?0:positions.slice(0,home).filter(id=>id===index).length
+        const angle=tau*(rank-leader-(paired?.5:0))/total-Math.PI/2
         const offset=total===1?0:Math.min(1.18,.374+.11*total)
-        return [offset*Math.cos(angle),offset*Math.sin(angle),total>4?.598:total>1?.751:.922]
+        return [offset*Math.cos(angle),offset*Math.sin(angle),total>4?(local?.69:.56):total>1?(local?.825:.725):.922]
       }
       const old=spread(moving?b.from:positions,from), next=moving?spread(b.to,to):old
       const dx=(1-f)*old[0]+f*next[0], dz=(1-f)*old[1]+f*next[1]
@@ -1095,7 +924,11 @@ function boardScene(scene){
       const z=waiting?.814:a.z+(n.z-a.z)*f+dz+1.223*launchOffset
       const y=waiting?.145:a.y+(n.y-a.y)*f+.339
       const scale=(waiting?1.027:old[2]*(1-f)+next[2]*f)*Math.min(1.24,Math.max(1,18/frame.unit))
-      pawn.position.set(x,y+jump*(b.stage==='land'?2.8:.672),z)
+      const feet=y+jump*(b.stage==='land'?2.8:.672)
+      // Bring the local rig forward along the viewing ray so a shop,
+      // rocket or core never hides the face. The shadow stays on the tile.
+      const depth=local?3:0
+      pawn.position.set(x,feet+depth*frame.pitch,z+depth*frame.lift)
       pawn.rotation.y=Math.atan2(n.x-a.x,Math.abs(n.z-a.z)+.6)*.48
       pawn.scale.set(scale/root.scale.x,scale,scale/root.scale.z)
       body.position.y=.05*Math.sin(4*t+i)
@@ -1107,18 +940,23 @@ function boardScene(scene){
         arm.rotation.set(0,0,s*(.365+1.7*jump))
         leg.rotation.x=s*jump
       }
+      gesture(t,waiting || b.stage==='land' ? t-stageStart : Infinity)
       shadow.position.set(x,y-.039,z)
       shadow.rotation.z=0
       shadow.material.color.setHex(hue[i])
       shadow.material.opacity=.89
       shadow.scale.setScalar(scale*1.241)
-      if(local){
-        const m=label[s.local?i+1:0]
-        m.visible=true
-        const size=Math.max(21/frame.unit,1.15)
-        placeLabel(frame,m,x,pawn.position.y+scale*2.15,z-.17,size*(s.local?1.52:1.86),size,pawn.position.y)
-      }
+      poses.push({i,local,x,y:feet+scale-1,z,scale,feet})
     })
+    // Look at all the occupied spaces before placing signs. A neighbor on
+    // the next row can be directly behind a solo pilot at Palm Bay.
+    for(const {i,local,x,z,scale,feet} of poses){
+      if(!local)continue
+      const m=label[s.local?i+1:0]
+      m.visible=true
+      const size=Math.max(23,Math.min(44,frame.unit*.76))/frame.unit
+      placeLabel(frame,m,x,feet+scale*2.15,z-.12,size*(s.local?1.52:1.86),size,feet,poses)
+    }
   }}
 }
 

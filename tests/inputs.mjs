@@ -3,10 +3,12 @@ import { createRequire } from 'node:module'
 import { createParty, stepParty } from '../site/game.js'
 import { games } from '../site/catalog.js'
 import { familyFor } from '../site/challenges/index.js'
+import { pilotGame, prompt as controlPrompt } from '../site/input.js'
 import { challenges } from './challenges-inputs.mjs'
 import { playEvent } from './events-inputs.mjs'
 import { playExpedition, replayExpedition } from './expedition-inputs.mjs'
 import { playPartner, replayPartner } from './partner-inputs.mjs'
+import { objectives, squadJobs } from './objective-inputs.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 const url = process.argv[2] || 'http://localhost:8000/'
@@ -14,7 +16,9 @@ const suite = process.argv[3] || 'all'
 const events = ['survival', 'sport', 'puzzle']
 const expeditions = ['rescue', 'tactics', 'racing']
 const partners = ['partners', 'showdown', 'instinct']
-const suites = ['all', 'classic', 'challenges', 'events', ...events, 'expeditions', ...expeditions, ...partners]
+const objectiveFamilies = ['fieldwork', 'finals', 'squads']
+const suites = ['all', 'classic', 'challenges', 'events', ...events, 'expeditions', ...expeditions, ...partners,
+  'objectives', 'objectives-pad', ...objectiveFamilies]
 assert.ok(suites.includes(suite), 'Expected one of ' + suites.join(', '))
 const args = process.platform === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : []
 const browser = await chromium.launch({ args })
@@ -133,7 +137,7 @@ async function practice(page, id, touch = false) {
   await mode(page, touch ? 'touch' : 'mouse')
   assert.equal(await page.textContent('#practiceTitle'), game.title)
   const rules = await page.textContent('#practiceRules')
-  assert.match(rules, id === 'discus' ? /meters/i : /point/i)
+  if (!objectiveFamilies.includes(familyFor(id))) assert.match(rules, id === 'discus' ? /meters/i : /point/i)
   if (game.rule) assert.equal(rules, game.rule)
   await prompt(page, '#practiceControls', touch ? /drag|button|tap/i : /point|click/i)
   if (game.control === 'choice') {
@@ -145,7 +149,12 @@ async function practice(page, id, touch = false) {
   await page.locator('#intro').waitFor()
   assert.equal(await page.textContent('#title'), game.title)
   assert.equal(await page.textContent('#goal'), game.goal)
-  let expected = await page.textContent('#practiceControls')
+  const state = await page.evaluate(() => getParty())
+  const pilot = pilotGame(game, state, 0)
+  let expected = objectiveFamilies.includes(familyFor(id))
+    ? controlPrompt(pilot, touch ? 'touch' : 'mouse', state.event, 0)
+    : await page.textContent('#practiceControls')
+  if (squadJobs[id]) expected = squadJobs[id][0] + ' · ' + expected
   if (id === 'snore') {
     const role = await page.evaluate(() => getParty().event.sleeper === 0 ? 'throw' : 'wind')
     expected = expected.replace('wind / throw', role)
@@ -154,9 +163,9 @@ async function practice(page, id, touch = false) {
   await fit(page, 'intro-' + id, '#title,#goal,#introHint,#count')
   await prompt(page, '#introHint', touch ? /drag|button|tap/i : /point|click|mouse/i)
   await play(page, id)
-  const steering = ['move', 'steer'].includes(game.control)
+  const steering = ['move', 'steer'].includes(pilot.control)
   assert.equal(await page.isVisible('#moveHint'), steering)
-  assert.equal(await page.isVisible('#action'), game.control !== 'steer')
+  assert.equal(await page.isVisible('#action'), pilot.control !== 'steer')
   assert.equal(await page.isVisible('#alt'), ['alternate', 'echo', 'choice'].includes(game.control))
   if (game.control === 'choice') {
     assert.equal(await page.textContent('#action span'), game.primary)
@@ -460,6 +469,28 @@ try {
       run('Partners phone', 320, 568, true, check),
       run('Partners tablet', 1024, 768, true, check)
     ])
+  }
+  if (suite === 'objectives-pad') {
+    await run('Objectives gamepad', 1280, 800, false,
+      page => objectives(page, 'gamepad', helpers, objectiveFamilies))
+  }
+  if (suite === 'all' || suite === 'objectives' || objectiveFamilies.includes(suite)) {
+    const families = objectiveFamilies.includes(suite) ? [suite] : objectiveFamilies
+    const devices = [
+      ['keyboard', 1366, 768], ['mouse', 1280, 720],
+      ['tablet', 1024, 768], ['phone', 320, 568], ['landscape', 568, 320]
+    ]
+    // The README's Python preview has a small socket backlog. Stagger
+    // module downloads but keep all five real-time games running together.
+    const runs = devices.map(async ([name, width, height], index) => {
+      await new Promise(resolve => setTimeout(resolve, index * 1500))
+      const touch = name !== 'keyboard' && name !== 'mouse'
+      return run('Objectives ' + name, width, height, touch,
+        page => objectives(page, touch ? 'touch' : name, helpers, families))
+    })
+    const results = await Promise.allSettled(runs)
+    const errors = results.filter(r => r.status === 'rejected').map(r => r.reason)
+    if (errors.length) throw new AggregateError(errors, 'Practice objectives failed')
   }
 } finally {
   await browser.close()

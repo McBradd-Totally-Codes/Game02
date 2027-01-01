@@ -116,7 +116,7 @@ async function checkScore(page, touch, game) {
 
 // Fast mode skips only the wait after the last input. All controls and
 // scoring windows above run on the browser clock at normal speed.
-async function finish(page) {
+export async function finish(page) {
   if (process.env.GAME02_FAST === '1') await page.evaluate(async () => {
     const clock = performance.now.bind(performance)
     let offset = 0

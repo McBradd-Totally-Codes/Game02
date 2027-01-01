@@ -19,7 +19,7 @@ const faces = {
 }
 const mapText = {
   plain:'Collect credits.', game:'First to land wins credits and a point.', energy:'Add 1 crew fuel.',
-  setback:'Lose credits and slide back unless guarded.', fork:'Collect credits. Choose a route with steps left.',
+  setback:'Lose credits and slide back unless guarded.', fork:'Collect credits. With steps left, choose A for more fuel stops.',
   start:'Pass for a lap, 6 credits and 3 points.', boost:'Jump forward on landing.',
   sun:'Pass for 6 credits and a safe crossing.', switch:'Skip a region in the gate rotation.',
   cache:'Free item or credits if full or on the last turn.', theft:'Take up to 6 credits from a leader.',
@@ -281,12 +281,16 @@ export function mountBoard(pilots,press) {
       return badge
     }))
   }
-  for (const [id,[name,description]] of Object.entries(modes)) {
+  const tourHints={
+    orbit:'Moving cores, duels and surprise awards',
+    chart:'Vote on games · Limited shops · Core for most steps',
+    pairs:'Pool scores · Finish a Tow together for +6 cr each'
+  }
+  for (const [id,[name]] of Object.entries(modes)) {
     const pick=document.createElement('button')
     const desc=document.createElement('small')
-    desc.textContent=description
-    if (id==='pairs') desc.textContent='Pool scores · Finish a Tow together for +6 cr each'
-    if (id==='flash') desc.textContent='Five turns · Twin dice · One core purchase each on turn 1'
+    desc.textContent=id==='flash'?'Five turns · Twin dice · One core purchase each on turn 1':
+      games.length+' turns · '+tourHints[id]
     pick.append(name,desc)
     pick.onclick=()=>{
       mode=id
@@ -345,7 +349,8 @@ export function mountBoard(pilots,press) {
       currentDevice=device
       const rival=c.flare?'Crater −8 cr':c.carrier>=0?'Pip · '+pilots[c.carrier]:c.finder>=0?'Win Pip next game':c.drone>=0?'Find Pip':'Last roll'
       const goal=s.mode==='chart'?'Most steps +1 ◆':late(s)?'Final stretch · Sale!':b.stage==='drop'?'Buy cores at ◆':'Most cores wins'
-      const hint=device==='gamepad'?'LB / RB to zoom':device==='touch'?'Pinch to zoom · Tap a friend':'Scroll to zoom · Click a friend'
+      const hint=s.local?'+ / − to zoom · 0 to reset':device==='gamepad'?'LB / RB to zoom':
+        device==='touch'?'Pinch to zoom · Tap a friend':'Scroll to zoom · Click a friend'
       write($('rewards'),b.stage==='drop'?goal+' · '+hint:goal+' · '+zone(s)+' gate · '+rival)
     }
   }

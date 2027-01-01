@@ -283,8 +283,8 @@ function finish(s) {
   const scores = s.players.map(p => p.score)
   s.done[s.round] = true
   const final = s.leg === s.lineup.length - 1
-  // Partner games mirror each team's score only to pilots who helped.
-  // Showdown games rank qualified finishers above unfinished progress.
+  // Team games credit only helpers. Personal badges stay separate from
+  // the highest positive score that decides the round and its rewards.
   const best = Math.max(...scores)
   const winners = scores.flatMap((score, i) => score === best && best > 0 ? [i] : [])
   if (!s.practice) {

@@ -204,12 +204,22 @@ body:not([data-input=touch]) #controls small {
 #scores b {font-size:1.4em;font-weight:400}
 #scores .mine {outline:3px solid white}
 #scores .hollow {color:var(--player);background:var(--ink);border-color:var(--player)}
+#scores .qualified {position:relative}
+#scores .qualified::after {
+  content:'✓';position:absolute;top:-.58em;right:-.4em;
+  display:grid;place-items:center;width:1.14em;height:1.14em;box-sizing:border-box;border-radius:50%;
+  color:var(--ink);background:var(--sun);border:2px solid;font:bold 1em/1 sans-serif
+}
 #podium {background:#111637d6;gap:.65em;z-index:3}
 #totals {width:min(85vw,17em);display:grid;gap:.38em}
 #totals div {display:flex;justify-content:space-between;padding:.3em .72em}
 #totals b {font-weight:400;white-space:pre}
 #finish button {min-height:44px}
 #finish {display:flex;gap:.6em;justify-content:center;font-size:clamp(15px,2.5vmin,24px)}
+@media (max-width:375px) {
+  #finish:has(#swapJobs:not([hidden])) {gap:6px}
+  #finish:has(#swapJobs:not([hidden])) button {padding-inline:.52em}
+}
 @media (max-aspect-ratio:6/5),(max-width:465px) {
   #controls {--side:8vw}
   #party #controls #moveHint {max-width:35vw}
@@ -246,6 +256,9 @@ body:not([data-input=touch]) #controls small {
 .roundTeams {display:block;text-wrap:balance;margin-top:.18em}
 .roundTeams span {white-space:nowrap;margin-inline:.4em}
 .roundTeams .mine {color:var(--cyan)}
+.pilotRecap {display:flex;justify-content:center;flex-wrap:wrap;gap:.1em 1.2em;color:var(--sun);margin-top:.18em}
+#party:not(.circuitGame) #totals {width:min(92vw,19em)}
+#party:not(.circuitGame) #totals div {align-items:center;gap:.5em}
 #totals .teamName {font-size:.9em;white-space:nowrap;background:var(--ink);color:var(--cream);border-radius:.35em;padding:.1em .33em}
 #totals .teamName ~ b {margin-left:auto;white-space:nowrap}
 @media (max-width:680px) {
@@ -259,6 +272,8 @@ body:not([data-input=touch]) #controls small {
 }
 #controls[data-control=alternate] button:not(.next) {filter:brightness(.74)}
 #controls.counting button {transition:none}
+#controls.spectator #moveHint {opacity:.6}
+#controls.spectator #steer {pointer-events:none}
 #controls button.next {outline:4px solid white;outline-offset:3px}
 #duo .next {outline:3px solid white;outline-offset:2px}
 #cue {
@@ -297,6 +312,7 @@ body:not([data-input=touch]) #controls small {
     padding:.22em 0;line-height:1.1
   }
   .largeCrew #scores b {font-size:1.12em}
+  .largeCrew #scores .qualified::after {position:static;border:1px solid}
 }
 @media (min-width:540px), (orientation:landscape) {
   .largeCrew #totals {

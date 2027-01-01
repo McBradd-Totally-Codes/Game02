@@ -2,6 +2,11 @@ import { games } from './catalog.js'
 import { familyFor } from './challenges/index.js'
 import { bindings, prompt } from './input.js'
 
+export const practiceJobs = {
+  snail: ['Driver', 'Sailor'], ember: ['Carrier', 'Escort'],
+  lung: ['Inlet', 'Exhaust'], copper: ['Striker', 'Feeder + Guard']
+}
+
 const groups = {
   all: ['All', 'M2 2h9v9H2zM13 2h9v9h-9zM2 13h9v9H2zM13 13h9v9h-9z'],
   brain: ['Brain', 'M3 5h6a3.2 3.2 0 1 1 6 0h6v6a3.2 3.2 0 1 0 0 6v5H3v-6a3.2 3.2 0 1 0 0-6Z'],
@@ -17,11 +22,14 @@ const groups = {
   partners: ['Partners', 'M7 2a4 4 0 1 0 .01 0M17 2a4 4 0 1 0 .01 0M1 21v-4a7 7 0 0 1 14 0v4ZM17 21v-4q0-4-3-6 9-2 9 6v4Z'],
   showdown: ['Showdown', 'M1 4h7l5 7-4 5H1l5-6ZM23 20h-7l-5-7 4-5h8l-5 6Z'],
   instinct: ['Instinct', 'M12 2Q5 2 5 9Q5 12 9 16H15Q19 12 19 9Q19 2 12 2M9 18H15V20H9ZM10 21H14L12 23Z'],
+  fieldwork: ['Fieldwork', 'M12 1a11 11 0 1 0 .01 0M12 4a8 8 0 1 1-.01 0M18 6l-4 8-8 4 4-8Z'],
+  finals: ['Finals', 'M2 2h3v20H2ZM6 3h16l-5 5 5 5H6Z'],
+  squads: ['Squads', 'M2 3h5v6h10V3h5v9l-10 10L2 12ZM8 12l4 4 4-4Z'],
   classic: ['Classics', 'M12 1l3.5 7 7.5 1-5.5 5.5 1.5 8L12 19l-7 3.5 1.5-8L1 9l7.5-1Z']
 }
 
 const family = game => familyFor(game.id) || 'classic'
-const badge = key => `<svg aria-hidden="true" viewBox="0 0 24 24"><path fill-rule="${key === 'rescue' ? 'evenodd' : 'nonzero'}" d="${groups[key][1]}"/></svg>${groups[key][0]}`
+const badge = key => `<svg aria-hidden="true" viewBox="0 0 24 24"><path fill-rule="${['rescue', 'fieldwork', 'squads'].includes(key) ? 'evenodd' : 'nonzero'}" d="${groups[key][1]}"/></svg>${groups[key][0]}`
 
 const rules = {
   stars: 'Run over gold stars for a point each. Dash through a cluster or bump a rival away from the next star.',
@@ -82,6 +90,7 @@ export function mountPractice({ start, back }) {
 
   const buttons = [...guide.querySelectorAll('[data-practice-round]')]
   const list = guide.querySelector('.practiceList')
+  const strip = guide.querySelector('.practiceFilters')
   const filters = [...guide.querySelectorAll('[data-practice-filter]')]
   const count = guide.querySelector('#practiceCount')
   const category = guide.querySelector('#practiceFamily')
@@ -92,9 +101,23 @@ export function mountPractice({ start, back }) {
   let device = 'keyboard'
   const navigating = () => device === 'keyboard' || device === 'gamepad'
 
+  function revealFilter(button) {
+    button.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+
+  // When a phone rotates, keep the selected filter in the visible part of the strip.
+  new ResizeObserver(() => {
+    const active = strip.querySelector(':focus') || strip.querySelector('[aria-pressed=true]')
+    if (active) revealFilter(active)
+  }).observe(strip)
+
   function setDevice(next) {
     device = bindings[next] ? next : 'keyboard'
-    hints.textContent = prompt(games[selected], device)
+    const game = games[selected], jobs = practiceJobs[game.id]
+    // The category line is hidden on small screens. Keep the starting
+    // assignment with the controls, which stay visible beside Play.
+    const first = game.id === 'snail' || game.id === 'ember' ? { ...game, control: 'steer' } : game
+    hints.textContent = (jobs ? jobs[0] + ' first · Swap jobs after play. ' : '') + prompt(first, device)
   }
 
   function select(round) {
@@ -121,12 +144,12 @@ export function mountPractice({ start, back }) {
     const visible = buttons.filter(button => !button.hidden).length
     list.classList.toggle('shortList', visible <= 4)
     count.textContent = visible + ' games'
-    filters.find(button => button.dataset.practiceFilter === key).scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    revealFilter(filters.find(button => button.dataset.practiceFilter === key))
     select(buttons[round].hidden ? buttons.findIndex(button => !button.hidden) : round)
   }
 
   filters.forEach(button => {
-    button.onfocus = () => button.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    button.onfocus = () => revealFilter(button)
     button.onclick = () => {
       filter(button.dataset.practiceFilter)
       if (navigating()) buttons[selected].focus()

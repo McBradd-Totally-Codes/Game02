@@ -26,8 +26,14 @@ import { props as racing } from './challenges/racing-world.js'
 import { props as partners } from './challenges/partners-world.js'
 import { props as showdown } from './challenges/showdown-world.js'
 import { props as instinct } from './challenges/instinct-world.js'
+import { props as fieldwork } from './challenges/fieldwork-world.js'
+import { props as finals } from './challenges/finals-world.js'
+import { props as squads } from './challenges/squads-world.js'
 
-const challengeProps = { brain, flight, crew, clash, survival, sport, puzzle, rescue, tactics, racing, partners, showdown, instinct }
+const challengeProps = {
+  brain, flight, crew, clash, survival, sport, puzzle, rescue, tactics, racing,
+  partners, showdown, instinct, fieldwork, finals, squads
+}
 const worlds = new WeakMap()
 const viewport = new T.Vector3()
 const tau = Math.PI * 2
@@ -37,9 +43,10 @@ const laneGames=new Set(['signals','runner','balloon','dance','precision','echo'
 // These events share a target. Smaller rivals leave the local pilot visible.
 const sharedTargets=new Set([
   'keeper','volley','putt','glacier','sentry','lifeline','maze',
-  'crater','spark','keel','lasso','sling','quarry','suds'
+  'crater','spark','keel','lasso','sling','quarry','suds',
+  'choir','dewdrop','lodestone','molt'
 ])
-const customStages=new Set(['racing','partners','showdown','instinct'])
+const customStages=new Set(['racing','partners','showdown','instinct','fieldwork','finals','squads'])
 const labelsBelow=new Set(['keeper','discus'])
 const arenaColors={
   fishing:0x7fffe7, tag:0xffacfc, runner:0xffb498, dance:0x9036c4, draw:0x574d96,
@@ -222,12 +229,14 @@ function framePlayfield(canvas,camera,state,id,boardView,seat,t) {
   const lanes=laneGames.has(id)
   const family=familyFor(id)
   const partners=!board&&family==='partners'
+  const squads=!board&&family==='squads'
   const teams=partners?state.event.teams.length:0
   const singleColumn=teams===2&&height>w
   const singleRow=teams>=3&&w/height>(teams===3?2.3:2.55)
   // A steeper view separates distant players in portrait. Lanes are mostly
   // viewed face-on so balloons, lights and jump height are easy to read.
-  const pitch=board?.74:id==='maze'?.95:lanes?.71:Math.max(partners?.76:.65,Math.min(.88,.55+.31*height/w))
+  const minPitch=(partners||squads) ? .76 : .65
+  const pitch=board?.74:id==='maze'?.95:lanes?.71:Math.max(minPitch,Math.min(.88,.55+.31*height/w))
   const lift=Math.sqrt(1-pitch*pitch)
   if(camera.position.y!==30*pitch){
     camera.position.set(0,30*pitch,30*lift)
@@ -254,6 +263,12 @@ function framePlayfield(canvas,camera,state,id,boardView,seat,t) {
     span=singleColumn?5.75:singleRow?5.3*teams+.4:11
     north=extent*pitch+lift*1.1
     south=extent*pitch+.5
+  }else if(squads){
+    // Both local pilots share one vehicle. Keep their action area full size
+    // even when the other squads would otherwise need a second row.
+    span=7.5
+    north=3.4*pitch+1.4*lift
+    south=3.4*pitch+.4
   }else if(lanes){
     // Only the decorative rim may extend under the HUD on the lane stages.
     span=id==='signals'?12.45:id==='balloon'||id==='runner'?10.7:11.9
@@ -262,7 +277,9 @@ function framePlayfield(canvas,camera,state,id,boardView,seat,t) {
     if(id==='latch'&&state.local)south=3.99
     if(labelsBelow.has(id))south=4.27
   }else{
-    const r=id==='suds'?Math.max(3.4,state.radius):family==='instinct'?5.5:state.radius
+    const shrinking=id==='suds'||id==='lodestone'
+    const r=shrinking?Math.max(3.4,state.radius):id==='molt'?5.6:
+      family==='instinct'||family==='finals'?5.5:state.radius
     span=r*2+1.14
     north=(r-.44)*pitch+lift*(id==='laser'?3.65:2.22)
     south=r*pitch+.62

@@ -12,8 +12,14 @@ import * as racing from './racing.js'
 import * as partners from './partners.js'
 import * as showdown from './showdown.js'
 import * as instinct from './instinct.js'
+import * as fieldwork from './fieldwork.js'
+import * as finals from './finals.js'
+import * as squads from './squads.js'
 
-const families = { brain, flight, crew, clash, survival, sport, puzzle, rescue, tactics, racing, partners, showdown, instinct }
+const families = {
+  brain, flight, crew, clash, survival, sport, puzzle, rescue, tactics, racing,
+  partners, showdown, instinct, fieldwork, finals, squads
+}
 const byId = new Map()
 export const challengeGames = []
 for (const [name, family] of Object.entries(families)) {

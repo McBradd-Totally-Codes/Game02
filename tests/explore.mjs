@@ -190,6 +190,17 @@ async function exercise(width,height,touch) {
   await press('#exit')
   await press('#solo')
   assert.ok((await frame()).auto,'new voyage resets inspection')
+  await press('#exit')
+  if(touch) await press('#local')
+  else {
+    await page.focus('#local')
+    await page.evaluate(()=>padPress(0))
+  }
+  assert.match(await page.innerText('#rewards'),/\+ \/ − to zoom · 0 to reset/)
+  await page.keyboard.press('Equal')
+  assert.ok(!(await frame()).auto,'shared keyboard zoom')
+  await page.keyboard.press('0')
+  assert.ok((await frame()).auto,'shared keyboard reset')
   await page.close()
   console.log(width+'×'+height,'px per unit',...([wide,start,roll].map(v=>v.unit.toFixed(1))))
 }

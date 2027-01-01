@@ -59,7 +59,7 @@ async function join(humans) {
   }
   connect(0)
   await flush()
-  assert.equal(host.address, 'game02-party-v12-' + code)
+  assert.equal(host.address, 'game02-party-v13-' + code)
   for (let i = 1; i < humans; i++) connect(i)
   await flush()
   assert.deepEqual(roster, rooms.map((_, i) => [humans, i]))
@@ -113,6 +113,8 @@ const tactics = ['fault', 'auction', 'spore', 'burrow']
 const privateChoices = ['freight', 'gobble']
 const revealsByWave = [...brain, ...puzzles, 'bluff', ...tactics, 'freight', 'flutes', 'kernels']
 const otherRounds = ['jelly', 'eclipse', 'circus', 'latch', 'suds', 'gobble', 'snore', 'customs', 'shutter']
+const objectives = ['choir', 'dewdrop', 'hem', 'luggage', 'lodestone', 'crackle',
+  'molt', 'springtail', 'snail', 'ember', 'lung', 'copper']
 const primary = { action: true }, alternate = { alt: true }
 
 function check(state, guest, seat) {
@@ -127,8 +129,20 @@ function check(state, guest, seat) {
   delete expected.event.private
   delete expected.event.picks
   for (const p of expected.players) delete p.lapses
+  if (id === 'copper') {
+    for (const t of expected.event.teams) {
+      if (t.phase === 'shoot' && t.seats[0] !== seat) Object.assign(t, { aim: t.puck, fired: false, shot: null })
+    }
+  }
+  if (id === 'crackle' && e.phase === 'cold') assert.equal(e.token, null)
   if (event.phase === 'play') {
-    if (id === 'nap') {
+    if (id === 'choir' || id === 'luggage') {
+      expected.players.forEach((p, i) => {
+        if (seat !== i) Object.assign(p, id === 'choir' ? { fans: [] } : { aim: -1 })
+      })
+      if (id === 'choir') assert.equal(e.singer, -1)
+      else assert.deepEqual(e.cases, [])
+    } else if (id === 'nap') {
       assert.ok(state.players.every(p => !p.score && !('lengths' in p)))
       expected.remaining = 12
       expected.event.time = 2
@@ -164,6 +178,55 @@ function check(state, guest, seat) {
   // Public scene geometry, locks, timers, scores and complete reveals must
   // reach every recipient even when some of their choices are concealed.
   assert.deepEqual(guest, expected, id + ' seat ' + seat)
+}
+
+function ownFans(room, humans) {
+  const state = createPractice('choir', humans)
+  state.local = false
+  stepParty(state, [], 3)
+  const moves = Array.from({ length: humans }, (_, i) => state.event.forks[i % 3])
+  for (let i = 0; i < 70; i++) stepParty(state, moves, 1 / 60)
+  stepParty(state, room.submit(moves.map(() => primary)), 1 / 60)
+  assert.ok(state.players.slice(0, humans).every(p => p.fans.length === 1))
+  room.sync(state).forEach((guest, i) => check(state, guest, i + 1))
+}
+
+function hiddenAim(room, humans, id) {
+  const state = createPractice(id, humans)
+  state.local = false
+  stepParty(state, [], 3)
+  const copper = id === 'copper'
+  const seat = copper ? humans >= 4 ? 2 : 0 : humans > 2 ? 1 : 0
+  const before = copper ? 130 : 190
+  for (let i = 0; i < before; i++) {
+    const orders = []
+    if (copper && i < 126) {
+      orders[seat] = { x: -1 }
+      orders[seat + 1] = { x: -1, action: i === 40 }
+    }
+    stepParty(state, orders, 1 / 60)
+  }
+  const a = structuredClone(state), b = structuredClone(state)
+  for (const action of [false, true]) {
+    for (const s of [a, b]) {
+      const orders = Array.from({ length: humans }, () => ({}))
+      orders[seat] = { x: s === a ? 1 : -1, action }
+      stepParty(s, room.submit(orders), 1 / 60)
+    }
+    const left = room.sync(a), right = room.sync(b)
+    for (let i = 1; i < humans; i++) {
+      check(a, left[i - 1], i)
+      check(b, right[i - 1], i)
+      if (i !== seat) assert.deepEqual(left[i - 1], right[i - 1], id + ' leaked aim to seat ' + i)
+    }
+  }
+  if (copper) {
+    const team = s => s.event.teams[s.players[seat].crew]
+    assert.ok(team(a).fired && team(b).fired)
+    assert.notEqual(team(a).aim, team(b).aim)
+  } else {
+    assert.notDeepEqual(a.event.private.guesses, b.event.private.guesses)
+  }
 }
 
 // Compare actual wire payloads for two different secrets. A shift in a
@@ -272,7 +335,9 @@ for (let humans = 2; humans <= 8; humans++) {
   const room = await join(humans)
   try {
     board(room, humans)
-    for (const id of [...revealsByWave, ...otherRounds]) play(room, humans, id)
+    for (const id of [...revealsByWave, ...otherRounds, ...objectives]) play(room, humans, id)
+    ownFans(room, humans)
+    for (const id of ['copper', 'luggage']) hiddenAim(room, humans, id)
     nap(room, humans)
     for (const id of [...tactics, ...privateChoices]) compareSecrets(room, humans, id)
   } finally {

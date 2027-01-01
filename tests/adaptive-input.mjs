@@ -6,9 +6,13 @@ import { familyFor } from '../site/challenges/index.js'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 const url = process.argv[2] || 'http://localhost:8000/'
+const [layout, filter] = process.argv.slice(3)
 const args = process.platform === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : []
 const browser = await chromium.launch({ args })
 const expedition = game => ['rescue', 'tactics', 'racing'].includes(familyFor(game.id))
+const objectives = new Set(['choir', 'dewdrop', 'hem', 'luggage', 'lodestone', 'crackle', 'molt', 'springtail',
+  'snail', 'ember', 'lung', 'copper'])
+const squads = ['snail', 'ember', 'lung', 'copper']
 
 function installPad() {
   window.testPad = {
@@ -63,11 +67,19 @@ async function switchInput(page, mode, index, step) {
 }
 
 // Check what is actually displayed, independently of the game's hint generator.
-function checkPrompts({ game, mode }) {
+function checkPrompts({ game, mode, objective, shared = false }) {
   const issues = []
   const state = getParty()
   if (state?.phase !== 'play' || state.id !== game.id) issues.push('Expected active game, got ' + state?.id + ' ' + state?.phase)
+  if (issues.length) return issues
   if (document.body.dataset.input !== mode) issues.push('Input stayed on ' + document.body.dataset.input)
+  const { id } = game
+  const e = state.event
+  const p = state.players[0]
+  const team = e?.teams?.[p.crew]
+  const control = id === 'snail' || id === 'ember' || id === 'copper' && team.phase === 'pass'
+    ? 'steer' : game.control
+  const opening = id === 'choir' && p.samples >= 2 && (p.fork < 0 || p.fans.some(f => f.fork === p.fork))
   const [primary, secondary, direction] = {
     mouse: ['Left click', 'Right click', 'Point'],
     keyboard: ['Space', 'Enter', game.horizontal ? 'A/D' : 'WASD'],
@@ -76,8 +88,7 @@ function checkPrompts({ game, mode }) {
   }[mode]
   const boxes = new Map()
 
-  function checkLayout(id, expected) {
-    const el = document.getElementById(id)
+  function checkLayout(id, expected, el = document.getElementById(id)) {
     const rect = el.getBoundingClientRect()
     const visible = el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !!rect.width && !!rect.height
     if (visible !== expected) issues.push(id + (expected ? ' hidden' : ' unexpectedly visible'))
@@ -113,11 +124,73 @@ function checkPrompts({ game, mode }) {
     }
   }
 
-  const dual = ['alternate', 'choice', 'echo'].includes(game.control)
+  if (objective) {
+    checkLayout('scores', true)
+    const cue = checkLayout('cue', true)
+    const message = cue?.innerText.trim() ?? ''
+    if (!message) issues.push('Missing cue for ' + (team ?? e).phase)
+    if (id === 'crackle') {
+      const expected = p.wrench ? '+2' : p.claim === -1 || e.phase === 'reveal' ? 'Miss' :
+        p.claim >= 0 ? 'Locked' : e.phase === 'cold' ? 'Wait' : 'Claim!'
+      if (message !== expected) issues.push('Expected ' + expected + ', got ' + message)
+    }
+    if (id === 'luggage' && p.locked && e.phase === 'play' && !message.endsWith('Sealed')) {
+      issues.push('Missing sealed receipt')
+    }
+    if (id === 'hem' && e.phase === 'reveal' && !message.includes(p.percent)) issues.push('Missing fit percentage')
+    if (id === 'dewdrop' && p.stun && message !== 'Popped!') issues.push('Missing burst cue')
+    if (p.out && ['lodestone', 'molt'].includes(id) && !p.score && message !== 'Out') issues.push('Missing out cue')
+    if (shared) {
+      // The transparent flex container spans the gap occupied by scores.
+      // Measure the two visible instructions individually.
+      for (const id of ['action', 'alt', 'moveHint']) checkLayout(id, false)
+      const keys = [1, 2].map(n => document.getElementById('keys' + n))
+      for (const key of keys) {
+        checkLayout(key.id, true, key.parentElement)
+        if (!key.checkVisibility() || key.scrollWidth > key.clientWidth + 1 || key.scrollHeight > key.clientHeight + 1) {
+          issues.push(key.id + ' hidden or clipped')
+        }
+      }
+      const expected = {
+        snail: ['A/D', 'Trim · Enter'],
+        ember: ['A/D', 'Left/Right\nShield · Enter'],
+        lung: ['In · Space\nOut · F', 'In · Enter\nOut · Shift'],
+        copper: team.phase === 'pass' ? ['A/D', 'Left/Right\nPass · Enter'] : ['A/D\nShoot · Space', 'Left/Right']
+      }[id]
+      if (expected && keys.some((key, i) => key.innerText !== expected[i])) {
+        issues.push('Expected ' + expected.join(' | ') + ', got ' + keys.map(key => key.innerText).join(' | '))
+      }
+      if (['pass', 'shoot', 'seal', 'trim', 'cross'].includes(team.phase) &&
+          !/^P1 .+\s(?:· )?P2 .+/.test(message)) issues.push('Missing separate pilot cues ' + message)
+      if (id === 'copper' && team.phase === 'shoot' && !message.includes('P2 Guard')) {
+        issues.push('Missing guard cue ' + message)
+      }
+      return issues
+    }
+    const enabled = {
+      choir: !p.found && !p.stun,
+      dewdrop: !p.stun,
+      luggage: e.phase === 'play' && !p.locked,
+      lodestone: e.phase === 'play' && !p.out && !p.cooldown && p.partner === -1,
+      crackle: e.phase !== 'reveal' && p.claim === -2,
+      molt: !p.out && p.anchor === -1 && ['preview', 'latched'].includes(e.phase),
+      springtail: p.queued === -1 && p.finish < 0,
+      lung: team?.phase === 'seal' && !team.in,
+      copper: team?.phase === 'shoot' && team.puck != null && !team.fired
+    }[id]
+    if (control !== 'steer') {
+      for (const button of control === 'choice' ? ['action', 'alt'] : ['action']) {
+        if (document.getElementById(button).disabled === enabled) {
+          issues.push(button + ' should be ' + (enabled ? 'enabled' : 'disabled') + ' at ' + (team ?? e).phase)
+        }
+      }
+    }
+  }
+  const dual = ['alternate', 'choice', 'echo'].includes(control)
   const alternatingTouch = mode === 'touch' && game.control === 'alternate'
   const alternate = game.control === 'echo' ? 'Moon' : game.secondary ?? game.action
   const dark = game.id === 'nap' && state.event.phase === 'play'
-  checkLayout('scores', !dark)
+  if (!objective) checkLayout('scores', !dark)
   if (game.id === 'nap') {
     checkLayout('clock', !dark)
     checkLayout('team', !dark)
@@ -137,14 +210,15 @@ function checkPrompts({ game, mode }) {
     const role = state.event.sleeper === 0 ? /^(Watch|← Toy|Toy →|Aim|Throw!)$/ : /^(Wind!|Slide)$/
     if (!role.test(cue?.innerText)) issues.push('Unexpected role cue ' + cue?.innerText)
   }
-  const action = game.id === 'snore' ? (state.event.sleeper === 0 ? 'Throw' : 'Wind') : game.primary ?? game.action
-  checkButton('action', game.control !== 'steer', primary, alternatingTouch ? 'Right' : action)
+  const action = id === 'snore' ? (e.sleeper === 0 ? 'Throw' : 'Wind') :
+    id === 'copper' ? 'Shoot' : opening ? 'Open' : game.primary ?? game.action
+  checkButton('action', control !== 'steer', primary, alternatingTouch ? 'Right' : action)
   checkButton('alt', dual, secondary, alternatingTouch ? 'Left' : alternate)
   if (dual && boxes.has('action') && boxes.has('alt')) {
     const primaryLeft = boxes.get('action').left < boxes.get('alt').left
     if (primaryLeft !== (game.control === 'choice')) issues.push('Buttons reversed')
   }
-  const move = checkLayout('moveHint', ['move', 'steer'].includes(game.control))
+  const move = checkLayout('moveHint', ['move', 'steer'].includes(control))
   if (move && (!move.innerText.includes(direction) || game.horizontal && !/left|sideways/.test(move.innerText))) {
     issues.push('Unexpected movement hint ' + move.innerText)
   }
@@ -232,7 +306,197 @@ async function checkNap(page, game, mode) {
   await check('reveal', 2)
 }
 
+// Sample the HUD between physics ticks, including stages where no tap is due.
+async function reach(page, time) {
+  const elapsed = await page.evaluate(() => 14 - getParty().remaining)
+  let ms = Math.round((time - elapsed) * 1000)
+  assert.ok(ms >= 0, 'Already past ' + time)
+  while (ms > 0) {
+    await page.clock.fastForward(Math.min(1600, ms))
+    ms -= 1600
+  }
+}
+
+async function checkStages(page, game, mode, shared = false) {
+  const { id } = game
+  const check = async (stage, time) => {
+    if (time != null) await reach(page, time)
+    const state = await page.evaluate(() => getParty())
+    const phase = (state.event.teams?.[0] ?? state.event).phase
+    if (stage) assert.equal(phase, stage, id + ' at ' + time)
+    const issues = await page.evaluate(checkPrompts, { game, mode, objective: true, shared })
+    assert.deepEqual(issues, [], id + ' ' + mode + ' ' + phase + ' at ' + time)
+    return state
+  }
+  if (id === 'choir' || id === 'dewdrop') {
+    if (mode !== 'keyboard') await switchInput(page, 'keyboard')
+    mode = 'keyboard'
+    const { event } = await page.evaluate(() => getParty())
+    // Walk along a diagonal, then straighten out. Stop inside the interaction
+    // radius and test each new action label before pressing the key.
+    const walk = async (target, speed) => {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const p = (await check('play')).players[0]
+        const dx = target.x - p.x, dz = target.z - p.z
+        if (Math.hypot(dx, dz) < .55) return p
+        const x = dx < 0 ? 'ArrowLeft' : 'ArrowRight'
+        const z = dz < 0 ? 'ArrowUp' : 'ArrowDown'
+        await page.keyboard.down(x)
+        await page.keyboard.down(z)
+        const diagonal = Math.min(Math.abs(dx), Math.abs(dz))
+        await page.clock.fastForward(Math.round(1000 * Math.SQRT2 * diagonal / speed))
+        await page.keyboard.up(Math.abs(dx) < Math.abs(dz) ? x : z)
+        const straight = Math.abs(Math.abs(dx) - Math.abs(dz))
+        await page.clock.fastForward(Math.round(1000 * straight / speed))
+        await page.keyboard.up(Math.abs(dx) < Math.abs(dz) ? z : x)
+      }
+      return (await check('play')).players[0]
+    }
+    if (id === 'choir') {
+      for (let i = 0; i < 3; i++) {
+        assert.equal((await walk(event.forks[i], 3.6)).fork, i)
+        await useAction(page, mode)
+        assert.equal((await check('play')).players[0].samples, i + 1)
+      }
+    } else {
+      assert.equal((await walk(event.clouds[0], 1.8)).near, 0)
+      await useAction(page, mode)
+      assert.equal((await check('play')).players[0].load, 1)
+      await check('play', 5.6)
+      await check('play', 6.2)
+    }
+  }
+  if (id === 'luggage') {
+    await check('play', 3.2)
+    await useAction(page, mode)
+    assert.ok((await check('play')).players[0].locked)
+    await check('play', 5.8)
+    await check('reveal', 13.6)
+  }
+  if (id === 'hem') {
+    await check('play', 1.2)
+    await check('reveal', 13.2)
+  }
+  if (id === 'lodestone') {
+    // Mouse aiming persists after the last pointer move. Release steering
+    // before testing the inactive pilot's elimination at the boot deadline.
+    if (mode === 'mouse') {
+      mode = 'keyboard'
+      await switchInput(page, mode)
+    }
+    assert.ok((await check(null, 2.2)).players[0].out)
+  }
+  if (id === 'crackle') {
+    await useAction(page, mode)
+    assert.equal((await check('cold')).players[0].claim, -1)
+    await check('live', 1.65)
+    await check('reveal', 3.44)
+    await check('cold', 3.65)
+    await check('live', 5.2)
+    await useAction(page, mode)
+    assert.ok((await check('live')).players[0].claim >= 0)
+  }
+  if (id === 'molt') {
+    await check('latched', 1)
+    assert.ok((await check(null, 3.25)).players[0].out)
+  }
+  if (id === 'springtail') {
+    await useAction(page, mode)
+    assert.equal((await check('ready')).players[0].queued, 0)
+    await check('play', 2)
+    await useAction(page, mode)
+    await check('play')
+  }
+  if (id === 'snail') {
+    if (shared) {
+      await check('trim', .8)
+      await page.keyboard.press('Enter')
+      assert.equal((await check('trim', 1)).event.teams[0].trim, 'good')
+    }
+    await check('trim', 2)
+    await check('run', 12.4)
+  }
+  if (id === 'ember') {
+    if (shared) {
+      const t = (await check('cross')).event.teams[0]
+      await page.keyboard.down(t.vent > 0 ? 'a' : 'd')
+      await page.keyboard.down(t.hail > 0 ? 'ArrowRight' : 'ArrowLeft')
+      await page.keyboard.press('Enter')
+      await page.clock.fastForward(100)
+      await page.keyboard.up(t.vent > 0 ? 'a' : 'd')
+      await page.keyboard.up(t.hail > 0 ? 'ArrowRight' : 'ArrowLeft')
+    }
+    const result = await check('reveal', 3)
+    if (shared) assert.equal(result.event.teams[0].embers, 2)
+    await check('cross', 3.5)
+    await check('done', 13.5)
+  }
+  if (id === 'lung') {
+    const t = (await check('seal', 1)).event.teams[0]
+    if (shared) {
+      await page.keyboard.press(t.first === 'in' ? 'Space' : 'Shift')
+      await check('seal', 1.6)
+      await page.keyboard.press(t.first === 'in' ? 'Shift' : 'Space')
+      const sealed = (await check('seal', 1.8)).event.teams[0]
+      assert.deepEqual([sealed.in, sealed.out], ['good', 'good'])
+    } else await useAction(page, mode)
+    await check('reveal', 2.53)
+    const next = (await check('seal', 2.8)).event.teams[0]
+    if (shared) assert.equal(next.sealed, 1)
+    await check('done', 13.3)
+  }
+  if (id === 'copper') {
+    if (shared) {
+      await page.keyboard.down('d')
+      await page.keyboard.down('ArrowRight')
+      await page.keyboard.press('Enter')
+      await page.clock.fastForward(100)
+      await page.keyboard.up('ArrowRight')
+    }
+    const shot = await check('shoot', 2.3)
+    if (shared) {
+      await page.keyboard.up('d')
+      assert.equal(shot.event.teams[0].puck, 1)
+      await page.keyboard.press('Space')
+      assert.ok((await check('shoot', 2.45)).event.teams[0].fired)
+    }
+    await check('reveal', 4.35)
+    await check('pass', 4.7)
+    await check('done', 13.7)
+  }
+}
+
+// Enter through Same device, choosing the first game with a repeatable shuffle.
+// Both pilots use the normal board controls before the minigame begins.
+async function checkShared(page, game) {
+  await page.evaluate(async id => {
+    const { createParty } = await import('./game.js')
+    for (let i = 1; i <= 4096; i++) {
+      Math.random = () => i / 4096
+      if (createParty(false).id === id) {
+        document.querySelector('#local').click()
+        return
+      }
+    }
+    throw Error('No first-round seed for ' + id)
+  }, game.id)
+  for (let i = 0; i < 40; i++) {
+    const state = await page.evaluate(() => getParty())
+    if (state.phase === 'play') break
+    const stage = state.board.stage
+    if (state.phase === 'board' && ['drop', 'fork', 'stop', 'roll'].includes(stage)) {
+      const keys = stage === 'roll' ? ['Space', 'Enter'] : ['a', '8']
+      for (const key of keys) await page.keyboard.press(key)
+    }
+    await page.clock.fastForward(state.phase === 'ready' ? 1500 : 500)
+  }
+  assert.deepEqual(await page.evaluate(checkPrompts, { game, mode: 'keyboard', shared: true, objective: true }), [], game.id)
+  await checkStages(page, game, 'keyboard', true)
+  await page.keyboard.press('Escape')
+}
+
 async function run(name, width, height, touch, actionMode) {
+  if (layout && name !== layout) return
   const modes = touch ? ['mouse', 'keyboard', 'touch', 'gamepad', 'keyboard'] : ['mouse', 'keyboard', 'gamepad', 'mouse']
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, isMobile: touch })
   const errors = []
@@ -244,10 +508,11 @@ async function run(name, width, height, touch, actionMode) {
   let label = name + '-practice'
   try {
     await openPractice(page)
-    const rounds = [...games.entries()]
+    const rounds = [...games.entries()].filter(([, game]) => !filter || filter === game.id ||
+      filter === 'objectives' && objectives.has(game.id))
     // The default seed gives the local pilot a mouse. Replay with the sleeper.
     const snore = games.findIndex(game => game.id === 'snore')
-    rounds.push([snore, games[snore], 1 / 16])
+    if (!filter || filter === 'snore') rounds.push([snore, games[snore], 1 / 16])
     for (const [round, [index, game, seed]] of rounds.entries()) {
       label = name + '-' + game.id
       await startRound(page, index, seed)
@@ -262,7 +527,7 @@ async function run(name, width, height, touch, actionMode) {
       for (const [step, mode] of modes.entries()) {
         label = name + '-' + game.id + '-' + mode
         await switchInput(page, mode, round, step)
-        const issues = await page.evaluate(checkPrompts, { game, mode })
+        const issues = await page.evaluate(checkPrompts, { game, mode, objective: objectives.has(game.id) })
         assert.deepEqual([...issues, ...errors], [], label)
       }
       if (game.id === 'nap') {
@@ -273,10 +538,19 @@ async function run(name, width, height, touch, actionMode) {
         label = name + '-' + game.id + '-availability'
         await checkExpedition(page, game, actionMode)
       }
+      if (objectives.has(game.id)) {
+        label = name + '-' + game.id + '-stages'
+        await checkStages(page, game, modes.at(-1))
+      }
       await page.keyboard.press('Escape')
     }
+    await page.keyboard.press('Escape')
+    for (const id of squads.filter(id => !filter || filter === 'objectives' || filter === id)) {
+      label = name + '-' + id + '-shared'
+      await checkShared(page, games.find(game => game.id === id))
+    }
     assert.deepEqual(errors, [])
-    console.log(name, games.length, 'games plus a second Snore role,', rounds.length * modes.length, 'input checks passed')
+    console.log(name, rounds.length, 'Practice rounds,', rounds.length * modes.length, 'input checks passed')
   } catch (error) {
     const path = 'local/adaptive-input/' + label + '.png'
     await mkdir('local/adaptive-input', { recursive: true })

@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { games } from '../site/catalog.js'
 import { exit, champions } from '../site/circuit.js'
 import { nodes } from '../site/planet.js'
+import { objectives, installLatency, playObjective, checkObjective, checkReset } from './crew-objectives.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 
@@ -29,6 +30,7 @@ export async function voyage(url, count, mode = 'orbit') {
     page.on('pageerror', error => errors.push(error))
     page.setDefaultTimeout(45000)
     await page.goto(url)
+    await page.evaluate(installLatency)
     await page.evaluate(async () => { window.getParty = (await import('./main.js')).getParty })
     crew.push(page)
     return page
@@ -92,7 +94,8 @@ export async function voyage(url, count, mode = 'orbit') {
       assert.equal(p.cores, before.players[i].cores + awards, before.id + ' cores')
       assert.deepEqual(p.gear, before.players[i].gear, before.id + ' inventory')
     })
-    if (result.event?.teams && ['jelly', 'flutes', 'eclipse', 'circus'].includes(result.id)) {
+    if (objectives.has(result.id)) await checkObjective(result, everyone)
+    if (result.event?.teams) {
       const teams = result.event.teams
       assert.deepEqual(teams.flatMap(t => t.seats), scores.map((_, i) => i))
       for (const [index, team] of teams.entries()) {
@@ -147,6 +150,7 @@ export async function voyage(url, count, mode = 'orbit') {
     }
     await everyone(page => page.waitForFunction(() => getParty().board.stage === 'roll'))
     const before = await state(host)
+    checkReset(before)
     assert.deepEqual(before.board.votes.slice(0, count), crew.map((_, i) => i === count - 1 ? 1 : i % 2))
     if (leg === 0) {
       assert.equal(before.mode, mode)
@@ -635,9 +639,15 @@ export async function voyage(url, count, mode = 'orbit') {
   async function nap() {
     // Mark late on purpose, then count five seconds from that first press.
     // Only the host simulation has a running clock while the lights are off.
+    const dispatch = []
     for (const taps of [1, 2]) {
-      await crew[0].waitForFunction(t => getParty().event.time >= t, taps === 1 ? 5.8 : 10.8)
+      const due = taps === 1 ? 5.8 : 10.8
+      const clock = await crew[0].waitForFunction(t => {
+        const time = getParty().event.time
+        if (time >= t) return time
+      }, due)
       await action()
+      dispatch.push({ due, observed: await clock.jsonValue(), afterInput: (await state(crew[0])).event.time })
       await everyone(async (page, i) => {
         const ack = await page.waitForFunction(({ i, taps }) => {
           const s = getParty()
@@ -656,17 +666,21 @@ export async function voyage(url, count, mode = 'orbit') {
         assert.equal(await page.isDisabled('#action'), taps === 2)
       })
     }
-    await everyone(async page => {
+    await everyone(async (page, viewer) => {
       const reveal = await page.waitForFunction(() => {
         const s = getParty()
         if (s.event.phase === 'reveal') return s
       })
       const { players } = await reveal.jsonValue()
-      for (const p of players.slice(0, count)) {
-        assert.equal(p.lengths.length, 2)
-        assert.ok(p.lengths[0] > 3.6 && p.lengths[0] <= 4.2)
-        assert.ok(Math.abs(p.lengths[1] - 5) <= .25)
-        assert.equal(p.score, 4)
+      const intervals = players.slice(0, count).map(p => p.lengths)
+      if (!viewer) console.log('Nap Capsule timing (seconds)', JSON.stringify({ dispatch, intervals },
+        (_, value) => typeof value === 'number' ? Number(value.toFixed(4)) : value))
+      for (const [seat, lengths] of intervals.entries()) {
+        const detail = JSON.stringify({ viewer, seat, dispatch, lengths, score: players[seat].score })
+        assert.equal(lengths.length, 2, detail)
+        assert.ok(lengths[0] > 3.6 && lengths[0] <= 4.2, detail)
+        assert.ok(Math.abs(lengths[1] - 5) <= .25, detail)
+        assert.equal(players[seat].score, 4, detail)
       }
     })
   }
@@ -701,6 +715,7 @@ export async function voyage(url, count, mode = 'orbit') {
 
   async function challenge(s) {
     const host = crew[0]
+    if (objectives.has(s.id)) return playObjective(s, { crew, everyone, press, approach, state })
     async function scored(seats = count) {
       const sample = await host.waitForFunction(({ id, seats }) => {
         const s = getParty()
@@ -1218,6 +1233,7 @@ export async function voyage(url, count, mode = 'orbit') {
     await everyone(page => page.click('#again'))
     await phase('board', 0)
     for (const next of await everyone(state)) {
+      checkReset(next)
       assert.deepEqual(next.players.map(p => p.badge), final.players.map((_, i) => final.winners.includes(i)))
       assert.ok(next.players.every(p => !p.score && !p.points && !p.laps && !p.bonus))
       assert.equal(next.mode, mode)

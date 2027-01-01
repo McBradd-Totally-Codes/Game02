@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { createParty, stepParty } from '../site/game.js'
 import { games } from '../site/catalog.js'
+import { familyFor } from '../site/challenges/index.js'
 import { standings, champions, gates, bypass, exit, forecast, price, shopItem, cost, pass, raid, settle, newTurn } from '../site/circuit.js'
 import { board } from '../site/voyage.js'
 
@@ -18,6 +19,15 @@ function room(mode='orbit') {
   s.seed=31
   tick(s,choose(0,1,0,1))
   return s
+}
+// Use the normal ten-credit winner payout for the duel and flare fixtures.
+// A shuffled Dew Divers round would pay only for the three banked drops.
+function standardPayout(s) {
+  const stars=games.findIndex(g=>g.id==='stars')
+  const previous=s.lineup.indexOf(stars)
+  if (previous>=0) s.lineup[previous]=s.lineup[s.leg]
+  s.lineup[s.leg]=s.round=stars
+  s.id=games[stars].id
 }
 function move(s,nodes,steps=[1,1,1,1]) {
   s.players.forEach((p,i)=>{p.node=nodes[i]})
@@ -177,6 +187,7 @@ for (const [mode,leg] of [['flash',0],['flash',1],['orbit',0]]) {
 }
 {
   const s=room('flash')
+  standardPayout(s)
   const p=s.players[0]
   assert.equal(s.lineup.length,5)
   assert.equal(p.cores,1)
@@ -226,6 +237,7 @@ for (const [mode,leg] of [['flash',0],['flash',1],['orbit',0]]) {
 {
   const s=room()
   s.leg=3
+  standardPayout(s)
   board(s)
   assert.ok(s.circuit.flare)
   s.players[1].guard=true
@@ -346,7 +358,23 @@ for(const mode of ['orbit','chart','pairs','flash']) {
       assert.equal(s.done[s.round],false)
       played.push(s.round)
       const cores=s.players.map(p=>p.cores)
+      const fuel=s.fuel
       until(s,()=>s.phase!=='play',input)
+      assert.equal(s.fuel-fuel,s.lit[s.round]?2:0,s.id)
+      if (familyFor(s.id)==='squads') {
+        const teams=s.event.teams
+        assert.equal(teams.length,Math.floor(s.players.length/2))
+        assert.deepEqual(teams.flatMap(t=>t.seats),s.players.map((_,i)=>i))
+        for(const [index,t] of teams.entries()) {
+          const trio=index===teams.length-1 && s.players.length%2===1
+          assert.equal(t.seats.length,trio?3:2)
+          for(const seat of t.seats) {
+            const pilot=s.players[seat]
+            assert.equal(pilot.crew,index)
+            assert.equal(pilot.score,pilot.helped?t.score:0,s.id)
+          }
+        }
+      }
       assert.ok(s.players.every(p=>p.credits>=0&&p.gear.length<=3))
       assert.equal(s.done[s.round],true)
       if(n===count-1) {
@@ -372,7 +400,18 @@ for(const mode of ['orbit','chart','pairs','flash']) {
     assert.deepEqual(s.winners,champions(s))
     assert.deepEqual(JSON.parse(JSON.stringify(s)),s)
     if (mode==='chart') assert.equal(s.circuit.awards[0].stat,'miles')
-    if (mode==='pairs') assert.equal(standings(s).length,s.players.length/2)
+    if (mode==='pairs') {
+      const pairs=standings(s)
+      assert.equal(pairs.length,s.players.length/2)
+      for(const pair of pairs) {
+        const [a,b]=pair.seats
+        assert.equal(a%2,0)
+        assert.equal(b,a+1)
+        for(const stat of ['cores','credits','points']) {
+          assert.equal(pair[stat],s.players[a][stat]+s.players[b][stat])
+        }
+      }
+    }
   }
 }
 console.log('Solar Circuit purchases, paths, challenge, gear, votes, duels and awards passed for 1–8 humans across all full tours and five-turn Flash')

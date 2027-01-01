@@ -105,6 +105,60 @@ function advance(s, frames, inputs = []) {
   assert.ok(b.missed)
 }
 
+// Taps on the last frame belong to the prompt that is still on screen.
+{
+  const s = game('forge')
+  const [a, b] = s.players
+  advance(s, 60)
+  advance(s, 1, [choose(a.part)])
+  advance(s, 43)
+  assert.match(cue(s, 1, false), /^Build (Panel|Coil)$/)
+  advance(s, 1, [{}, choose(b.part)])
+  assert.deepEqual([a.score, b.score], [1, 1], 'tick 105 completes the visible build')
+  assert.equal(s.event.wave, 1)
+  assert.equal(b.role, 'Supply')
+  assert.ok(b.ready && !b.hit && !b.missed, 'the next order is untouched')
+  advance(s, 1, [{}, choose(b.part)])
+  assert.ok(b.hit && a.ready, 'a fresh tap supplies the next order')
+}
+
+{
+  const s = game('duet')
+  const [a, b] = s.players
+  advance(s, 55)
+  assert.ok(a.ready)
+  advance(s, 1, [tap])
+  advance(s, 59)
+  assert.ok(b.ready)
+  advance(s, 1, [{}, tap])
+  assert.deepEqual([a.score, b.score], [1, 1], 'last lit frame counts on both beats')
+  advance(s, 3)
+  advance(s, 1, [tap, tap])
+  assert.equal(s.event.wave, 1)
+  assert.ok(!a.missed && !b.missed && !a.hit && !b.hit, 'old taps cannot miss the next beat')
+}
+
+{
+  const s = game('bridge')
+  advance(s, 119)
+  for (const i of [0, 1]) Object.assign(s.players[i], s.event.pads[i])
+  advance(s, 1, [tap, tap])
+  assert.equal(s.event.total, 1, 'last frame still links the visible switches')
+  assert.ok(s.event.pads.every(pad => !pad.lit))
+}
+
+{
+  const s = game('rescue')
+  advance(s, 107)
+  const { x, z } = s.event.threats[0]
+  for (const i of [0, 1]) Object.assign(s.players[i], { x, z })
+  advance(s, 1, [tap, tap])
+  assert.equal(s.event.total, 1, 'last visible shot still defends the pod')
+  advance(s, 11)
+  advance(s, 1, [tap, tap])
+  assert.ok(s.event.wave === 1 && s.event.threats.every(t => !t.hits.length))
+}
+
 function drive(s, p, i, frame) {
   const e = s.event
   if (s.id === 'duet') return p.ready && e.progress >= .48 ? tap : {}

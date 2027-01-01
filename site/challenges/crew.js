@@ -240,23 +240,10 @@ function assemble(s) {
 
 export function step(s, inputs, dt, random = seeded) {
   const e = s.event
-  const elapsed = 14 - s.remaining
-  const interval = s.id === 'forge' ? 1.75 : 2
-  const wave = Math.min(14 / interval - 1, Math.floor(elapsed / interval + 1e-8))
-  if (wave !== e.wave) startWave(s, wave, random)
-  e.progress = Math.max(0, elapsed / interval - wave)
-  if (s.id === 'rescue') approachPod(e, elapsed, dt)
-  if (s.id === 'duet') {
-    e.reply = e.progress >= .5
-    e.progress = e.progress * 2 - Number(e.reply)
-  }
+  // Resolve taps against the displayed job, beat or target. Only advance
+  // the clock and swap roles after every pilot has used the same prompt.
   s.players.forEach((p, i) => {
     for (const key of ['cooldown', 'stun', 'shield', 'pulse']) p[key] = Math.max(0, p[key] - dt)
-    if (s.id === 'duet') {
-      const active = e.reply === (p.role === 'Reply')
-      if (!p.hit && active && e.progress > .92) p.missed = true
-      p.ready = !p.hit && !p.missed && active && e.progress >= .24
-    }
     const input = i < s.humans ? inputs[i] || {} : bot(s, p, i, dt)
     if (s.id === 'duet') {
       if (!p.hit && !p.missed && input.action) attempt(p, p.ready)
@@ -273,6 +260,22 @@ export function step(s, inputs, dt, random = seeded) {
   if (s.id === 'forge') assemble(s)
   else if (s.id === 'rescue') defend(s)
   else join(s)
+
+  const elapsed = 14 - s.remaining
+  const interval = s.id === 'forge' ? 1.75 : 2
+  const wave = Math.min(14 / interval - 1, Math.floor(elapsed / interval + 1e-8))
+  e.progress = Math.min(1, Math.max(0, elapsed / interval - e.wave))
+  if (s.id === 'rescue') approachPod(e, elapsed, dt)
+  if (wave !== e.wave) return startWave(s, wave, random)
+  if (s.id === 'duet') {
+    e.reply = e.progress >= .5
+    e.progress = e.progress * 2 - Number(e.reply)
+    for (const p of s.players) {
+      const active = e.reply === (p.role === 'Reply')
+      if (!p.hit && active && e.progress > .92) p.missed = true
+      p.ready = !p.hit && !p.missed && active && e.progress >= .24
+    }
+  }
 }
 
 export function cue(s, seat, shared) {

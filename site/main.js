@@ -24,6 +24,13 @@ const tick = 1 / 60
 const active = () => party && party.phase !== 'final'
 export const getParty = () => structuredClone(party)
 
+// Only timed challenges have multiple independent questions in one minigame.
+function challengeTurn() {
+  if (party.phase !== 'play') return
+  const turn = party.event?.wave ?? party.event?.round
+  if (turn != null) return party.id + ':' + turn
+}
+
 const practice = mountPractice({
   start(round) {
     enableSound()
@@ -175,8 +182,11 @@ function connect(code = '') {
         if (!sender || !remote) return
         remote.x = axis(message.x)
         remote.z = axis(message.z)
-        if (message.action === true) press('action', -1, sender)
-        else if (message.alt === true) press('alt', -1, sender)
+        // Movement and releases remain valid even if the associated tap arrived late.
+        if (message.turn === challengeTurn()) {
+          if (message.action === true) press('action', -1, sender)
+          else if (message.alt === true) press('alt', -1, sender)
+        }
         if ([0, 1].includes(message.choice)) remote.choice = message.choice
       } else if (party && !active()) {
         if (!seat && message.type === 'again') requestRematch(sender)
@@ -570,7 +580,12 @@ function update() {
       if (party.phase !== 'play') pending[i].length = 0
       if (pending[i].length) inputs[i][pending[i].shift()] = true
     }
+    const turn = challengeTurn()
     stepParty(party, inputs, tick)
+    // The remaining taps in every queue were pressed before this tick.
+    if (turn !== challengeTurn()) {
+      for (const queue of pending) queue.length = 0
+    }
     for (const input of inputs) {
       input.action = input.alt = false
       input.choice = -1
@@ -609,6 +624,8 @@ function move(x, z, index = seat) {
 
 function press(key, choice = -1, index = seat) {
   if (!active()) return
+  // An early Build tap must not count if the part arrives while it is in flight.
+  if (party.phase === 'play' && party.id === 'forge' && !party.players[index].ready) return
   const local = inputs[index]
   // Preserve the order of short taps arriving together between host ticks.
   if (!seat && party.phase === 'play' && key !== 'choice') {
@@ -617,7 +634,7 @@ function press(key, choice = -1, index = seat) {
   }
   local[key] = key === 'choice' ? choice : true
   if (seat) {
-    room.send({ type: 'input', ...local })
+    room.send({ type: 'input', ...local, turn: challengeTurn() })
     local.action = local.alt = false
     local.choice = -1
   }

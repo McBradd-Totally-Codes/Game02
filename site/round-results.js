@@ -1,4 +1,4 @@
-import { role } from './challenges/index.js'
+import { familyFor, role } from './challenges/index.js'
 
 const survival = new Set(['lodestone', 'molt', 'faultline', 'knuckle', 'gimbal', 'vane'])
 const duelRival = (s, seat) => s.players[seat ^ 1] ?? s.event.rival
@@ -25,7 +25,22 @@ export function jobLabel(s, seat) {
 // Describe the objective even when no eligible pilot earned points.
 export function roundDetail(s) {
   const e = s.event
+  if (familyFor(s.id) === 'runways') {
+    const count = s.players.filter(p => p.finish).length
+    return count ? count + '/' + s.players.length + ' finished' : 'No finish'
+  }
   switch (s.id) {
+    case 'hatrack': return 'Most collars · ' + best(s)
+    case 'sunspool': return 'Most turns · ' + best(s)
+    case 'nectar': return 'Most delivered · ' + best(s)
+    case 'draft': return 'Most fins · ' + best(s)
+    case 'porters':
+    case 'irisrain': return s.players.filter(p => p.score).length + '/' + s.players.length + ' survived'
+    case 'fanfold': return e.falls + (e.falls === 1 ? ' seam fall' : ' seam falls')
+    case 'softstop': {
+      const gap = Math.min(...s.players.map(p => p.mm || Infinity))
+      return Number.isFinite(gap) ? 'Closest · ' + gap + ' mm' : 'No safe stop'
+    }
     case 'corkscrew': return 'Best spin · ' + best(s) * 90 + '°'
     case 'bellows': return e.winner === 'held' ? 'Both stops held' :
       e.winner === 'solo' ? 'Operator broke through' : 'Crew broke through'
@@ -61,9 +76,19 @@ export function roundDetail(s) {
 // Describe the pilot's own result independently of the round or VIP winner.
 export function pilotResult(s, seat) {
   const p = s.players[seat]
+  if (familyFor(s.id) === 'runways') return p.finish ?
+    (p.score === 6 ? 'First · ' : '') + (p.finish / 60).toFixed(2) + ' s' : 'No finish'
   const help = p.helped ? 'Helped' : 'No help'
   if (survival.has(s.id)) return p.out ? (p.score ? 'Last fall' : 'Out') : p.score ? 'Survived' : 'No win'
   switch (s.id) {
+    case 'hatrack': return p.stack + (p.stack === 1 ? ' collar' : ' collars')
+    case 'sunspool': return p.score + (p.score === 1 ? ' turn' : ' turns')
+    case 'nectar': return p.score + ' delivered'
+    case 'draft': return (p.captured ? 'Kept' : jobLabel(s, seat)) + ' · ' + p.score + (p.score === 1 ? ' fin' : ' fins')
+    case 'porters':
+    case 'irisrain': return p.score ? 'Survived' : p.out ? 'Out' : 'No win'
+    case 'fanfold': return jobLabel(s, seat) + ' · ' + (p.score ? 'Won' : p.out ? 'Out' : 'No win')
+    case 'softstop': return p.mm ? p.mm + ' mm' : p.hit ? 'Hit' : 'No stop'
     case 'corkscrew': return p.turns * 90 + '°'
     case 'bellows': return jobLabel(s, seat) + ' · ' + p.strokes + (p.strokes === 1 ? ' pump' : ' pumps')
     case 'pumice': return p.score + ' dm'
@@ -140,7 +165,12 @@ export function roundTitle(s, pilots, seat, shared) {
     if (tied) return 'Shared VIP!'
     return mine ? 'You’re VIP!' : pilots[first] + ' is VIP!'
   }
-  if (!winners.length) return 'No score'
+  if (familyFor(s.id) === 'runways') {
+    if (!winners.length) return 'No finish'
+    return tied ? 'First place tie!' : mine ? 'You’re first!' : pilots[first] + ' is first!'
+  }
+  if (!winners.length) return s.id === 'softstop' ? 'No safe stop' : 'No score'
+  if (s.id === 'fanfold') return first === s.event.solo ? 'Operator wins!' : 'Runners win!'
   if (s.id === 'bellows') return s.event.winner === 'held' ? 'Both sides held!' :
     s.event.winner === 'solo' ? 'Operator wins!' : 'Crew wins!'
   if (s.id === 'dimple') {
@@ -148,7 +178,7 @@ export function roundTitle(s, pilots, seat, shared) {
     if (tied) return winners.length + ' pilots scored!'
     return (mine ? 'You' : pilots[first]) + ' won a duel!'
   }
-  if (['scarline', 'geode', 'drumfoot'].includes(s.id)) {
+  if (['scarline', 'geode', 'drumfoot', 'porters', 'irisrain'].includes(s.id)) {
     return tied ? winners.length + ' pilots survived!' : (mine ? 'You' : pilots[first]) + ' survived!'
   }
   if (s.id === 'tessera' && s.event.first == null) return tied ? 'Most fitted tied!' : 'Most fitted · ' + (mine ? 'You' : pilots[first])

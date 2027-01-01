@@ -25,11 +25,14 @@ import * as lifelines from './lifelines.js'
 import * as rimworks from './rimworks.js'
 import * as prospectors from './prospectors.js'
 import * as hollows from './hollows.js'
+import * as runways from './runways.js'
+import * as forage from './forage.js'
+import * as squalls from './squalls.js'
 
 const families = {
   brain, flight, crew, clash, survival, sport, puzzle, rescue, tactics, racing,
   partners, showdown, instinct, fieldwork, finals, squads, tremors, trials, outposts,
-  shipyard, pursuit, lifelines, rimworks, prospectors, hollows
+  shipyard, pursuit, lifelines, rimworks, prospectors, hollows, runways, forage, squalls
 }
 const byId = new Map()
 export const challengeGames = []
@@ -45,7 +48,11 @@ export const familyFor = id => byId.get(id)
 // Map previews have no event yet. Only override catalog controls once a
 // job has been assigned, and always read the current owner after handoffs.
 const activeFamily = s => s.event && families[familyFor(s.id)]
-export const hasJobs = id => familyFor(id) === 'rimworks' ? id === 'bellows' : !!families[familyFor(id)]?.swapJobs
+const soloJobs = { rimworks: 'bellows', forage: 'draft', squalls: 'fanfold' }
+export const hasJobs = id => {
+  const family = familyFor(id)
+  return soloJobs[family] ? soloJobs[family] === id : !!families[family]?.swapJobs
+}
 export const role = (s, seat) => activeFamily(s)?.role?.(s, seat) ?? ''
 export const controlsFor = (s, seat) => activeFamily(s)?.controlsFor?.(s, seat) ?? null
 export const actionWave = (s, seat) => activeFamily(s)?.actionWave?.(s, seat) ?? null

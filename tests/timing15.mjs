@@ -10,6 +10,9 @@ import * as lifelines from '../site/challenges/lifelines.js'
 import * as rimworks from '../site/challenges/rimworks.js'
 import * as prospectors from '../site/challenges/prospectors.js'
 import * as hollows from '../site/challenges/hollows.js'
+import * as runways from '../site/challenges/runways.js'
+import * as forage from '../site/challenges/forage.js'
+import * as squalls from '../site/challenges/squalls.js'
 import * as trials from '../site/challenges/trials.js'
 import * as tremors from '../site/challenges/tremors.js'
 import * as outposts from '../site/challenges/outposts.js'
@@ -443,7 +446,7 @@ for (const id of ['knuckle', 'faultline', 'gimbal']) {
 // Exercise the release registry and the ready → play → final transitions.
 // All pre-existing games keep their inputs and unmodified event state.
 const timing = createTiming()
-const timedIds = new Set([trials, tremors, outposts, shipyard, pursuit, lifelines, rimworks, prospectors, hollows]
+const timedIds = new Set([trials, tremors, outposts, shipyard, pursuit, lifelines, rimworks, prospectors, hollows, runways, forage, squalls]
   .flatMap(f => f.games.map(g => g.id)))
 for (const { id } of games) {
   const s = createPractice(id, 2)

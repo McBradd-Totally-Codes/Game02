@@ -38,7 +38,8 @@ export function motionHint(game, device) {
 
 export const newFork = p => p.fork >= 0 && !p.fans.some(f => f.fork === p.fork)
 export const craterGame = id => ['rimworks', 'prospectors', 'hollows'].includes(familyFor(id))
-export const requiresNeutral = game => !!game.jobs || craterGame(game.id)
+export const orchardGame = id => ['runways', 'forage', 'squalls'].includes(familyFor(id))
+export const requiresNeutral = game => !!game.jobs || craterGame(game.id) || orchardGame(game.id)
 
 // The wire still accepts valid earlier responses during transit. Apply
 // these local limits only to the view actually displayed to this pilot.
@@ -71,7 +72,7 @@ export function craterTap(s, i) {
 // pilot sees only the controls for their current job or tool.
 export function pilotGame(game, s, seat) {
   if (!s.event) return game
-  if (craterGame(s.id) && watching(s, s.players[seat])) {
+  if (craterGame(s.id) && watching(s, s.players[seat]) || s.id === 'softstop' && s.players[seat].locked) {
     return { ...game, control: 'watch', action: '', job: role(s, seat) }
   }
   if (s.id === 'choir') {
@@ -87,6 +88,7 @@ export function pilotGame(game, s, seat) {
 // change tools mid-round, so these describe only the two starting jobs.
 export function jobActions(game) {
   return ({
+    draft: ['Steer', 'Steer'], fanfold: ['Steer', 'Hop'],
     bellows: ['Push right', 'Push left'],
     chime: ['Cast', 'Tune'], parcelwing: ['Send', 'Stamp'],
     wake: ['Steer', 'Vent'], glimmer: ['Close', 'Steer'], reefway: ['Surge', 'Steer'],
@@ -100,6 +102,7 @@ export function jobBindings(game, move, primary) {
 }
 
 function preview(game, move, primary) {
+  if (game.id === 'draft') return move + '\nOperator · Sideways / Gatherer · Free'
   const actions = jobActions(game)
   return jobBindings(game, move, primary) + '\n' +
     game.jobs.map((job, i) => job + ' · ' + actions[i]).join(' / ')
@@ -121,7 +124,7 @@ export function sharedPrompt(game, index, event) {
     !event && game.id === 'choir' ? 'Listen/Open' : actionLabel(game, event, index)
   const second = game.control === 'echo' ? 'Moon' : game.secondary
   if (game.control === 'watch') return 'Watch'
-  if ((game.jobs || craterGame(game.id)) && first) return (game.control === 'move' ? move + '\n' : '') + first + ' · ' + primary
+  if (requiresNeutral(game) && first) return (game.control === 'move' ? move + '\n' : '') + first + ' · ' + primary
   if (game.id === 'snore' || game.control === 'move' && [
     'choir', 'dewdrop', 'luggage', 'lodestone', 'molt', 'snail', 'ember', 'copper',
     'knuckle', 'caliper', 'spritz', 'gondola', 'tiller', 'warren'
@@ -411,9 +414,8 @@ export function createControls({ state, shared, move, press: sendPress, confirmR
       lastMouse = { x: event.clientX, y: event.clientY }
       use('mouse')
       pointMouse(event)
-      // Vane reads changes of direction, including a flick and release
-      // between frames. Its pointer origin stays fixed at screen center.
-      if (state()?.id === 'vane') aimMouse()
+      // These games read a flick and release even between two frames.
+      if (state()?.id === 'vane' || state()?.id === 'barkecho') aimMouse()
     } else if (stick?.id === event.pointerId) {
       const dx = event.clientX - stick.x, dz = event.clientY - stick.y
       const distance = Math.hypot(dx, dz)

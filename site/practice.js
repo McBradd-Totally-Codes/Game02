@@ -32,6 +32,9 @@ const groups = {
   rimworks: ['Rimworks', 'M1 21 8 8h8l7 13ZM10 10l-2 6 4-2 4 2-2-6ZM6 2l4 4H7L3 2ZM11 1h2v5h-2ZM15 6l3-4h3l-4 4Z'],
   prospectors: ['Prospectors', 'M7 2h10l6 7L12 22 1 9ZM5 8h4l2-4H8ZM13 4l2 4h4l-3-4ZM5 10l6 8-2-8ZM15 10l-2 8 6-8Z'],
   hollows: ['Hollows', 'M1 21V11L7 3h10l6 8v10h-5v-9l-3-4-2 6-3-5-4 5v7Z'],
+  runways: ['Runways', 'M2 22 9 2h2L6 22ZM13 2h2l7 20h-4ZM11 5h2v3h-2ZM11 11h2v4h-2ZM11 18h2v4h-2Z'],
+  forage: ['Forage', 'M12 9C6 10 4 6 4 2Q11 2 12 7Q13 2 20 2Q20 9 13 9V11C24 6 21 22 14 22H10C3 22 0 6 11 11V9Z'],
+  squalls: ['Squalls', 'M2 6H12a2 2 0 1 0-2-2H7a5 5 0 1 1 5 5H2ZM2 11H18a2 2 0 1 1-2 2H2ZM2 15H11a4 4 0 1 1-4 4h2a2 2 0 1 0 2-2H2Z'],
   classic: ['Classics', 'M12 1l3.5 7 7.5 1-5.5 5.5 1.5 8L12 19l-7 3.5 1.5-8L1 9l7.5-1Z']
 }
 
@@ -63,7 +66,7 @@ export function ruleFor(game) {
 }
 
 function jobPreview(game, device) {
-  const actions = jobActions(game)
+  const actions = game.id === 'draft' ? ['Sideways', 'Free'] : jobActions(game)
   const keys = jobBindings(game, motionHint(game, device), bindings[device][1])
   const helmet = `<svg aria-hidden="true" viewBox="0 0 24 24">
     <path fill="currentColor" d="M2 13a10 10 0 0 1 20 0v5l-5 4H7l-5-4Z"/>

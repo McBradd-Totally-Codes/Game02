@@ -10,6 +10,8 @@ import { lessons as objectives } from './lessons/objectives.js'
 import { lessons as weather } from './lessons/weather.js'
 import { lessons as docks } from './lessons/docks.js'
 import { lessons as crater } from './lessons/crater.js'
+import { lessons as orchard } from './lessons/orchard.js'
+import { art as orchardArt } from './lessons/art-orchard.js'
 import { art as classicArt } from './lessons/art-classic.js'
 import { art as firstArt } from './lessons/art-first.js'
 import { art as eventsArt } from './lessons/art-events.js'
@@ -21,10 +23,10 @@ import { art as docksArt } from './lessons/art-docks.js'
 import { art as craterArt } from './lessons/art-crater.js'
 
 export const lessons = {
-  ...classic, ...first, ...events, ...expeditions, ...partners, ...objectives, ...weather, ...docks, ...crater
+  ...classic, ...first, ...events, ...expeditions, ...partners, ...objectives, ...weather, ...docks, ...crater, ...orchard
 }
 export const art = {
-  ...classicArt, ...firstArt, ...eventsArt, ...expeditionsArt, ...partnersArt, ...objectivesArt, ...weatherArt, ...docksArt, ...craterArt
+  ...classicArt, ...firstArt, ...eventsArt, ...expeditionsArt, ...partnersArt, ...objectivesArt, ...weatherArt, ...docksArt, ...craterArt, ...orchardArt
 }
 
 export const practiceJobs = {
@@ -78,6 +80,7 @@ export function lessonFor(game, { party, seat = 0, job = 0, shared = party?.loca
 // Explain the tool a pilot will use, even when its button stays hidden
 // until a teammate passes, a shot loads or the next turn arrives.
 function tools(game, job) {
+  if (game.id === 'draft' && job === 'Operator') return { ...game, horizontal: true }
   if (game.id === 'spark') return { ...game, action: 'Pass when holding the spark' }
   if (!practiceJobs[game.id] || game.control === 'steer') return game
   if (game.id === 'snail') return { ...game, control: job === 'Driver' ? 'steer' : 'tap' }

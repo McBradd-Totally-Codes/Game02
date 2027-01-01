@@ -9,7 +9,7 @@
 dialog {
   width:min(94vw,40em);max-height:94dvh;padding:0 1em 1em;overscroll-behavior:contain;
   border:3px solid #76ddff;border-radius:1.3em;background:#152864;color:white;
-  font-size:clamp(16px,2.4vmin,24px);line-height:1.25
+  font-size:clamp(16px,2.4vmin,24px);line-height:1.4
 }
 dialog::backdrop {background:#090c29ca}
 dialog h2 {font-size:1.55em}
@@ -92,10 +92,16 @@ dialog button {font-size:.95em;min-height:42px}
   #party.circuitGame #finishHint {font-size:12px}
 }
 @media (max-width:545px) and (orientation:landscape) {
-  #party:has(#board:not([hidden])) #rewards {margin-top:.45em}
+  #party:has(#board:not([hidden])) #rewards {margin-top:1.4em}
   #party:has(#board:not([hidden])) #path {top:2px}
   #party:has(#board:not([hidden])) :is(#chartButton,#exit,#mute) {padding-inline:.4em}
   #board.shared .station p {font-size:13px;max-width:46vw}
+}
+@media (max-width:455px) and (orientation:landscape) {
+  #party:has(#board:not([hidden])) #brief {
+    max-width:calc(100vw - 224px);white-space:normal;text-wrap:balance
+  }
+  #party:has(#board:not([hidden])) #rewards {margin-top:.15em}
 }
 #brief[hidden] ~ #race {display:none}
 #race {display:flex;justify-content:center;gap:.45em;font-size:clamp(14px,2.1vmin,20px);margin-top:.52em}

@@ -1,23 +1,25 @@
 #practiceGuide {
   display:grid;
   place-items:center;
-  padding:var(--edge);
+  grid-template-rows:minmax(0,1fr);
+  grid-template-columns:minmax(0,1fr);
+  padding:max(var(--edge),env(safe-area-inset-top)) max(var(--edge),env(safe-area-inset-right))
+          max(var(--edge),env(safe-area-inset-bottom)) max(var(--edge),env(safe-area-inset-left));
   background:linear-gradient(#131f52ac,#0a153ae8),url('./art/moon.webp') center / cover;
   font-size:clamp(16px,2.75vmin,27px);
 }
 .practicePanel {
-  width:min(95%,42em);
-  height:min(100%,27em);
+  width:min(100%,49em);
+  height:min(100%,33em);
   display:grid;
-  grid-template-columns:minmax(12em,35%) 1fr;
-  grid-template-rows:auto minmax(0,1fr);
-  gap:1em;
+  grid-template-columns:minmax(11em,49%) minmax(0,1fr);
+  grid-template-rows:auto auto minmax(0,1fr);
+  gap:.82em;
   padding:1em;
   background:#1a3373ed;
   border:3px solid #7ddaff;
-  box-shadow:0 .45em 0 #0b1538, inset 0 0 0 4px #ffffff12;
+  box-shadow:0 .45em 0 #0b1538,inset 0 0 0 4px #ffffff12;
   border-radius:1.4em;
-  min-height:0;
 }
 .practiceHead {
   grid-column:1/-1;
@@ -27,89 +29,143 @@
 }
 .practiceHead span {
   margin-left:auto;
-  font-size:.86em;
   color:var(--cyan);
 }
 .practiceHead h2 {font-size:1.7em}
 .practiceHead button {font-size:.84em;min-height:44px}
-.practiceList {
+.practiceFilters {
+  grid-column:1/-1;
   display:grid;
-  gap:.5em;
-  grid-auto-rows:minmax(44px,2.35em);
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:.45em;
+}
+.practiceFilters button,.practiceList button {
+  font-size:.89em;
+  text-transform:none;
+  padding:.18em .4em;
+  box-shadow:inset 0 -3px #19204f30,0 3px var(--ink);
+}
+.practiceFilters button {
+  --color:#354f99;
+  min-height:max(44px,2.55em);
+  color:var(--cream);
+}
+.practiceFilters svg,#practiceFamily svg {width:1.1em;height:1.1em;fill:currentColor}
+.practiceFilters button[aria-pressed=true] {--color:var(--sun);color:var(--ink)}
+.practiceList {
+  container-type:size;
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-content:start;
+  gap:.45em;
+  grid-auto-rows:max(44px,2.45em);
   overflow:auto;
-  padding:.32em .45em .6em;
+  padding:.4em .45em .6em;
+  scroll-padding-block:.4em .6em;
   scrollbar-color:var(--cyan) #0d1c48;
   scrollbar-width:thin;
-  border-radius:.65em;
+  border-radius:.8em;
   background:#0d1c48;
   touch-action:pan-y;
 }
 .practiceList button {
   --color:#c6e8ff;
-  font-size:.92em;
-  text-transform:none;
   justify-content:flex-start;
   text-align:left;
-  padding:.18em .55em;
-  box-shadow:inset 0 -3px #19204f30,0 3px var(--ink);
+  padding-inline:.55em;
   touch-action:pan-y;
 }
-.practiceList button[aria-pressed=true] {
-  --color:var(--cyan);
-}
-.practiceList button:focus-visible {outline-offset:1px;outline-width:3px}
+.practiceList button[aria-pressed=true] {--color:var(--cyan)}
+#practiceGuide button:focus {outline-offset:1px;outline-width:3px}
 .practiceDetails {
   display:flex;
   flex-direction:column;
   justify-content:space-between;
-  gap:.8em;
-  min-height:0;
-  padding:1.2em;
-  background:linear-gradient(160deg,#234ba2,#13245a);
+  gap:.75em;
+  padding:1.15em;
+  background:linear-gradient(155deg,#234ba2,#13245a);
   border-radius:1em;
   box-shadow:inset 0 0 0 2px #7ddaff4d;
 }
-.practiceDetails h2 {font-size:1.75em;color:var(--sun);line-height:1.2}
-#practiceRules {margin:.65em 0;line-height:1.3}
+.practiceInfo {margin-block:auto}
+.practiceMeta,#practiceFamily {display:flex;align-items:center;gap:.35em}
+.practiceMeta {
+  justify-content:space-between;
+  margin-bottom:1.1em;
+  font-size:.85em;
+  color:#c6e8ff;
+}
+.practiceDetails h2 {font-size:1.75em;font-weight:400;color:var(--sun);line-height:1.1}
+#practiceRules {margin:.75em 0;line-height:1.32}
 #practiceControls {color:var(--cyan);line-height:1.25}
 #practiceStart {min-height:48px;font-size:1.22em}
-@media (min-width: 960px) and (min-height: 620px) {
-  .practicePanel {
-    width:min(97%,46em);
-    height:min(100%,31em);
-    grid-template-columns:46% 1fr;
-  }
-  .practiceList {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .practiceList button {font-size:.86em;padding-inline:.45em}
-  .practiceDetails {justify-content:space-around}
+@media (max-aspect-ratio: 6/5), (max-width: 720px) {
+  .practicePanel {grid-template-columns:36% minmax(0,1fr)}
+  .practiceList {grid-template-columns:1fr}
+  .practiceFilters button {gap:.22em;padding-inline:.15em}
 }
-@media (max-aspect-ratio: 4/5), (max-width: 550px) {
-  #practiceGuide {padding:10px}
+@media (max-aspect-ratio: 4/5), (max-width: 550px) and (min-height: 501px) {
+  #practiceGuide {--edge:10px;font-size:clamp(16px,min(3.8vw,2.7dvh),25px)}
   .practicePanel {
     width:min(100%,31em);
     height:min(100%,50em);
-    grid-template-columns:1fr;
-    grid-template-rows:auto minmax(0,1fr) auto;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto auto minmax(0,1fr) auto;
     gap:.65em;
     padding:.65em;
   }
+  .practiceFilters {grid-template-columns:repeat(3,minmax(0,1fr))}
   .practiceList {grid-template-columns:repeat(2,minmax(0,1fr));gap:.38em}
   .practiceList button {font-size:max(14px,.86em);padding-inline:.35em}
   .practiceDetails {padding:.8em}
   .practiceDetails h2 {font-size:1.4em}
+  .practiceMeta {margin-bottom:.5em}
+  #practiceRules {margin:.5em 0;line-height:1.25}
   .practiceHead {gap:.45em}
   .practiceHead h2 {font-size:1.25em}
 }
-@media (max-height: 570px) {
-  #practiceGuide {padding:8px}
-  .practicePanel {padding:.6em;gap:.6em;width:min(100%,44em)}
+@media (max-height: 615px) {
+  #practiceGuide {--edge:8px}
+  .practicePanel {padding:.6em;gap:.6em;width:min(100%,47em)}
   .practiceDetails {padding:.65em;gap:.45em}
   .practiceDetails h2 {font-size:1.32em}
+  .practiceMeta {margin-bottom:.32em}
   #practiceRules {margin:.32em 0;line-height:1.18}
   #practiceStart {font-size:1.07em;min-height:44px}
 }
-@media (max-height: 410px) and (min-width:551px) {
-  .practicePanel {grid-template-columns:12em 1fr}
-  .practiceHead button {min-height:38px}
+@media (max-height: 410px) {
+  .practicePanel {grid-template-columns:33% minmax(0,1fr)}
+  .practiceList {grid-template-columns:1fr}
+  .practiceHead button,.practiceFilters button {min-height:38px}
   .practiceDetails {padding:.6em .8em}
+}
+@media (max-height: 360px), (max-width: 550px) and (max-height: 550px) {
+  #practiceGuide {font-size:14px}
+  .practiceHead h2 {font-size:1.35em}
+  .practiceDetails {padding:.55em .7em}
+  .practiceMeta {display:none}
+  .practiceList button,.practiceFilters button {font-size:1em}
+  .practiceFilters svg {display:none}
+}
+.practiceList.shortList {
+  grid-auto-rows:minmax(44px,1fr);
+}
+@media (min-height: 720px), (min-width: 551px) and (min-height: 410px) {
+  .practiceList.shortList {grid-template-columns:1fr}
+}
+@container (min-height: 21em) and (min-width: 14em) {
+  .shortList button {
+    flex-direction:column;
+    align-items:flex-start;
+    justify-content:center;
+    gap:.2em;
+    font-size:1.05em;
+    padding-inline:.85em;
+  }
+  .shortList button::after {
+    content:attr(data-goal);
+    font-size:.78em;
+    color:#1a3373;
+    line-height:1.1;
+  }
 }

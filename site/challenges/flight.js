@@ -4,25 +4,25 @@ export const games = [
   {
     id: 'drift', title: 'Dockside Drift', goal: 'Brake on each glowing fuel pad!',
     rule: 'Your hovercraft keeps gliding. Tap Brake on the lit pad and stay still until it fills. Each refill earns one point.',
-    control: 'move', action: 'Brake', unit: 'refills', targets: [18, 16, 14, 12, 15, 18, 21, 24],
+    control: 'move', action: 'Brake', unit: 'refills', targets: [25, 21, 18, 14, 18, 21, 25, 28],
     color: 0x7bf5ff, lane: false
   },
   {
     id: 'slingshot', title: 'Parcel Pitch', goal: 'Launch ahead of the moving basket!',
     rule: 'Watch the launcher swing. Tap to send a parcel where the basket will be. Earn two points for the center or one for the edge.',
-    control: 'tap', action: 'Launch', unit: 'points', targets: [22, 20, 18, 16, 20, 24, 28, 32],
+    control: 'tap', action: 'Launch', unit: 'points', targets: [26, 25, 23, 22, 28, 33, 39, 44],
     color: 0xf8a58f, lane: true
   },
   {
     id: 'tether', title: 'Satellite Sweep', goal: 'Tow your satellite through the lit ring!',
     rule: 'Steer past the glowing ring so the satellite trailing behind you swings through it. Each ring earns one point.',
-    control: 'steer', action: '', unit: 'rings', targets: [20, 18, 16, 14, 18, 21, 25, 28],
+    control: 'steer', action: '', unit: 'rings', targets: [24, 22, 20, 18, 23, 27, 32, 36],
     color: 0x8060be, lane: false
   },
   {
     id: 'boost', title: 'Rocket Raceway', goal: 'Boost on straights. Coast into bends!',
     rule: 'Tap to speed up on the straight. Stop tapping before the bend or you’ll skid and lose speed. Each meter earns one point.',
-    control: 'tap', action: 'Boost', unit: 'meters', targets: [190, 180, 170, 160, 200, 240, 280, 320],
+    control: 'tap', action: 'Boost', unit: 'meters', targets: [177, 174, 171, 168, 210, 252, 294, 336],
     color: 0x87edc4, lane: false
   }
 ]
@@ -34,6 +34,7 @@ const aim = time => -4.5 * Math.cos(time * 2.25)
 const flight = .56
 const straight = 5.2
 const halfLap = straight + Math.PI * 2.75
+const turns = [2, 1, -2, 3, 1, -3]
 
 export function setup(s, random = seeded) {
   const count = s.players.length
@@ -49,7 +50,8 @@ export function setup(s, random = seeded) {
       Object.assign(p, { track, meters: 0, speed: 0, y: .2 })
       racePosition(s, p, seat)
     } else if (s.id === 'slingshot') {
-      Object.assign(p, { x: (seat - (count - 1) / 2) * Math.min(1.75, 6.5 / (count - 1)), z: 4.4, shot: null })
+      const spacing = Math.min(1.75, 6.5 / Math.max(1, count - 1))
+      Object.assign(p, { x: (seat - (count - 1) / 2) * spacing, z: 4.4, shot: null, award: 0 })
     } else {
       const next = Math.floor(seat * 8 / count)
       Object.assign(p, radial(next, 1.8), { next, angle: Math.PI - next * Math.PI / 4 })
@@ -107,7 +109,6 @@ function steer(s, p, input, dt) {
     if (p.charge < 1) return
     p.charge = 0
   }
-  const turns = [2, 1, -2, 3, 1, -3]
   p.next = (p.next + turns[p.score % turns.length] + 8) % 8
   p.score++
   p.shield = .32
@@ -126,8 +127,10 @@ function launch(s, p, input, dt) {
   shot.z = 3.7 - 7 * t
   shot.y = .6 + 7 * t * (1 - t)
   if (t < 1) return
-  const gap = Math.abs(shot.x - s.event.target)
+  const landing = 14 - s.remaining - (shot.age - flight)
+  const gap = Math.abs(shot.x - basket(landing))
   const points = gap <= .65 ? 2 : gap <= s.event.radius ? 1 : 0
+  p.award = points
   p.score += points
   p.shield = points ? .32 : 0
   p.stun = points ? 0 : .32
@@ -159,13 +162,13 @@ function race(s, p, seat, input, dt) {
     p.cooldown = .22
     p.shield = .18
   }
-  const floor = p.curve ? 3.2 : 0
-  p.speed = Math.max(floor, p.speed - (p.curve ? 1.2 : drag) * dt)
+  const floor = p.curve ? 4 : 0
+  p.speed = p.stun ? 1.8 : Math.max(floor, p.speed - (p.curve ? .5 : drag) * dt)
   p.meters += p.speed * dt
   p.score = Math.floor(p.meters)
   racePosition(s, p, seat)
   if (p.curve && p.speed > s.event.limit) {
-    p.speed = 1
+    p.speed = 1.8
     p.stun = .98
     p.shield = 0
   }
@@ -194,11 +197,6 @@ function bot(s, p, dt, random) {
 }
 
 export function step(s, inputs, dt, random = seeded) {
-  if (s.id === 'slingshot') {
-    const time = 14 - s.remaining
-    s.event.aim = aim(time)
-    s.event.target = basket(time)
-  }
   s.players.forEach((p, seat) => {
     for (const key of ['cooldown', 'shield', 'stun']) p[key] = Math.max(0, p[key] - dt)
     const input = seat < s.humans ? inputs[seat] || {} : bot(s, p, dt, random)
@@ -206,6 +204,12 @@ export function step(s, inputs, dt, random = seeded) {
     else if (s.id === 'slingshot') launch(s, p, input, dt)
     else steer(s, p, input, dt)
   })
+  // Launch along the line the player saw before advancing the launcher.
+  if (s.id === 'slingshot') {
+    const time = 14 - s.remaining
+    s.event.aim = aim(time)
+    s.event.target = basket(time)
+  }
 }
 
 export function cue(s, seat, shared) {
@@ -215,7 +219,7 @@ export function cue(s, seat, shared) {
     if (p.charge) return 'Refueling…'
     return distance(p, s.event.pads[p.next]) <= s.event.radius ? 'Brake here!' : 'Glide to the lit pad'
   }
-  if (s.id === 'tether') return 'Pull your satellite through'
+  if (s.id === 'tether') return 'Tow through the ring'
   if (s.id === 'slingshot') return 'Aim ahead of the basket'
   const signal = pilot => pilot.stun ? 'Skid!' : pilot.warning ? 'Coast' : 'Boost'
   return shared ? 'P1 ' + signal(s.players[0]) + ' · P2 ' + signal(s.players[1]) : signal(p)

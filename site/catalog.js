@@ -1,4 +1,5 @@
 import { extraGames } from './extras.js'
+import { challengeGames } from './challenges/index.js'
 
 // Team targets are ordered by the number of humans, from one to eight.
 const stars = {
@@ -48,5 +49,6 @@ export const games = [
     id: 'draw', title: 'Star Sketch', goal: 'Steer to each point to draw a star!',
     action: '', control: 'steer', unit: 'points', targets: [67, 55, 42, 32, 40, 48, 56, 64]
   },
-  ...extraGames
+  ...extraGames,
+  ...challengeGames
 ]

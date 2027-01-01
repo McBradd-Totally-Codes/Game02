@@ -41,7 +41,7 @@ function reset(s) {
     spawn(p, i, 3.3, s.players.length)
     Object.assign(p, { score: 0, wait: 0, target: -1, pass: false, shield: 0 })
   })
-  if (!['stars', 'laser', 'bumper'].includes(s.id)) setupEvent(s)
+  if (!['stars', 'laser', 'bumper'].includes(s.id)) setupEvent(s, random)
   if (s.id === 'stars') for (let i = 0; i < 8; i++) scatter(s)
 }
 
@@ -49,7 +49,7 @@ function beginLeg(s) {
   // Snapshots are sent to every guest. Don't carry past courses, answers or
   // effects into the next game. Keep the last scores until its countdown.
   if (s.leg) {
-    for (const key of ['stars', 'fish', 'gates', 'outline', 'zones', 'cells', 'docks', 'code', 'pads']) {
+    for (const key of ['stars', 'fish', 'gates', 'outline', 'zones', 'cells', 'docks', 'code', 'pads', 'event']) {
       delete s[key]
     }
     s.players = s.players.map(({ points, node, laps, bonus, badge, score }) =>

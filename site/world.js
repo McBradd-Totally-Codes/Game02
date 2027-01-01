@@ -4,7 +4,13 @@ import { games } from './catalog.js'
 import { nodes, drops } from './planet.js'
 import { laneWidth, goalRadius } from './events.js'
 import { extraProps } from './extra-world.js'
+import { challengeGames, familyFor } from './challenges/index.js'
+import { props as brain } from './challenges/brain-world.js'
+import { props as flight } from './challenges/flight-world.js'
+import { props as crew } from './challenges/crew-world.js'
+import { props as clash } from './challenges/clash-world.js'
 
+const challengeProps = { brain, flight, crew, clash }
 const worlds = new WeakMap()
 const viewport = new T.Vector3()
 const tau = Math.PI * 2
@@ -15,6 +21,10 @@ const arenaColors={
   fishing:0x7fffe7, tag:0xffacfc, runner:0xffb498, dance:0x9036c4, draw:0x574d96,
   laser:0xffc3ff, bumper:0xff9bb4, shelter:0xff9089, meteors:0x664aa0,
   precision:0x9973f8, echo:0x4c8fc4, relay:0x83f6eb, turf:0x8782b1
+}
+for (const game of challengeGames) {
+  if (game.lane) laneGames.add(game.id)
+  if (game.color !== undefined) arenaColors[game.id] = game.color
 }
 const satin = new T.MeshStandardMaterial({vertexColors:true,roughness:.48})
 const glow = new T.MeshBasicMaterial({vertexColors:true})
@@ -397,14 +407,18 @@ export function drawWorld(canvas,state,localIndex=0) {
   beam.rotation.y=-state.beam
   for(const {marker,beacon} of pointers) marker.visible=beacon.visible=false
   const inLane=laneGames.has(id)
-  const scale=inLane?Math.min(1,laneWidth(count)*.69):count>6?.89:1
+  // Keep the sleds inside their lanes and their markers above the raised track.
+  const racing=id==='boost'
+  const footprint=racing?(count>6?.52:count>4?.62:.78):1
+  const scale=racing?footprint:inLane?Math.min(1,laneWidth(count)*.69):count>6?.89:1
+  const ground=racing?.09:0
   players.forEach(({rig,root,body,head,limbs,badge,shadow,fx},i)=>{
     rig.visible=i<count
     if(!rig.visible)return
     root.scale.setScalar(scale)
     const p=state.players[i]
     badge.visible=!!p.badge
-    fx(p,t,id==='bumper'||id==='tag'?2:0)
+    fx(p,t,id)
     const run=Math.min(1,Math.hypot(p.vx,p.vz)/3)
     const wave=Math.sin(t*16+i)*run
     root.position.set(p.x,p.y,p.z)
@@ -439,12 +453,13 @@ export function drawWorld(canvas,state,localIndex=0) {
       }
     }
     shadow.visible=!p.out
-    shadow.position.set(p.x,.024,p.z)
-    shadow.scale.setScalar(Math.max(.47,1-p.y*.22))
+    shadow.position.set(p.x,ground+.024,p.z)
+    shadow.scale.setScalar(footprint*Math.max(.47,1-p.y*.22))
     if (state.local ? i<2 : i===localIndex) {
       const {marker,beacon}=pointers[state.local?i+1:0]
       beacon.visible=!p.out
-      beacon.position.set(p.x,0,p.z)
+      beacon.position.set(p.x,ground,p.z)
+      beacon.scale.set(footprint,1,footprint)
       marker.visible=!p.out
       const size=Math.max(21/unit,Math.min(.87,46/unit))
       let y=p.y+2.12*scale, z=p.z-.18
@@ -552,14 +567,20 @@ function playerFX(scene,i) {
     }
   },glow)
   const shield=build(scene,({ring})=>ring(hue[i],0,.07,0,.61,.052),glow)
-  let last=0,start=-1
-  return (p,t,round)=>{
+  let last=0,start=-1,game
+  return (p,t,id)=>{
+    if(game!==id||!p.score){
+      game=id
+      last=0
+      start=-1
+    }
     trail.visible=!!p.dash
     trail.position.set(p.x,p.y,p.z)
     trail.rotation.y=p.angle
-    shield.visible=!!p.shield && round===2 && !p.out
+    shield.visible=!!p.shield && (id==='bumper'||id==='tag') && !p.out
     shield.position.set(p.x,0,p.z)
-    if(p.score>last) {
+    // Raceway scores every meter. Its thrusters already signal each boost.
+    if(id!=='boost' && p.score>last) {
       start=t
       burst.position.set(p.x,p.y+.7,p.z)
     }
@@ -1097,7 +1118,8 @@ function missionProps(root,id,seats){
     }
   }
   if(id==='motor'||id==='draw')return course(root,id,seats)
-  return extraProps(root,id,seats,{T,build,group,marker,hue,dark,white,glow,tau})
+  const props=challengeProps[familyFor(id)]??extraProps
+  return props(root,id,seats,{T,build,group,marker,placeLabel,hue,dark,white,glow,tau})
 }
 
 function course(root,id,seats){

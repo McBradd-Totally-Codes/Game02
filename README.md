@@ -1,6 +1,6 @@
 # Chibinauts! Party Patrol
 
-[Play](https://mcbradd-totally-codes.github.io/Game02/) · [Sprint 07](https://github.com/McBradd-Totally-Codes/Game02/milestone/7) · [Backlog](https://github.com/McBradd-Totally-Codes/Game02/issues)
+[Play](https://mcbradd-totally-codes.github.io/Game02/) · [Sprint 09](https://github.com/McBradd-Totally-Codes/Game02/milestone/9) · [Backlog](https://github.com/McBradd-Totally-Codes/Game02/issues)
 
 Explore one planet with up to eight people. Roll your own die, choose a path at each fork and play a different minigame after every turn. Work together to fuel the rocket while racing for Mission VIP.
 
@@ -8,11 +8,11 @@ Explore one planet with up to eight people. Roll your own die, choose a path at 
 - **Same device** lets two people share one keyboard. Bots play the other two characters.
 - **Host** an online room and share its four-letter code with up to seven friends. Each friend chooses **Join** on their own device and enters the code. The host can press **Start** once the first guest joins. Wait for everyone you invited before starting because the room locks when the mission begins.
 
-Bots bring smaller groups up to four characters. Cat, Rabbit, Fox and Bear make up the first four seats. Frog, Panda, Wolf and Koala join as players five through eight arrive. After all 17 games, everyone can choose **Rematch** to play again in the same room. If someone leaves during a mission, host a new room.
+Bots bring smaller groups up to four characters. Cat, Rabbit, Fox and Bear make up the first four seats. Frog, Panda, Wolf and Koala join as players five through eight arrive. After all 33 games, everyone can choose **Rematch** to play again in the same room. If someone leaves during a mission, host a new room.
 
 ## Practice
 
-Choose **Practice** from the main menu and select any minigame to see its rules, scoring and controls. Choose **Play** for a 14-second round against three bots. Practice skips the board and keeps scores separate from your voyage. After the round, choose **Replay** to try again or **Practice** to return to the guide.
+Choose **Practice** from the main menu. Browse all 33 minigames in the grid or filter by **Brain**, **Flight**, **Crew**, **Clash** or **Classics**. Select a game to see its rules, scoring and controls. Choose **Play** for a 14-second round against three bots. Practice skips the board and keeps scores separate from your voyage. After the round, choose **Replay** to try again or **Practice** to return to the guide.
 
 ## How to play
 
@@ -26,7 +26,7 @@ Use the controls shown on screen. In solo, practice and online play, the hints f
 | Same device P1 (Cat) | A / B or 1 / 2 | Space | WASD | Space | F |
 | Same device P2 (Rabbit) | 8 / 9 | Enter | Arrows | Enter | Shift |
 | Mouse | Click a route | Click Roll | Point to move or steer | Left click | Right click |
-| Touch | Tap a route | Tap Roll | Drag on the left | Right button | Left button |
+| Touch | Tap a route | Tap Roll | Drag on the left | Right button (left in choice games) | Left button (right in choice games) |
 | Gamepad | A / B | A | Left stick or D-pad | A | B |
 
 On a keyboard, use the arrows or Tab to navigate menus, Enter to select and Esc to go back. On a gamepad, use the left stick or D-pad, A to select and B to go back. To enter a room code with a gamepad, move up or down to change a letter, left or right to move between letters and press A to join.
@@ -37,7 +37,7 @@ Solo and shared-keyboard games wait for your board decisions. Online, the game p
 
 ### Launch the rocket
 
-By the end of turn 17, get at least one pilot to the rocket and fill the team tank. The crew needs 31 fuel for one to four human players, plus three per extra person. Reach each minigame's team target for two fuel.
+By the end of turn 33, get at least one pilot to the rocket and fill the team tank. The crew needs 60 fuel for one to four human players, plus six per extra person. Reach each minigame's team target for two fuel.
 
 - Land on a **lightning bolt** for one fuel.
 - Land on a **star** for one VIP point. The first pilot to reach that star as a final landing this turn claims it. Higher initiative breaks simultaneous arrivals. Equal rolls use rotating seat priority.
@@ -46,7 +46,17 @@ By the end of turn 17, get at least one pilot to the rocket and fill the team ta
 
 ### Win Mission VIP
 
-All 17 minigames appear once in shuffled order. Each lasts 14 seconds. You earn one VIP point for every rival you outscore. Tied players get the same points. Everyone tied for the highest positive score gets an extra step on the next roll. The highest total across the board and minigames earns Mission VIP. Tied leaders share the award and wear a badge on the next voyage.
+All 33 minigames appear once in shuffled order. Each lasts 14 seconds. You earn one VIP point for every rival you outscore. Tied players get the same points. Everyone tied for the highest positive score gets an extra step on the next roll. The highest total across the board and minigames earns Mission VIP. Tied leaders share the award and wear a badge on the next voyage.
+
+Use the primary action for the first option and the alternate action for the second. On touchscreens, the four choice games put the first option on the left. Echo Code puts Sun on the right and Moon on the left.
+
+| Minigame | Primary | Alternate |
+| --- | --- | --- |
+| Echo Code | Sun | Moon |
+| Nova Count | Lower | Higher |
+| Signal Bloom | Up | Down |
+| Satellite Forge | Panel | Coil |
+| Split Signal | Bolt | Leaf |
 
 Follow the prompts to alternate actions in Balloon Blast and Moon Groove. In Echo Code, the same symbol can appear twice in a row. Orbit Rally and Star Sketch move automatically. Steer toward the highlighted target. On a shared keyboard, cyan marks Cat's next target, coral marks Rabbit's and gold means both are aiming for the same spot.
 
@@ -56,9 +66,9 @@ Follow the prompts to alternate actions in Balloon Blast and Moon Groove. In Ech
 - **Laser Leap** awards one point per successful jump over the sweeping beam. A hit briefly stuns you.
 - **Bumper Bash** awards one point per rival you knock off the shrinking platform. Falling on your own costs one point, down to zero. You respawn after a short delay. Score one knockout as a team.
 - **Reef Rush** lets you swim up to a fish and tap to catch it.
-- **Signal Sprint** rewards quick taps under a green signal. Stop on red to avoid a penalty.
+- **Signal Sprint** rewards quick taps under a green signal. Tapping on red briefly freezes you.
 - **Balloon Blast** rewards alternating taps. Inflate the biggest balloon.
-- **Comet Tag** lets the chasing player tag a nearby rival with a tap. The tagged player becomes the chaser.
+- **Comet Tag** lets the chasing player tag a nearby rival with a tap. The tagged player becomes the chaser. If nobody tags, the role passes automatically.
 - **Hurdle Hop** gives each pilot a lane. Tap to jump over the approaching hurdles.
 - **Moon Groove** asks you to alternate taps as the beat lands.
 - **Orbit Rally** moves your cart automatically. Steer through the highlighted gates in order.
@@ -70,15 +80,34 @@ Follow the prompts to alternate actions in Balloon Blast and Moon Groove. In Ech
 - **Power Lock** asks you to tap as the needle crosses the bullseye for two points. The outer band earns one point.
 - **Color Circuit** lets you paint pads by walking over them. Use Pulse to claim nearby pads. Every two seconds, earn one point per pad in your color.
 
+- **Glint Garden** shows three glowing pads. After the lights fade, dig near each remembered pad for one point. Everyone can dig on the same pads.
+- **Beacon Drift** asks you to track a drone after its light fades. Dash to get inside its ring when it lights up again for one point.
+- **Nova Count** gives you one guess per group. Compare the number of gold stars with the displayed number. Choose Lower or Higher for one point per correct answer.
+- **Signal Bloom** gives you one guess per arrow. Choose Up or Down early for two points if correct, or wait for the arrow to clear for one point.
+- **Dockside Drift** lets you glide onto a lit fuel pad. Tap Brake and stay still until the pad fills for one point.
+- **Parcel Pitch** asks you to time your launch as the launcher swings. Aim where the moving basket will be. Score two points for the center or one for the edge.
+- **Satellite Sweep** lets you steer past a glowing ring to swing your trailing satellite through it for one point.
+- **Rocket Raceway** rewards one point per meter. Tap to boost on straight sections and coast through bends to avoid skidding.
+- **Switch Span** asks you to tap on your numbered switch. It stays lit until the switches move. Once at least two switches light up, each linked pilot earns one point.
+- **Pod Patrol** lets you blast the nearest threat at close range. Two different pilots must hit it before it reaches the pod. Both earn one point.
+- **Echo Duet** alternates Call and Reply roles each round. Tap once when your group's beat lights up. Call goes first. If both groups hit their beats, each pilot who tapped on time earns one point.
+- **Satellite Forge** swaps jobs after each order. On Supply, send the indicated part. On Build, wait for delivery and match the part. Each helper earns one point per completed order.
+- **Halo Heist** awards one point per half second you hold a halo. Pulse near a free halo or its carrier to take it. Pulse while holding it to block steals.
+- **Shard Vault** lets you carry up to five gems. Walk into any outer bank to score one point per gem. Dash into a rival to knock one loose. Only banked gems count.
+- **Split Signal** asks you to pick Bolt or Leaf before the reveal. Each pilot in the smaller group earns two points. An even split gives each voter one point. A unanimous vote scores zero.
+- **Glide Clash** gives you one puck per round. Launch at mid power to aim for the center or launch late to bump a rival. Once the pucks stop, score one point inside the ring and two extra points for the closest puck inside.
+
 ## Try it out
 
 Choose **Practice** and select Echo Code. Read the rules, then switch from mouse to keyboard and check that the controls change. Play a round and compare your score with the number of symbols you entered correctly. Choose **Replay** and check that the scores reset.
+
+On a phone, choose **Brain** in Practice and check that the grid shows four games. Select Nova Count and check that the rules and Play button are reachable. Tap Lower on the left or Higher on the right. Check that each correct answer adds one point. Return to Practice and choose **All** to browse the full grid.
 
 Start solo and choose Palm Bay. Roll, watch your pilot move, then play the first minigame. Check your points and the team's fuel on the standings screen. Confirm the next turn starts from your last landing. Try the same sequence on a phone.
 
 To test a shared keyboard, choose **Same device**. Press A for Cat and 9 for Rabbit. Check that they land at different drop zones. Press Space and Enter to roll their dice separately. When a pilot reaches a fork, choose a path with that pilot's keys.
 
-To test a full room, invite seven guests. Wait for **8/8 players** before starting. Check eight independent rolls, play all 17 games and compare the final fuel and VIP standings across devices. Choose **Rematch** on all eight devices and confirm everyone returns to the drop zones together.
+To test a full room, invite seven guests. Wait for **8/8 players** before starting. Check eight independent rolls, play all 33 games and compare the final fuel and VIP standings across devices. Choose **Rematch** on all eight devices and confirm everyone returns to the drop zones together.
 
 ## Development
 
@@ -86,9 +115,11 @@ Run `python -m http.server 8000 --directory site` and open http://localhost:8000
 
 Run `node tests/games.mjs` to simulate crew sizes, routes, timeouts, bot fill and voyage progress.
 
-Run `node tests/extras.mjs` to check the six new minigames.
+Run `node tests/extras.mjs` to check Solar Shelter through Color Circuit.
 
-With Playwright and Chromium installed, run `node tests/inputs.mjs http://localhost:8000/` to check practice, input switching and layout on desktop, phone and tablet, including an emulated gamepad.
+Run `node tests/brain.mjs` to check memory, tracking, counting and arrow choices.
+
+With Playwright and Chromium installed, run `node tests/inputs.mjs http://localhost:8000/` to check practice filters, rules, input switching and layout on desktop, phone and tablet, including an emulated gamepad. This also runs the challenge controls in `tests/challenges-inputs.mjs`.
 
 Run `node tests/play.mjs http://localhost:8000/` to test multiplayer in desktop and mobile browser contexts. Pass a deployed URL to check that build.
 

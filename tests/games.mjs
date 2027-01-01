@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { games } from '../site/catalog.js'
+import { challengeGames, familyFor } from '../site/challenges/index.js'
 import { beatOpen } from '../site/events.js'
 import { createParty, createPractice, jumpCue, stepParty } from '../site/game.js'
 import { drops, finish } from '../site/planet.js'
@@ -105,10 +106,12 @@ console.log('Eight event mechanics passed')
 assert.throws(() => createPractice('missing'), RangeError)
 assert.throws(() => createPractice('stars', 9), RangeError)
 assert.equal(new Set(games.map(g => g.id)).size, games.length)
+assert.equal(challengeGames.length, 16)
+assert.deepEqual(games.filter(g => familyFor(g.id)), challengeGames)
 for (const [round, entry] of games.entries()) {
   assert.equal(entry.targets.length, 8)
   assert.ok(entry.targets.every(n => Number.isInteger(n) && n > 0))
-  for (const humans of [1, 2, 4, 8]) {
+  for (let humans = 1; humans <= 8; humans++) {
     const s = createPractice(entry.id, humans)
     assert.equal(s.practice, true)
     assert.equal(s.id, entry.id)
@@ -219,7 +222,7 @@ function mission(humans) {
     assert.equal(s.done[s.round], false)
     assert.equal(s.phase, 'board')
     assert.equal(s.id, games[s.round].id)
-    for (const key of ['stars', 'fish', 'gates', 'outline', 'zones', 'cells', 'docks', 'code', 'pads']) {
+    for (const key of ['stars', 'fish', 'gates', 'outline', 'zones', 'cells', 'docks', 'code', 'pads', 'event']) {
       assert.ok(!(key in s), 'Board retained ' + key)
     }
     assert.ok(s.players.every(p => !('answers' in p) && !('aim' in p)))
@@ -235,6 +238,10 @@ function mission(humans) {
     const points = s.players.map(p => p.points)
     const fuel = s.fuel
     const positions = s.players.map(p => p.node)
+    const challenge = familyFor(s.id)
+    if (challenge) {
+      assert.ok(s.event && s.players.every(p => p.score === 0), s.id + ' should start fresh')
+    }
     let frames = 0
     while (s.phase === 'play' && frames < 850) {
       play(s, input.map((_, seat) => ({
@@ -244,6 +251,11 @@ function mission(humans) {
       frames++
     }
     assert.equal(frames, 840)
+    if (challenge) {
+      const total = s.players.reduce((sum, p) => sum + p.score, 0)
+      assert.ok(s.players.every(p => Number.isInteger(p.score) && p.score >= 0), s.id)
+      assert.equal(s.lit[s.round], total >= s.targets[s.round], s.id + ' team target')
+    }
     assert.deepEqual(s.players.map(p => p.node), positions)
     assert.equal(s.fuel - fuel, s.lit[s.round] ? 2 : 0)
     assert.ok(s.done[s.round])

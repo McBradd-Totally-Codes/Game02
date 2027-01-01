@@ -52,6 +52,11 @@ export function openRoom({ code = "", onCode, onRoster, onMessage, onClose }) {
   }
 
   function send(data) {
+    // Guests see locks and reveals. Keep the pending votes on the host.
+    if (host && data.state?.id === "bluff" && data.state.event) {
+      const { picks, ...event } = data.state.event;
+      data = { ...data, state: { ...data.state, event } };
+    }
     let sent = false;
     for (const [wire, link] of links) {
       if (link.ready && wire.open) {
@@ -145,7 +150,7 @@ export function openRoom({ code = "", onCode, onRoster, onMessage, onClose }) {
   function connect(Peer) {
     if (closed) return;
     if (host) code = randomCode();
-    const address = "game02-party-v7-" + code;
+    const address = "game02-party-v9-" + code;
     const current = host ? new Peer(address) : new Peer();
     peer = current;
     current.on("error", error => {

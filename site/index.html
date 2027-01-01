@@ -15,7 +15,7 @@
     <div id="lobby">
       <h1><img alt="Chibinauts!" src="./art/title.svg"><span>Party Patrol</span></h1>
       <div id="choices">
-        <p id="pitch">One planet · 17 minigames · 1–8 players</p>
+        <p id="pitch">One planet · <span id="gameCount"></span> minigames · 1–8 players</p>
         <button id="solo" class="gold">
           <svg viewBox="0 0 24 24"><path d="M5 3Q5 1 7 2L22 11Q24 12 22 13L7 22Q5 23 5 21Z"/></svg>
           Play solo <small>vs 3 bots</small>
@@ -100,7 +100,10 @@
       </div>
     </section>
     <div id="controls">
-      <output id="team"></output>
+      <div id="feedback">
+        <output id="cue"></output>
+        <output id="team"></output>
+      </div>
       <div id="steer" aria-label="Drag to move"></div>
       <div id="stick"><i></i></div>
       <div id="moveHint"></div>
@@ -109,7 +112,6 @@
         <div class="p0">P1 · Cat<span id="keys1"></span></div>
         <div class="p1">P2 · Rabbit<span id="keys2"></span></div>
       </div>
-      <output id="cue"></output>
       <button id="alt" hidden><span>Left</span><small>Enter</small></button>
       <button class="gold" id="action"><span></span><small>Space</small></button>
     </div>

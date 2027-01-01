@@ -17,13 +17,13 @@ export const games = [
     id: 'census', title: 'Nova Count', goal: 'Count the gold stars. Lower or higher?',
     rule: 'Compare the number of gold stars with the number shown. Pick Lower or Higher once per group. Each correct answer earns one point.',
     primary: 'Lower', secondary: 'Higher', action: 'Lower', control: 'choice',
-    lane: true, color: 0x858aef, unit: 'answers', targets: [9, 9, 8, 8, 10, 12, 14, 16]
+    lane: true, color: 0x858aef, unit: 'answers', targets: [10, 10, 10, 10, 13, 15, 18, 20]
   },
   {
     id: 'decoder', title: 'Signal Bloom', goal: 'Read the arrow as the signal clears!',
-    rule: 'Pick Up or Down once per arrow. An early correct answer scores two points. Wait for a clearer signal and a correct answer scores one.',
+    rule: 'Pick Up or Down once per arrow. Correct answers score two points early or one as the signal clears. Answer early to help reach the team target.',
     primary: 'Up', secondary: 'Down', action: 'Up', control: 'choice',
-    lane: true, color: 0x48bdce, unit: 'points', targets: [18, 17, 16, 16, 20, 24, 28, 32]
+    lane: true, color: 0x48bdce, unit: 'points', targets: [19, 21, 23, 25, 31, 37, 43, 49]
   }
 ]
 
@@ -55,19 +55,23 @@ export function setup(s, random = seeded) {
     }
     // Stagger memory lapses so every bot has at least one good wave.
     if (seat >= s.humans) {
-      const misses = s.id === 'cache' ? 1 : 1 + Number(random(s) < .55)
-      p.lapses = shuffle(s, random, waves[s.id]).slice(0, misses)
+      if (s.id !== 'cache') p.lapses = shuffle(s, random, waves[s.id]).slice(0, 1 + Number(random(s) < .55))
+      // Keep a space in the middle of the drone's ring for the human pilot.
+      if (s.id === 'tracker') p.offset = ring(seat - s.humans, n - s.humans, 1)
     }
   })
   startWave(s, random, 0)
 }
 
 function startWave(s, random, wave) {
-  const e = s.event = { wave, progress: 0, phase: show[s.id] ? 'show' : 'play' }
+  const previous = s.event
+  const e = s.event = { wave, progress: 0, timeLeft: 1, phase: show[s.id] ? 'show' : 'play' }
   if (s.id === 'cache') {
     e.radius = 1.35
     e.pads = Array.from({ length: 8 }, (_, i) => ring(i, 8, 3.65))
-    e.glints = shuffle(s, random, 8).slice(0, 3)
+    const pads = shuffle(s, random, 8)
+    e.glints = pads.slice(0, 3)
+    if (wave && e.glints.every(i => previous.glints.includes(i))) e.glints[2] = pads[3]
     for (const p of s.players) {
       p.found = []
       p.dug = []
@@ -80,9 +84,13 @@ function startWave(s, random, wave) {
     e.orbs = Array.from({ length: 4 }, () => ({}))
     drift(e, 0)
   } else {
-    for (const p of s.players) p.choice = -1
+    for (const p of s.players) {
+      p.choice = -1
+      p.value = 0
+    }
     e.points = 1
-    e.answer = Number(random(s) >= .5)
+    e.answer = wave && previous.streak === 2 ? 1 - previous.answer : Number(random(s) >= .5)
+    e.streak = wave && previous.answer === e.answer ? previous.streak + 1 : 1
     if (s.id === 'census') {
       e.threshold = 4 + Math.floor(random(s) * 3)
       e.count = e.threshold + (e.answer ? 1 : -1) * (1 + Math.floor(random(s) * 2))
@@ -99,7 +107,7 @@ function startWave(s, random, wave) {
     }
   }
   for (const p of s.players.slice(s.humans)) {
-    const lapse = p.lapses.includes(wave)
+    const lapse = s.id === 'cache' ? random(s) < .5 : p.lapses.includes(wave)
     if (s.id === 'cache') {
       const order = shuffle(s, random, 8)
       const decoy = order.find(i => !e.glints.includes(i))
@@ -189,7 +197,9 @@ function bot(s, p, t) {
   if (t < p.wait || e.phase === 'reveal') return {}
   if (!show[s.id]) return { action: !p.target, alt: !!p.target }
   const cache = s.id === 'cache'
-  const goal = cache ? e.pads[p.path[p.dug.length]] : e.orbs[p.target]
+  const goal = cache ? e.pads[p.path[p.dug.length]] : {
+    x: e.orbs[p.target].x + p.offset.x, z: e.orbs[p.target].z + p.offset.z
+  }
   if (!goal) return {}
   const d = distance(p, goal)
   const speed = .82 / Math.max(.55, d)
@@ -203,10 +213,12 @@ export function step(s, inputs, dt, random = seeded) {
   const duration = 14 / waves[s.id]
   const elapsed = 14 - s.remaining + 1e-8
   const wave = Math.min(waves[s.id] - 1, Math.floor(elapsed / duration))
-  if (wave !== s.event.wave) startWave(s, random, wave)
+  const changed = wave !== s.event.wave
+  if (changed) startWave(s, random, wave)
   const e = s.event
   const t = elapsed - duration * wave
-  const reveal = t >= duration - .55
+  e.timeLeft = Math.max(0, 1 - t / (duration - .55))
+  const reveal = e.timeLeft === 0
   const resolve = reveal && e.phase !== 'reveal'
   e.progress = Math.min(1, t / duration)
   e.phase = reveal ? 'reveal' : t < show[s.id] ? 'show' : 'play'
@@ -227,7 +239,8 @@ export function step(s, inputs, dt, random = seeded) {
     } else {
       // Score all votes together so public scores cannot give away the answer.
       if (resolve) feedback(p, p.choice === e.answer ? p.value : 0)
-      if (reveal || p.choice !== -1 || !!input.action === !!input.alt) return
+      // An input collected before this tick still belongs to the previous question.
+      if (changed || reveal || p.choice !== -1 || !!input.action === !!input.alt) return
       p.choice = Number(!!input.alt)
       p.value = e.points
     }
@@ -244,12 +257,12 @@ export function cue(s, seat, shared) {
   }
   if (s.id === 'tracker') {
     if (e.phase === 'show') return 'Watch the beacon'
-    return e.phase === 'reveal' ? 'Beacon revealed!' : 'Stay near its drone'
+    return e.phase === 'reveal' ? 'Beacon revealed!' : 'Follow the drone'
   }
   const census = s.id === 'census'
   const labels = census ? ['Lower', 'Higher'] : ['Up', 'Down']
   if (e.phase === 'reveal') return (census ? e.count + ' stars · ' : 'Arrow · ') + labels[e.answer]
   if (!shared && p.choice !== -1) return labels[p.choice] + ' locked'
-  if (census) return 'Stars vs ' + e.threshold + ' · Lower or higher?'
+  if (census) return 'Stars vs ' + e.threshold + '?'
   return 'Up or down? · ' + (e.points === 2 ? '2 points' : '1 point')
 }

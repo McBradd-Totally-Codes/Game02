@@ -11,6 +11,8 @@ export const bindings = {
 
 export function prompt(game, device) {
   const [move, primary, alternate] = bindings[device]
+  if (game.control === 'choice') return device === 'touch' ? 'Tap ' + game.primary + ' or ' + game.secondary :
+    game.primary + ' · ' + primary + ' / ' + game.secondary + ' · ' + alternate
   if (game.control === 'echo') return 'Sun · ' + primary + ' / Moon · ' + alternate
   if (game.id === 'relay') return move + ' · ' + primary + ' to load or drop'
   if (game.control === 'alternate') return primary + ' → ' + alternate + ' → repeat'
@@ -26,6 +28,10 @@ function navigate(key) {
   if (!buttons.length) return
   const current = buttons.includes(document.activeElement) ? document.activeElement : buttons[0]
   if (key === 'select') return current.click()
+  if (current.id === 'practiceStart' && (key === 'up' || key === 'left')) {
+    const selected = buttons.find(b => b.matches('[data-practice-round][aria-pressed=true]'))
+    if (selected) return selected.focus()
+  }
   const rows = []
   for (const button of buttons) {
     const first = rows.at(-1)?.[0]

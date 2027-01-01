@@ -6,14 +6,14 @@ export const bindings = {
   keyboard: ['WASD or arrows', 'Space', 'Enter'],
   mouse: ['Point to move', 'Left click', 'Right click'],
   touch: ['Drag on the left', 'Right button', 'Left button'],
-  gamepad: ['Stick or D-pad', 'A', 'B']
+  gamepad: ['Stick or D‑pad', 'A', 'B']
 }
 
 const horizontal = {
   keyboard: 'A/D or left/right arrows',
   mouse: 'Point left or right',
   touch: 'Drag sideways on the left',
-  gamepad: 'Stick or D-pad left/right'
+  gamepad: bindings.gamepad[0] + ' left/right'
 }
 
 export const motionHint = (game, device) => game.horizontal ? horizontal[device] : bindings[device][0]

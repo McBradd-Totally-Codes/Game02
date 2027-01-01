@@ -14,7 +14,7 @@ export const games = [
     rule: 'Steer left or right as you climb. Each moving gap earns one point. Clear at least six of eight to reach the finish for two more. Most points wins.'
   },
   {
-    id: 'sentry', title: 'Sentry Shift', goal: 'Aim the beam, then dodge on the crew!',
+    id: 'sentry', title: 'Sentry Shift', goal: 'Take turns aiming and dodging the beam!',
     action: '', control: 'steer', horizontal: true, unit: 'points', lane: false, color: 0xffb845,
     targets: [11, 10, 9, 8, 13, 18, 25, 32],
     rule: 'Steer left or right. Take one turn aiming the beam for one point per hit. On crew, move outside the beam or into cover for one point. Standing still earns nothing. Most points wins.'

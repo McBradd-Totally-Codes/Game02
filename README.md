@@ -176,6 +176,8 @@ With Playwright and Chromium installed, run `node tests/board.mjs http://localho
 
 With Playwright and Chromium installed, run `node tests/inputs.mjs http://localhost:8000/` to check practice filters, rules, input switching and layout on desktop, phone and tablet, including an emulated gamepad. Run `node tests/inputs.mjs http://localhost:8000/ events` to check just the twelve new games on desktop, phone and tablet.
 
+Run `node tests/adaptive-input.mjs http://localhost:8000/` to switch between keyboard, mouse, emulated touch and gamepad during every Practice game and check the prompts and control layout on phone, tablet and desktop.
+
 Run `node tests/input-waves.mjs http://localhost:8000/` to check guest input timing, queued taps, movement and releases in Chromium.
 
 Run `node tests/play.mjs http://localhost:8000/` to test multiplayer in desktop and mobile browser contexts. Pass a deployed URL to check that build.

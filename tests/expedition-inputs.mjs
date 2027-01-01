@@ -81,29 +81,7 @@ export async function playExpedition(page, touch, game, { action, mode, prompt, 
   }
 }
 
-// Fast mode skips only the wait after the last input. All controls and
-// scoring windows above run on the browser clock at normal speed.
-async function finish(page) {
-  if (process.env.GAME02_FAST === '1') await page.evaluate(async () => {
-    const clock = performance.now.bind(performance)
-    let offset = 0
-    performance.now = () => clock() + offset
-    try {
-      while (offset < 15000 && getParty().phase === 'play') {
-        offset += 1000
-        await poll()
-      }
-    } finally {
-      performance.now = clock
-    }
-  })
-  await page.locator('#again').waitFor({ timeout: 20_000 })
-  const score = await page.evaluate(() => getParty().players[0].score)
-  assert.equal(await page.textContent('#totals .mine b'), score + ' pts')
-  return score
-}
-
-export async function replayExpedition(page, touch, game, { action, pick, fit, play, hud, steer }) {
+export async function replayExpedition(page, touch, game, { action, pick, fit, play, hud, steer, finish }) {
   const { id } = game
   assert.ok(await finish(page) > 0, game.title)
   await fit(page, 'results-' + id, '#result,#totals,#again,#home')

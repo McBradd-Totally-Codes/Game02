@@ -17,8 +17,11 @@ import { props as puzzle } from './challenges/puzzle-world.js'
 import { props as rescue } from './challenges/rescue-world.js'
 import { props as tactics } from './challenges/tactics-world.js'
 import { props as racing } from './challenges/racing-world.js'
+import { props as partners } from './challenges/partners-world.js'
+import { props as showdown } from './challenges/showdown-world.js'
+import { props as instinct } from './challenges/instinct-world.js'
 
-const challengeProps = { brain, flight, crew, clash, survival, sport, puzzle, rescue, tactics, racing }
+const challengeProps = { brain, flight, crew, clash, survival, sport, puzzle, rescue, tactics, racing, partners, showdown, instinct }
 const worlds = new WeakMap()
 const viewport = new T.Vector3()
 const tau = Math.PI * 2
@@ -28,8 +31,9 @@ const laneGames=new Set(['signals','runner','balloon','dance','precision','echo'
 // These events share a target. Smaller rivals leave the local pilot visible.
 const sharedTargets=new Set([
   'keeper','volley','putt','glacier','sentry','lifeline','maze',
-  'crater','spark','keel','lasso','sling','quarry'
+  'crater','spark','keel','lasso','sling','quarry','suds'
 ])
+const customStages=new Set(['racing','partners','showdown','instinct'])
 const labelsBelow=new Set(['keeper','discus'])
 const arenaColors={
   fishing:0x7fffe7, tag:0xffacfc, runner:0xffb498, dance:0x9036c4, draw:0x574d96,
@@ -281,7 +285,7 @@ export function groundPoint(canvas,clientX,clientY) {
   const x=camera.left+(clientX-rect.left)/rect.width*(camera.right-camera.left)
   const y=camera.top-(clientY-rect.top)/rect.height*(camera.top-camera.bottom)
   // Our camera always looks at the origin and pitches only around X.
-  return {x,z:y/camera.matrixWorld.elements[6]+world.groundOffset}
+  return {x:x+world.pointerX,z:y/camera.matrixWorld.elements[6]+world.pointerZ}
 }
 
 // Fit the playable bounds between the actual controls, including the second
@@ -299,9 +303,14 @@ function framePlayfield(canvas,camera,state,id) {
   }
   const height=Math.max(100,bottom-top)
   const lanes=laneGames.has(id)
+  const family=familyFor(id)
+  const partners=!board&&family==='partners'
+  const teams=partners?state.event.teams.length:0
+  const singleColumn=teams===2&&height>w
+  const singleRow=teams>=3&&w/height>(teams===3?2.3:2.55)
   // A steeper view separates distant players in portrait. Lanes are mostly
   // viewed face-on so balloons, lights and jump height are easy to read.
-  const pitch=board?.74:id==='maze'?.95:lanes?.71:Math.max(.65,Math.min(.88,.55+.31*height/w))
+  const pitch=board?.74:id==='maze'?.95:lanes?.71:Math.max(partners?.76:.65,Math.min(.88,.55+.31*height/w))
   const lift=Math.sqrt(1-pitch*pitch)
   if(camera.position.y!==30*pitch){
     camera.position.set(0,30*pitch,30*lift)
@@ -319,14 +328,21 @@ function framePlayfield(canvas,camera,state,id) {
     // A square overhead view keeps all nine rows of corridors in reach.
     span=10
     north=south=5
+  }else if(partners){
+    // Fit the workbenches to the free space between HUD and controls.
+    const extent=singleRow||teams===2&&!singleColumn?2.62:5.25
+    span=singleColumn?5.75:singleRow?5.3*teams+.4:11
+    north=extent*pitch+lift*1.1
+    south=extent*pitch+.5
   }else if(lanes){
     // Only the decorative rim may extend under the HUD on the lane stages.
     span=id==='signals'?12.45:id==='balloon'||id==='runner'?10.7:11.9
     north=id==='signals'?4.16:4.72
     south=id==='runner'?4.15:id==='balloon'?2.85:3.54
+    if(id==='latch'&&state.local)south=3.99
     if(labelsBelow.has(id))south=4.27
   }else{
-    const r=state.radius
+    const r=id==='suds'?Math.max(3.4,state.radius):family==='instinct'?5.5:state.radius
     span=r*2+1.14
     north=(r-.44)*pitch+lift*(id==='laser'?3.65:2.22)
     south=r*pitch+.62
@@ -343,7 +359,7 @@ function framePlayfield(canvas,camera,state,id) {
     camera.bottom=cameraTop-view
     camera.updateProjectionMatrix()
   }
-  return {width,view,unit,ceiling,floor:ceiling-height/unit,pitch,lift,sx,sz,labels:[],pilots:[]}
+  return {width,view,unit,ceiling,floor:ceiling-height/unit,pitch,lift,sx,sz,singleColumn,singleRow,labels:[],pilots:[]}
 }
 
 // The point of each label starts just above its pilot or destination. Keep
@@ -425,14 +441,15 @@ export function drawWorld(canvas,state,localIndex=0) {
   if (onBoard && !world.map) world.map=boardScene(scene)
   if (world.map) world.map.root.visible=onBoard
   field.visible=!onBoard
-  const t=performance.now()/1000
   const id=state.id||games[state.round].id
+  const counting=!onBoard&&id==='nap'&&state.event.phase==='play'
+  const t=counting?0:performance.now()/1000
   const frame=framePlayfield(canvas,camera,state,id)
-  world.groundOffset=0
+  world.pointerX=world.pointerZ=0
   const {width,view,unit}=frame
   renderer.getSize(viewport)
   if (viewport.x!==w || viewport.y!==h) renderer.setSize(w,h,false)
-  backdrop(width,view,t)
+  backdrop(width,view,t,counting)
   if(onBoard){
     if(world.event){
       releaseEvent(world.event.container)
@@ -454,10 +471,13 @@ export function drawWorld(canvas,state,localIndex=0) {
     world.event={key,container,animate:missionProps(container,id,count)}
   }
   world.event.animate(state,t,localIndex,frame)
+  // Map a rearranged workbench back to the pilot's simulation coordinates.
+  world.pointerX=frame.pointer?.x??0
+  world.pointerZ=frame.pointer?.z??0
   // Point at the current terrace instead of the plane through the quarry's center.
-  if(id==='quarry')world.groundOffset=(frame.pilots[localIndex]?.y??0)*frame.lift/frame.pitch
+  if(id==='quarry')world.pointerZ=(frame.pilots[localIndex]?.y??0)*frame.lift/frame.pitch
   const track=id==='glacier'||id==='sentry'
-  stage.visible=!track&&id!=='lifeline'&&id!=='keel'&&familyFor(id)!=='racing'
+  stage.visible=!track&&id!=='lifeline'&&id!=='keel'&&!customStages.has(familyFor(id))
   stage.scale.set(state.radius/6,1,state.radius/6)
   const tint=id==='signals'?(state.green?0x9affbc:0xff7391):arenaColors[id]
   stage.children[0].material.color.setHex(tint||0xffffff)
@@ -488,7 +508,7 @@ export function drawWorld(canvas,state,localIndex=0) {
   players.forEach(({rig,root,body,head,limbs,badge,shadow,fx},i)=>{
     const p=state.players[i]
     const pose=frame.pilots[i]
-    rig.visible=!!p && !pose?.hidden && !(id==='tempest'&&p.out || id==='maze'&&p.found)
+    rig.visible=!!p && !counting && !pose?.hidden && !(id==='tempest'&&p.out || id==='maze'&&p.found)
     if(!rig.visible)return
     const local=state.local?i<2:i===localIndex
     let scale=baseScale
@@ -584,7 +604,8 @@ function space(scene,camera) {
   scene.background=map
   scene.add(camera)
 
-  const dust=build(camera,({add})=>{
+  const skyObjects=group(camera)
+  const dust=build(skyObjects,({add})=>{
     const pebble=new T.DodecahedronGeometry(.003)
     let seed=4361
     const random=()=>((seed=seed*16807%2147483647)/2147483647)
@@ -600,7 +621,7 @@ function space(scene,camera) {
   },glow)
   dust.position.z=-94
 
-  const planet=build(camera,({ball,ring})=>{
+  const planet=build(skyObjects,({ball,ring})=>{
     ball(0xff745a,0,0,0,1)
     ball(0xffb45b,0,.2,0,1.005,.163,1.005)
     ball(0xffc47a,0,-.36,0,.941,.083,.941)
@@ -609,13 +630,13 @@ function space(scene,camera) {
     ring(0xffe3a2,0,0,0,1.74,.032)
     ball(0xffcd96,1.7,0,.55,.165)
   })
-  const moon=build(camera,({ball})=>{
+  const moon=build(skyObjects,({ball})=>{
     ball(0x89beff,0,0,0,1)
     for (const [x,y,r] of [[.31,.4,.25],[-.47,.12,.26],[.13,-.46,.17],[.69,-.13,.12],[-.26,-.38,.08]]) {
       ball(0x5c81cf,x,y,Math.sqrt(1-x*x-y*y)-r*.49,r,r,r*.73)
     }
   })
-  const rocket=build(camera,({box,ball})=>{
+  const rocket=build(skyObjects,({box,ball})=>{
     ball(0xf1fcff,0,0,0,.442,.91,.442)
     ball(0xff6858,0,.555,0,.367,.52,.367)
     ball(0x18325b,0,.048,.353,.235,.235,.14)
@@ -625,12 +646,15 @@ function space(scene,camera) {
     ball(0xffaa31,0,-1.176,0,.226,.499,.226)
     ball(0xffea8a,0,-1,.164,.153,.261,.153)
   })
-  const rocks=build(camera,({add})=>{
+  const rocks=build(skyObjects,({add})=>{
     const gem=new T.DodecahedronGeometry(.32)
     for(const [x,y,s] of [[0,0,2],[.85,1,.7],[1.28,.32,1.2],[-.9,-.8,.53]])
       add(gem,0x988dd4,x,y,0,s,s,s,x,y,s)
   })
-  return (w,h,t)=>{
+  return (w,h,t,counting)=>{
+    // During the silent count even a drifting moon would give the time away.
+    skyObjects.visible=!counting
+    if(counting)return
     const portrait=w<h
     dust.scale.set(w,h,1)
     const u=Math.min(w,h)

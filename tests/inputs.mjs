@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
+import { createParty, stepParty } from '../site/game.js'
+import { playPartner, replayPartner } from './partner-inputs.mjs'
 import { games } from '../site/catalog.js'
 import { familyFor } from '../site/challenges/index.js'
 import { challenges } from './challenges-inputs.mjs'
@@ -11,7 +13,8 @@ const url = process.argv[2] || 'http://localhost:8000/'
 const suite = process.argv[3] || 'all'
 const events = ['survival', 'sport', 'puzzle']
 const expeditions = ['rescue', 'tactics', 'racing']
-const suites = ['all', 'classic', 'challenges', 'events', ...events, 'expeditions', ...expeditions]
+const partners = ['partners', 'showdown', 'instinct']
+const suites = ['all', 'classic', 'challenges', 'events', ...events, 'expeditions', ...expeditions, ...partners]
 assert.ok(suites.includes(suite), 'Expected one of ' + suites.join(', '))
 const args = process.platform === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : []
 const browser = await chromium.launch({ args })
@@ -138,7 +141,12 @@ async function practice(page, id, touch = false) {
   await page.locator('#intro').waitFor()
   assert.equal(await page.textContent('#title'), game.title)
   assert.equal(await page.textContent('#goal'), game.goal)
-  assert.equal(await page.textContent('#introHint'), await page.textContent('#practiceControls'))
+  let expected = await page.textContent('#practiceControls')
+  if (id === 'snore') {
+    const role = await page.evaluate(() => getParty().event.sleeper === 0 ? 'throw' : 'wind')
+    expected = expected.replace('wind / throw', role)
+  }
+  assert.equal(await page.textContent('#introHint'), expected)
   await fit(page, 'intro-' + id, '#title,#goal,#introHint,#count')
   await prompt(page, '#introHint', touch ? /drag|button|tap/i : /point|click|mouse/i)
   await play(page, id)
@@ -152,10 +160,37 @@ async function practice(page, id, touch = false) {
   }
 }
 
+// The catalog shuffle consumes random draws before the board is dealt.
+// Find a contested core followed by a shop, then play it via controller.
+function contestedSeed() {
+  const random = Math.random
+  try {
+    for (let n = 1; n < 256; n++) {
+      Math.random = () => n / 256
+      const s = createParty(true)
+      const tick = input => stepParty(s, [input], 1 / 60)
+      tick({ choice: 1 })
+      for (let i = 0; i < 6; i++) tick({ alt: true })
+      tick({ action: true })
+      const stops = []
+      for (let i = 0; i < 600 && s.board.stage !== 'land'; i++) {
+        const { stage, offers, choices } = s.board
+        const stop = offers[0] || (stage === 'fork' && choices[0] < 0 && 'fork')
+        if (stop) stops.push(stop)
+        tick(stop ? { choice: Number(stop === 'shop') } : {})
+      }
+      const [cat, rabbit] = s.players
+      if (stops.join() === 'core,fork,shop' && !cat.cores && rabbit.cores &&
+          cat.node === 10 && cat.credits === 20 && !cat.gear.length) return n / 256
+    }
+    assert.fail('No contested core and shop route from Reef Cut')
+  } finally {
+    Math.random = random
+  }
+}
+
 async function controller(page) {
-  // With the current lineup, Rabbit and Cat start at Reef Cut and reach
-  // the same dock on the same step. Rabbit wins initiative.
-  await page.evaluate(() => { Math.random = () => 14 / 64 })
+  await page.evaluate(seed => { Math.random = () => seed }, contestedSeed())
   await mode(page, 'keyboard')
   await press(page, 13)
   await mode(page, 'gamepad')
@@ -411,6 +446,15 @@ try {
       run('Expeditions desktop', 1366, 768, false, check),
       run('Expeditions phone', 320, 568, true, check),
       run('Expeditions tablet', 1024, 768, true, check)
+    ])
+  }
+  if (suite === 'all' || partners.includes(suite)) {
+    const families = suite === 'all' || suite === 'partners' ? partners : [suite]
+    const check = (page, touch) => challenges(page, touch, helpers, families, playPartner, replayPartner)
+    await Promise.all([
+      run('Partners desktop', 1366, 768, false, check),
+      run('Partners phone', 320, 568, true, check),
+      run('Partners tablet', 1024, 768, true, check)
     ])
   }
 } finally {

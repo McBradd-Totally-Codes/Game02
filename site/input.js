@@ -18,18 +18,26 @@ const horizontal = {
 
 export const motionHint = (game, device) => game.horizontal ? horizontal[device] : bindings[device][0]
 
-export function sharedPrompt(game, index) {
+// The map previews both jobs. Once roles are assigned, show each pilot's job.
+export function actionLabel(game, event, index) {
+  if (game.id === 'snore' && event) return event.sleeper === index ? 'Throw' : 'Wind'
+  if (game.control === 'echo') return 'Sun'
+  return game.primary ?? (game.id === 'relay' ? 'Load' : game.action)
+}
+
+export function sharedPrompt(game, index, event) {
   const [move, primary, alternate] = index ? [game.horizontal ? 'Left/Right' : 'Arrows', 'Enter', 'Shift'] :
     [game.horizontal ? 'A/D' : 'WASD', 'Space', 'F']
-  const first = game.control === 'echo' ? 'Sun' : game.primary ?? game.action
+  const first = actionLabel(game, event, index)
   const second = game.control === 'echo' ? 'Moon' : game.secondary
+  if (game.id === 'snore') return move + '\n' + first + ' · ' + primary
   if (second) return first + ' · ' + primary + '\n' + second + ' · ' + alternate
   if (game.control === 'alternate') return primary + ' / ' + alternate
   if (game.control === 'steer') return move
   return (game.control === 'move' ? move + ' + ' : '') + primary
 }
 
-export function prompt(game, device) {
+export function prompt(game, device, event, index) {
   const [, primary, alternate] = bindings[device]
   const move = motionHint(game, device)
   if (game.id === 'putt') return primary + ' to aim, then again to putt'
@@ -39,7 +47,7 @@ export function prompt(game, device) {
   if (game.id === 'relay') return move + ' · ' + primary + ' to load or drop'
   if (game.control === 'alternate') return primary + ' → ' + alternate + ' → repeat'
   if (game.control === 'steer') return device === 'mouse' && !game.horizontal ? 'Point to steer' : move
-  const action = primary + ' to ' + game.action.toLowerCase()
+  const action = primary + ' to ' + actionLabel(game, event, index).toLowerCase()
   return game.control === 'tap' ? action : move + ' · ' + action
 }
 

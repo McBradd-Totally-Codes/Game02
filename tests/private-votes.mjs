@@ -59,7 +59,7 @@ async function join(humans) {
   }
   connect(0)
   await flush()
-  assert.equal(host.address, 'game02-party-v11-' + code)
+  assert.equal(host.address, 'game02-party-v12-' + code)
   for (let i = 1; i < humans; i++) connect(i)
   await flush()
   assert.deepEqual(roster, rooms.map((_, i) => [humans, i]))
@@ -110,6 +110,11 @@ function board(room, humans) {
 const brain = ['census', 'decoder']
 const puzzles = ['conduit', 'orbitals', 'mirror']
 const tactics = ['fault', 'auction', 'spore', 'burrow']
+const partners = ['jelly', 'flutes', 'eclipse', 'circus']
+const showdown = ['latch', 'suds', 'gobble', 'snore']
+const instinct = ['customs', 'nap', 'shutter', 'kernels']
+const privateChoices = ['freight', 'gobble']
+const revealsByWave = [...brain, ...puzzles, 'bluff', ...tactics, 'freight', 'flutes', 'kernels']
 const primary = { action: true }, alternate = { alt: true }
 
 function check(state, guest, seat) {
@@ -125,18 +130,24 @@ function check(state, guest, seat) {
   delete expected.event.picks
   for (const p of expected.players) delete p.lapses
   if (event.phase === 'play') {
-    if (brain.includes(id)) {
+    if (id === 'nap') {
+      assert.ok(state.players.every(p => !p.score && !('lengths' in p)))
+      expected.remaining = 12
+      expected.event.time = 2
+      expected.event.age = 0
+      expected.players.forEach((p, i) => { if (i !== seat) p.taps = 0 })
+    } else if (brain.includes(id)) {
       for (const key of ['answer', 'count', 'order', 'streak']) delete expected.event[key]
       expected.players.forEach((p, i) => {
         if (i === seat) return
         Object.assign(p, { choice: -1, value: 0, target: -1 })
       })
-    } else if (puzzles.includes(id) || id === 'freight') {
+    } else if (puzzles.includes(id) || privateChoices.includes(id)) {
       if (puzzles.includes(id)) {
         for (const key of ['answer', 'points', 'streak']) delete expected.event[key]
       }
       expected.players.forEach((p, i) => {
-        if (id === 'freight' && seat === i) return
+        if (privateChoices.includes(id) && seat === i) return
         if (p.choice !== -1) p.choice = -2
       })
     } else if (tactics.includes(id)) {
@@ -187,14 +198,46 @@ function compareSecrets(room, humans, id) {
       assert.deepEqual(room.sync(a), room.sync(b), id + ' leaked a secret at tick ' + tick)
     }
   }
-  if (id === 'freight') assert.notEqual(a.players[0].choice, b.players[0].choice)
+  if (privateChoices.includes(id)) assert.notEqual(a.players[0].choice, b.players[0].choice)
   else if (id === 'fault') assert.notEqual(a.event.locked[0], b.event.locked[0])
   else assert.notDeepEqual(a.event.private.picks, b.event.private.picks, id)
   for (const state of [a, b]) {
-    while (state.event.phase === 'play' && state.phase === 'play') stepParty(state, [], 1 / 60)
-    assert.equal(state.event.phase, 'reveal')
+    // Magma Mouth resolves the pile and goes straight to the next rock.
+    while (!state.event.wave && state.event.phase === 'play' && state.phase === 'play') stepParty(state, [], 1 / 60)
+    if (id === 'gobble') assert.equal(state.event.wave, 1)
+    else assert.equal(state.event.phase, 'reveal')
   }
   assert.notDeepEqual(room.sync(a), room.sync(b), id + ' failed to reveal')
+}
+
+// Every dark frame must look like lights-out apart from one's own marks.
+// Stagger the guests' presses so restoring the wrong seat is observable.
+function nap(room, humans) {
+  const state = createPractice('nap', humans)
+  state.local = false
+  const broadcast = () => {
+    const guests = room.sync(state)
+    guests.forEach((guest, i) => check(state, guest, i + 1))
+    return guests
+  }
+  broadcast()
+  stepParty(state, [], 3)
+  let dark
+  for (let tick = 1; tick <= 840; tick++) {
+    const moves = Array.from({ length: humans }, (_, i) =>
+      tick === 300 + i || tick === 600 + i ? primary : {})
+    const tap = moves.some(move => move.action)
+    stepParty(state, tap ? room.submit(moves) : [], 1 / 60)
+    if (!tap && tick % 30) continue
+    const guests = broadcast()
+    if (state.event.phase !== 'play') continue
+    for (const [i, guest] of guests.entries()) guest.players[i + 1].taps = 0
+    dark ??= guests
+    assert.deepEqual(guests, dark, 'Nap Capsule leaked timing or a rival tap')
+  }
+  assert.ok(dark)
+  assert.equal(state.event.phase, 'reveal')
+  assert.ok(state.players.slice(0, humans).every(p => p.score === 6 && p.lengths.length === 2))
 }
 
 function play(room, humans, id) {
@@ -210,14 +253,18 @@ function play(room, humans, id) {
     const inputs = tick % 30 === 5 ? room.submit(votes) : []
     stepParty(state, inputs, 1 / 60)
     const e = state.event
-    if (tick === 5 && (brain.includes(id) || puzzles.includes(id) || id === 'freight')) {
-      assert.deepEqual(state.players.slice(0, humans).map(p => p.choice), votes.map((_, i) => i % 2))
+    if (tick === 5 && [...brain, ...puzzles, ...privateChoices, 'kernels', 'flutes'].includes(id)) {
+      const field = id === 'flutes' ? 'stroke' : 'choice'
+      const base = id === 'flutes' ? 1 : 0
+      assert.deepEqual(state.players.slice(0, humans).map(p => p[field]), votes.map((_, i) => base + i % 2))
     }
+    if (id === 'kernels' && e.phase === 'play') assert.equal(e.draw, -1)
     if (tick % 30 === 5 || phase !== e.phase || wave !== e.wave || (id === 'bluff' && reveal !== e.reveal)) broadcast()
     if (e.phase === 'reveal' || id === 'bluff' && e.reveal) reveals.add(e.wave ?? e.round)
   }
   assert.equal(state.phase, 'final')
-  assert.ok(reveals.size >= 4, id)
+  if (revealsByWave.includes(id)) assert.ok(reveals.size >= 4, id)
+  if (id === 'gobble') assert.equal(state.event.phase, 'end')
   broadcast()
 }
 
@@ -225,8 +272,11 @@ for (let humans = 2; humans <= 8; humans++) {
   const room = await join(humans)
   try {
     board(room, humans)
-    for (const id of [...brain, ...puzzles, 'bluff', ...tactics, 'freight']) play(room, humans, id)
-    for (const id of [...tactics, 'freight']) compareSecrets(room, humans, id)
+    for (const id of [...brain, ...puzzles, 'bluff', ...tactics, 'freight', ...partners, ...showdown, ...instinct]) {
+      if (id === 'nap') nap(room, humans)
+      else play(room, humans, id)
+    }
+    for (const id of [...tactics, ...privateChoices]) compareSecrets(room, humans, id)
   } finally {
     room.close()
   }

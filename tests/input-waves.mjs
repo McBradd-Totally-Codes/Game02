@@ -13,8 +13,19 @@ async function pilot() {
   await page.route('**/world.js', module('export function drawWorld() {} export function groundPoint() {}'))
   await page.route('**/game.js', module(`
     export * from './game.js?simulation'
-    import { createPractice } from './game.js?simulation'
-    export const createParty = () => createPractice(window.game, 2)
+    import { createParty as voyage, createPractice, stepParty } from './game.js?simulation'
+    import { games } from './catalog.js'
+    export function createParty() {
+      if (!Array.isArray(window.game)) return createPractice(window.game, 2)
+      const s = voyage(false)
+      s.lineup = window.game.map(id => games.findIndex(game => game.id === id))
+      s.round = s.lineup[0]
+      s.id = window.game[0]
+      const moves = [{ action: true, choice: 0 }, { action: true, choice: 1 }]
+      for (let i = 0; i < 3600 && s.phase === 'board'; i++) stepParty(s, moves, 1/60)
+      if (s.phase !== 'ready') throw Error('Board did not reach countdown')
+      return s
+    }
   `))
   await page.route('**/net.js', module(`
     export function openRoom({ code, onCode, onRoster, onMessage }) {
@@ -71,7 +82,7 @@ try {
   }
 
   for (const [id, length] of [
-    ['census', 210], ['bluff', 168], ['conduit', 168], ['orbitals', 140], ['mirror', 168]
+    ['census', 210], ['bluff', 168], ['conduit', 168], ['orbitals', 140], ['mirror', 168], ['gobble', 69]
   ]) {
     await start(id)
     await advance(length - 2)
@@ -149,6 +160,29 @@ try {
   await advance(1)
   assert.equal(await host.evaluate(() => state().players[1].vx), 0)
 
+  // A release can be lost during travel. Neither the last held direction
+  // nor a delayed movement packet should let an idle skater collect a bead.
+  await start(['latch', 'suds'])
+  await guest.keyboard.down('a')
+  const oldMove = await guest.evaluate(() => packets.shift())
+  await host.evaluate(packet => receive(packet), oldMove)
+  await advance(12)
+  assert.ok(await host.evaluate(() => state().players[1].x < 0), 'Fresh steering reaches the host')
+  await guest.keyboard.up('a')
+  await advance(840)
+  await host.evaluate(() => {
+    for (let i = 0; i < 100 && state().phase !== 'play'; i++) advance(60)
+  })
+  assert.equal(await host.evaluate(() => state().id), 'suds')
+  await advance(90)
+  const beads = () => host.evaluate(() => state().players[1].beads)
+  assert.equal(await beads(), 0, 'A lost release cannot keep moving a guest')
+  await host.evaluate(packet => receive(packet), oldMove)
+  await advance(90)
+  assert.equal(await beads(), 0, 'Steering from the previous game cannot play this one')
+  await deliver()
+  await sync()
+
   await start('echo')
   await advance(85)
   const code = await host.evaluate(() => state().code)
@@ -158,6 +192,139 @@ try {
 
   // Send during an open pick, but deliver after both reveal and reset.
   const disabled = page => page.evaluate(() => ['action', 'alt'].map(id => document.getElementById(id).disabled))
+  for (const [id, reveal, length] of [['flutes', 108, 132], ['kernels', 90, 120]]) {
+    await start(id)
+    await guest.keyboard.press('Enter')
+    await advance(reveal + 1)
+    assert.deepEqual(await disabled(host), [true, true], id + ' reveal')
+    await advance(length - reveal)
+    await deliver()
+    await advance(2)
+    const picks = () => host.evaluate(() => {
+      const s = state()
+      return s.players.slice(0, 2).map(p => s.id === 'flutes' ? p.stroke - 1 : p.choice)
+    })
+    assert.deepEqual(await picks(), [-1, -1], id + ' delayed pick')
+    await sync()
+    for (const key of ['Space', 'Enter']) {
+      await host.keyboard.press(key)
+      await guest.keyboard.press(key)
+      await deliver()
+      await advance(2)
+      await sync()
+      const expected = id === 'flutes' && key === 'Enter' ? 1 : 0
+      assert.deepEqual(await picks(), [expected, expected], id + ' revision')
+      for (const page of [host, guest]) {
+        assert.deepEqual(await disabled(page), [id === 'kernels', id === 'kernels'], id + ' choice lock')
+      }
+    }
+  }
+
+  await start('circus')
+  assert.equal((await disabled(guest))[0], true, 'Wait for your hat')
+  await advance(120)
+  await sync()
+  assert.equal((await disabled(guest))[0], false)
+  await guest.keyboard.press('Space')
+  await advance(174)
+  await deliver()
+  await advance(2)
+  assert.equal(await host.evaluate(() => state().event.teams[0].hit), '', 'Old tap cannot spend your next hat')
+  await sync()
+  await guest.keyboard.press('Space')
+  await deliver()
+  await advance(2)
+  assert.equal(await host.evaluate(() => state().event.teams[0].hit), 'early')
+
+  for (const [id, intro, length] of [['customs', 60, 60], ['shutter', 90, 144]]) {
+    await start(id)
+    assert.equal((await disabled(guest))[0], true, id + ' intro')
+    await advance(intro + 2)
+    await sync()
+    if (id === 'customs') await guest.keyboard.down('d')
+    await guest.keyboard.press('Space')
+    await advance(length)
+    await deliver()
+    await advance(2)
+    const spent = () => host.evaluate(() => {
+      const s = state(), p = s.players[1]
+      return s.id === 'customs' ? p.sent !== -1 : !!p.photo
+    })
+    assert.equal(await spent(), false, id + ' delayed tap')
+    await sync()
+    await guest.keyboard.press('Space')
+    await deliver()
+    await advance(2)
+    assert.equal(await spent(), true, id + ' fresh tap')
+    if (id === 'customs') await guest.keyboard.up('d')
+  }
+
+  for (const id of ['latch', 'snore']) {
+    await start(id)
+    await guest.keyboard.press('Space')
+    await guest.keyboard.press('Space')
+    await host.evaluate(packet => receive(packet), await guest.evaluate(() => packets.shift()))
+    if (id === 'snore') {
+      await guest.keyboard.down('d')
+      await host.evaluate(packet => receive(packet), await guest.evaluate(() => packets.pop()))
+    }
+    await advance(102)
+    await sync()
+    assert.equal((await disabled(guest))[0], false, id + ' recovered')
+    await deliver()
+    await advance(20)
+    const attempts = () => host.evaluate(() => state().players[1].turn)
+    assert.equal(await attempts(), 1, id + ' delayed double tap after recovery')
+    await sync()
+    if (id === 'snore') {
+      await guest.keyboard.up('d')
+      const action = await guest.evaluate(() => document.querySelector('#action span').textContent)
+      assert.equal(action, await guest.evaluate(() => state().event.sleeper === 1 ? 'Throw' : 'Wind'))
+    }
+    await guest.keyboard.press('Space')
+    await deliver()
+    await advance(2)
+    assert.equal(await attempts(), 2, id + ' fresh tap after recovery')
+  }
+
+  await start('nap')
+  const tally = () => host.evaluate(() => state().players.slice(0, 2).map(p => p.taps))
+  assert.equal((await disabled(host))[0], true, 'Wait through the breaths')
+  await advance(290)
+  await sync()
+  const silent = page => page.evaluate(() =>
+    ['clock', 'scores', 'path', 'team'].every(id => !document.getElementById(id).checkVisibility()) &&
+    !document.getElementById('clock').textContent && !document.getElementById('team').textContent)
+  for (const page of [host, guest]) assert.ok(await silent(page))
+  await host.keyboard.press('Space')
+  await host.keyboard.press('Space')
+  await advance(4)
+  assert.deepEqual(await tally(), [1, 0], 'Queued presses cannot mark both intervals')
+  await guest.keyboard.press('Space')
+  await guest.keyboard.press('Space')
+  await host.evaluate(packet => receive(packet), await guest.evaluate(() => packets.shift()))
+  await advance(280)
+  await deliver()
+  await advance(2)
+  assert.deepEqual(await tally(), [1, 1], 'A duplicate mark cannot end the second interval')
+  await sync()
+  for (const page of [host, guest]) {
+    assert.ok(await silent(page))
+    await page.keyboard.press('Space')
+  }
+  await deliver()
+  await advance(2)
+  await sync()
+  assert.deepEqual(await tally(), [2, 2])
+  for (const page of [host, guest]) {
+    assert.ok(await silent(page))
+    assert.equal((await disabled(page))[0], true, 'Both marks spent')
+  }
+  await advance(210)
+  assert.equal(await host.evaluate(() => state().event.phase), 'reveal')
+  assert.equal(await silent(host), false)
+  assert.ok(await host.evaluate(() => state().players.slice(0, 2).every(p => p.score > 0)))
+
   for (const id of ['fault', 'auction', 'spore', 'freight']) {
     await start(id)
     const locked = () => host.evaluate(() => {
@@ -308,7 +475,7 @@ try {
   await host.evaluate(() => { pad.axes[0] = -1 })
   await advance(15)
   assert.equal((await steered())[0], true, 'Returning to center rearms the stick')
-  console.log('Late guest taps, queued taps, movement, releases and ordered rapid input passed')
+  console.log('Late and queued taps, revisions, silent intervals, movement and releases passed')
 } finally {
   await browser.close()
 }

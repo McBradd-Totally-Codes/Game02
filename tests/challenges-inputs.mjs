@@ -114,6 +114,28 @@ async function checkScore(page, touch, game) {
   console.log(touch ? 'Touch ' + page.viewportSize().width : 'Desktop', game.title, 'scored', score)
 }
 
+// Fast mode skips only the wait after the last input. All controls and
+// scoring windows above run on the browser clock at normal speed.
+async function finish(page) {
+  if (process.env.GAME02_FAST === '1') await page.evaluate(async () => {
+    const clock = performance.now.bind(performance)
+    let offset = 0
+    performance.now = () => clock() + offset
+    try {
+      while (offset < 15000 && getParty().phase === 'play') {
+        offset += 1000
+        await poll()
+      }
+    } finally {
+      performance.now = clock
+    }
+  })
+  await page.locator('#again').waitFor({ timeout: 20_000 })
+  const score = await page.evaluate(() => getParty().players[0].score)
+  assert.equal(await page.textContent('#totals .mine b'), score + ' pts')
+  return score
+}
+
 function actions(page, touch, { press, mode }) {
   return async (device, alternate = false) => {
     if (touch) device = 'touch'
@@ -133,9 +155,34 @@ function actions(page, touch, { press, mode }) {
   }
 }
 
+// The filter strip may scroll on a narrow screen. Start on the selected
+// game, navigate backwards across the filters and open one by controller.
+async function browseFilters(page, { press, fit }) {
+  const filters = page.locator('[data-practice-filter]')
+  const keys = await filters.evaluateAll(buttons => buttons.map(b => b.dataset.practiceFilter))
+  const families = ['partners', 'showdown', 'instinct']
+  for (const family of families) assert.ok(keys.includes(family))
+  await page.locator('[data-practice-round]:focus').waitFor()
+  for (const key of keys.reverse()) {
+    if (key === 'partners') await press(page, 14)
+    else await page.keyboard.press('ArrowLeft')
+    const focus = '[data-practice-filter="' + key + '"]:focus'
+    await page.locator(focus).waitFor()
+    if (families.includes(key)) await fit(page, 'focus-' + key, focus)
+    if (key === 'partners') {
+      await press(page, 0)
+      await page.locator('[data-practice-round]:focus').waitFor()
+      assert.equal(await page.textContent('#practiceCount'), '4 games')
+      assert.equal(await page.textContent('#practiceFamily'), 'Partners')
+      return
+    }
+  }
+}
+
 export async function challenges(page, touch, helpers, families = ['brain', 'flight', 'crew', 'clash'], play = playChallenge, replay) {
   const pick = selector => touch ? page.tap(selector) : page.click(selector)
   await pick('#practice')
+  if (families.includes('partners')) await browseFilters(page, helpers)
   const action = actions(page, touch, helpers)
   for (const family of ['classic', 'all', ...families]) {
     const filter = '[data-practice-filter="' + family + '"]'
@@ -156,9 +203,10 @@ export async function challenges(page, touch, helpers, families = ['brain', 'fli
       const controls = { move: ',#moveHint,#action', steer: ',#moveHint', tap: ',#action', choice: ',#action,#alt' }
       const hud = '#scores,#exit,#mute,#clock,#team,#cue' + controls[game.control]
       await helpers.fit(page, game.id, hud)
-      const inputs = { ...helpers, action, steer, pick, hud }
+      const inputs = { ...helpers, action, steer, pick, hud, finish }
       await play(page, touch, game, inputs)
-      await checkScore(page, touch, game)
+      // Snore War settles the entire side at the horn.
+      if (game.id !== 'snore') await checkScore(page, touch, game)
       if (game.id === 'mirror') {
         await page.locator('#again').waitFor({ timeout: 20_000 })
         await helpers.fit(page, 'results-' + game.id, '#result,#totals,#again,#home')

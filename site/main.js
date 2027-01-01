@@ -1,14 +1,16 @@
 import { createParty, createPractice, stepParty, jumpCue } from './game.js'
 import { beatOpen } from './events.js'
 import { drawWorld, groundPoint } from './world.js'
-import { bindings, createControls, motionHint, padCode, prompt, sharedPrompt } from './input.js'
+import { actionLabel, bindings, createControls, motionHint, padCode, prompt, sharedPrompt } from './input.js'
 import { mountPractice } from './practice.js'
 import { openRoom } from './net.js'
 import { games } from './catalog.js'
 import { challengeCue } from './challenges/index.js'
 import { saveShot } from './challenges/rescue.js'
 import { uncoupleNow } from './challenges/racing.js'
+import { canWind, throwNow } from './challenges/showdown.js'
 import { mountBoard, results, stakes } from './board-ui.js'
+import { roundTitle, teamLabel } from './round-results.js'
 
 const $ = id => document.getElementById(id)
 const canvas = $('stage')
@@ -35,8 +37,10 @@ function challengeTurn(index) {
   if (party.id === 'sling') return 'sling:' + e.wave + ':' + party.players[index].bursts
   if (party.id === 'quarry') return 'quarry:' + party.players[index].level
   if (party.id === 'hitch') return 'hitch:' + e.post
+  if (party.id === 'nap') return 'nap:' + e.wave + ':' + party.players[index].taps
+  if (party.id === 'latch' || party.id === 'snore') return party.id + ':' + party.players[index].turn
   const turn = e?.wave ?? e?.round ?? e?.heat ?? e?.shot
-  if (turn != null) return party.id + ':' + turn
+  return turn == null ? party.id : party.id + ':' + turn
 }
 
 // A new drill or cage must start from neutral, even with a held stick or
@@ -206,7 +210,7 @@ function connect(code = '') {
       } else if (!seat && active() && message.type === 'input') {
         const remote = inputs[sender]
         if (!sender || !remote) return
-        if ((message.decision ?? '') !== decision(sender)) return
+        if (message.decision !== decision(sender)) return
         if (party.phase === 'board') {
           if (party.board.stage === 'roll') {
             if (message.action === true) press('action', -1, sender)
@@ -218,7 +222,7 @@ function connect(code = '') {
         if (!current && party.id === 'burrow' && axis(message.x)) return
         steerX(sender, axis(message.x))
         remote.z = axis(message.z)
-        // Movement and releases remain valid even if the associated tap arrived late.
+        // Within the same game, movement and releases survive a late tap.
         if (current) {
           if (message.action === true) press('action', -1, sender)
           else if (message.alt === true) press('alt', -1, sender)
@@ -313,13 +317,8 @@ $('again').onclick = () => {
 }
 
 function podium(final) {
-  const { players, winners, round } = party
-  const vip = final && !party.practice
-  const tied = winners.length > 1
-  const won = !shared() && winners.includes(seat)
-  const message = vip ? (won ? 'You’re VIP!' : pilots[winners[0]] + ' is VIP!') :
-    (won ? 'You win!' : pilots[winners[0]] + ' wins!')
-  $('result').textContent = tied ? (vip ? 'Shared VIP!' : 'Round tied!') : message
+  const { players, round } = party
+  $('result').textContent = roundTitle(party, pilots, seat, shared())
   show('finish', final)
   show('finishHint', final)
   if (final && ['keyboard','gamepad'].includes(controls.device)) $('again').focus()
@@ -328,7 +327,8 @@ function podium(final) {
     $('totals').replaceChildren(...ranking.map(i => {
       const row = document.createElement('div')
       row.className = 'p' + i + (seat === i ? ' mine' : '')
-      row.textContent = pilots[i] + (seat === i ? ' · You' : '')
+      const team = teamLabel(party, i)
+      row.textContent = [pilots[i], seat === i && 'You', team].filter(Boolean).join(' · ')
       const score = document.createElement('b')
       score.textContent = players[i].score + ' pts'
       row.append(score)
@@ -342,6 +342,17 @@ function podium(final) {
   const outcome = party.launch ? 'Lap complete' : 'Reach the rocket'
   $('outcome').textContent = final ? (party.success ? 'Mission complete!' : 'Mission incomplete') + ' · ' + fuel :
     (party.lit[round] ? '+2 fuel' : 'Target missed') + ' · ' + fuel + ' · ' + outcome
+  if (!final && party.event?.teams) {
+    const teams = document.createElement('span')
+    teams.className = 'roundTeams'
+    for (const team of party.event.teams) {
+      const label = document.createElement('span')
+      label.classList.toggle('mine', team.seats.includes(seat))
+      label.textContent = teamLabel(party, team.seats[0]) + ' · ' + team.score + (team.score === 1 ? ' pt' : ' pts')
+      teams.append(label, ' ')
+    }
+    $('outcome').append(teams)
+  }
   $('next').textContent = results(party, pilots, seat, final)
 }
 
@@ -363,15 +374,15 @@ function hints(device = controls.device) {
   const tap = device === 'touch'
   const alternating = game.control === 'alternate'
   const echo = game.control === 'echo'
-  const action = echo ? 'Sun' : game.primary ?? (game.id === 'relay' ? 'Load' : game.action)
+  const action = actionLabel(game, party.event, seat)
   const secondary = echo ? 'Moon' : game.secondary
   if (shared()) {
-    const p1 = sharedPrompt(game, 0)
-    const p2 = sharedPrompt(game, 1)
+    const p1 = sharedPrompt(game, 0, party.event)
+    const p2 = sharedPrompt(game, 1, party.event)
     writeText('keys1', p1)
     writeText('keys2', p2)
     writeText('introHint', 'P1 ' + p1.replace('\n', ' / ') + '\nP2 ' + p2.replace('\n', ' / '))
-  } else writeText('introHint', prompt(game, device))
+  } else writeText('introHint', prompt(game, device, party.event, seat))
   writeText('moveHint', game.control === 'steer' ? prompt(game, device) : motionHint(game, device))
   $('action').firstElementChild.textContent = tap && alternating ? 'Right' : action
   $('alt').firstElementChild.textContent = secondary ?? (tap ? 'Left' : game.action)
@@ -457,6 +468,18 @@ function attemptOpen(index, key) {
     case 'sling': return !p.burst && !p.stun
     case 'quarry': return !p.cut && p.level < e.ledges.length
     case 'hitch': return p.riding
+    case 'flutes': return e.phase === 'play'
+    case 'circus': {
+      const team = e.teams[p.crew]
+      return !e.done && team.owner === index && !team.hit
+    }
+    case 'latch': return !p.stun && p.grips < 10
+    case 'gobble': return e.phase === 'play' && p.pile < 12 && p.choice === -1
+    case 'snore': return e.sleeper === index ? !p.cooldown : canWind(e, p)
+    case 'customs': return e.phase === 'play' && p.sent === -1
+    case 'nap': return e.phase === 'play' && p.taps < 2
+    case 'shutter': return e.phase === 'play' && !p.photo
+    case 'kernels': return e.phase === 'play' && p.choice === -1
     default: return true
   }
 }
@@ -472,6 +495,11 @@ function highlight(index) {
     case 'sling': return p.charge === 1
     case 'quarry': return p.near >= 0 && e.ledges[p.level][p.near].owner === -1
     case 'hitch': return uncoupleNow(e)
+    case 'circus': return Math.abs(e.time - e.landing) <= .38
+    case 'latch': return p.near
+    case 'snore': return e.sleeper !== index || throwNow(e, p)
+    case 'customs': return p.aim !== -1
+    case 'shutter': return p.near !== -1
     default: return false
   }
 }
@@ -483,7 +511,7 @@ function guide(player) {
   const alternating = control === 'alternate'
   const echo = control === 'echo'
   const canAct = echo ? !party.showing && player.next < party.code.length :
-    !player.cooldown && !player.stun && !player.out && !(id === 'putt' && player.shot)
+    !player.cooldown && (!player.stun || id === 'gobble') && !player.out && !(id === 'putt' && player.shot)
   const ready = p => !p.cooldown && !p.stun && (id !== 'dance' || beatOpen(party, p))
   const activeSide = playing && alternating && ready(player)
   const secondSide = shared() && playing && alternating && ready(party.players[1])
@@ -542,27 +570,38 @@ function guide(player) {
 function teamScore() {
   const total = party.players.reduce((sum, p) => sum + p.score, 0)
   const lit = party.lit[party.round]
-  if (lit && !party.practice) return '★ +2 fuel!'
+  const team = party.event?.teams?.[party.players[seat].crew]
+  const points = team ? teamLabel(party, seat) + ' · ' + team.score + ' pts   /   ' : ''
+  if (lit && !party.practice) return points + '★ +2 fuel!'
   if (lit && total < party.targets[party.round]) return '★ Team target met'
-  return (lit ? '★ ' : '') + 'Team · ' + total + '/' + party.targets[party.round] + ' ' + games[party.round].unit
+  if (team) return points + (lit ? '★ ' : '') + 'Crew · ' + total + '/' + party.targets[party.round]
+  const group = party.id === 'snore' ? 'Crew' : 'Team'
+  return (lit ? '★ ' : '') + group + ' · ' + total + '/' + party.targets[party.round] + ' ' + games[party.round].unit
 }
 
 function paint() {
   if (phase !== party.phase) changePhase()
+  // During the silent count even a hidden, ticking output can announce the time.
+  const counting = phase === 'play' && party.id === 'nap' && party.event.phase === 'play'
   const left = Math.ceil(party.remaining)
   const moving = phase === 'board' && (['move','land'].includes(party.board.stage) || party.board.rolled && party.board.stage === 'roll')
   const label = moving ? 'Go!' : phase === 'ready' ? '14s' : left + 's'
-  if ($('clock').textContent !== label) $('clock').textContent = label
+  writeText('clock', counting ? '' : label)
   if (phase === 'board') boardHUD()
   if (phase === 'ready') writeText('count', String(left))
   if (phase === 'ready' || phase === 'play') {
-    writeText('team', teamScore())
+    $('controls').classList.toggle('counting', counting)
+    show('clock', !counting)
+    show('scores', !counting)
+    show('team', !counting)
+    writeText('team', counting ? '' : teamScore())
   }
   const player = party.players[seat]
-  sound(player)
+  if (!counting) sound(player)
   if (phase === 'ready' || phase === 'play') guide(player)
-  for (let i = 0; i < party.players.length; i++) {
+  for (let i = 0; !counting && i < party.players.length; i++) {
     const score = $('scores').children[i].firstElementChild
+    score.parentElement.classList.toggle('hollow', party.players[i].helped === false)
     const value = String(party.players[i].score)
     if (score.textContent !== value) score.textContent = value
   }
@@ -597,6 +636,8 @@ function update() {
     for (const input of inputs) {
       input.action = input.alt = false
       input.choice = -1
+      // A guest's release may arrive during the board, or never arrive.
+      if (party.phase !== 'play' && party.phase !== 'ready') input.x = input.z = 0
     }
   }
   if (room && (sinceSync >= .04 || !active())) {
@@ -640,12 +681,14 @@ function move(x, z, index = seat) {
   if (local.x === nextX && local.z === nextZ && !pending[index].length) return
   steerX(index, nextX)
   local.z = nextZ
-  if (seat) room.send({ type: 'input', turn: challengeTurn(index), ...local })
+  if (seat) room.send({ type: 'input', decision: decision(index), turn: challengeTurn(index), ...local })
 }
 
-// A slow response to a stop must never select the fork on the same space.
+// A slow response to a stop must never select the next fork. Steering must
+// also stay in its game, including titles without waves or turn counters.
 function decision(index) {
-  return party.phase === 'board' ? [party.leg,party.board.stage,party.board.arrived[index]].join('/') : ''
+  return party.phase === 'board' ? [party.leg,party.board.stage,party.board.arrived[index]].join('/') :
+    party.leg + '/' + party.id
 }
 
 function canRoll(index) {

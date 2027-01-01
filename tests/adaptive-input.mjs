@@ -29,7 +29,6 @@ async function openPractice(page) {
   const ids = await page.evaluate(async () => {
     window.getParty = (await import('./main.js')).getParty
     const { games } = await import('./catalog.js')
-    Math.random = () => 3 / 16
     await document.fonts.ready
     document.querySelector('#practice').click()
     return games.map(game => game.id)
@@ -38,11 +37,12 @@ async function openPractice(page) {
   assert.equal(await page.locator('[data-practice-round]').count(), games.length)
 }
 
-async function startRound(page, index) {
-  await page.evaluate(index => {
+async function startRound(page, index, seed = 3 / 16) {
+  await page.evaluate(({ index, seed }) => {
+    Math.random = () => seed
     document.querySelector('[data-practice-round="' + index + '"]').click()
     document.querySelector('#practiceStart').click()
-  }, index)
+  }, { index, seed })
   // The game caps elapsed time at two seconds per frame. Split the countdown.
   await page.clock.fastForward(1600)
   await page.clock.fastForward(1600)
@@ -116,8 +116,29 @@ function checkPrompts({ game, mode }) {
   const dual = ['alternate', 'choice', 'echo'].includes(game.control)
   const alternatingTouch = mode === 'touch' && game.control === 'alternate'
   const alternate = game.control === 'echo' ? 'Moon' : game.secondary ?? game.action
-  checkLayout('scores', true)
-  checkButton('action', game.control !== 'steer', primary, alternatingTouch ? 'Right' : game.primary ?? game.action)
+  const dark = game.id === 'nap' && state.event.phase === 'play'
+  checkLayout('scores', !dark)
+  if (game.id === 'nap') {
+    checkLayout('clock', !dark)
+    checkLayout('team', !dark)
+    checkLayout('path', false)
+    if (dark) {
+      if (document.getElementById('clock').textContent || document.getElementById('team').textContent) {
+        issues.push('Counting HUD leaks time or totals')
+      }
+      const cue = checkLayout('cue', true)
+      const taps = state.players[0].taps
+      if (cue?.innerText !== ['Count 3 s', 'Count 5 s', 'Marked'][taps]) issues.push('Wrong local tap cue')
+      if (document.getElementById('action').disabled !== (taps === 2)) issues.push('Wrong mark availability')
+    }
+  }
+  if (game.id === 'snore') {
+    const cue = checkLayout('cue', true)
+    const role = state.event.sleeper === 0 ? /^(Watch|← Toy|Toy →|Aim|Throw!)$/ : /^(Wind!|Slide)$/
+    if (!role.test(cue?.innerText)) issues.push('Unexpected role cue ' + cue?.innerText)
+  }
+  const action = game.id === 'snore' ? (state.event.sleeper === 0 ? 'Throw' : 'Wind') : game.primary ?? game.action
+  checkButton('action', game.control !== 'steer', primary, alternatingTouch ? 'Right' : action)
   checkButton('alt', dual, secondary, alternatingTouch ? 'Left' : alternate)
   if (dual && boxes.has('action') && boxes.has('alt')) {
     const primaryLeft = boxes.get('action').left < boxes.get('alt').left
@@ -189,7 +210,29 @@ async function checkExpedition(page, game, mode) {
   }
 }
 
-async function run(name, width, height, touch, actionMode, expeditionsOnly = false) {
+async function checkNap(page, game, mode) {
+  const check = async (phase, taps) => {
+    const state = await page.evaluate(() => getParty())
+    assert.equal(state.event.phase, phase)
+    assert.equal(state.players[0].taps, taps)
+    assert.deepEqual(await page.evaluate(checkPrompts, { game, mode }), [], 'nap ' + phase)
+  }
+  assert.equal(await page.evaluate(() => getParty().players[0].taps), 0)
+  for (let taps = 1; taps <= 2; taps++) {
+    await useAction(page, mode)
+    await check('play', taps)
+  }
+  // Advance to the 13-second reveal without crossing the round end.
+  const remaining = await page.evaluate(() => getParty().remaining)
+  let ms = Math.round((remaining - .5) * 1000)
+  while (ms > 0) {
+    await page.clock.fastForward(Math.min(ms, 1600))
+    ms -= 1600
+  }
+  await check('reveal', 2)
+}
+
+async function run(name, width, height, touch, actionMode) {
   const modes = touch ? ['mouse', 'keyboard', 'touch', 'gamepad', 'keyboard'] : ['mouse', 'keyboard', 'gamepad', 'mouse']
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, isMobile: touch })
   const errors = []
@@ -201,15 +244,30 @@ async function run(name, width, height, touch, actionMode, expeditionsOnly = fal
   let label = name + '-practice'
   try {
     await openPractice(page)
-    const rounds = [...games.entries()].filter(([, game]) => !expeditionsOnly || expedition(game))
-    for (const [index, game] of rounds) {
+    const rounds = [...games.entries()]
+    // The default seed gives the local pilot a mouse. Replay with the sleeper.
+    const snore = games.findIndex(game => game.id === 'snore')
+    rounds.push([snore, games[snore], 1 / 16])
+    for (const [round, [index, game, seed]] of rounds.entries()) {
       label = name + '-' + game.id
-      await startRound(page, index)
+      await startRound(page, index, seed)
+      if (game.id === 'snore') {
+        assert.equal(await page.evaluate(() => getParty().event.sleeper === 0), seed !== undefined)
+      }
+      if (game.id === 'nap') {
+        assert.equal(await page.evaluate(() => getParty().event.phase), 'intro')
+        await page.clock.fastForward(1600)
+        await page.clock.fastForward(500)
+      }
       for (const [step, mode] of modes.entries()) {
         label = name + '-' + game.id + '-' + mode
-        await switchInput(page, mode, index, step)
+        await switchInput(page, mode, round, step)
         const issues = await page.evaluate(checkPrompts, { game, mode })
         assert.deepEqual([...issues, ...errors], [], label)
+      }
+      if (game.id === 'nap') {
+        label = name + '-nap-marks'
+        await checkNap(page, game, actionMode)
       }
       if (expedition(game)) {
         label = name + '-' + game.id + '-availability'
@@ -218,7 +276,7 @@ async function run(name, width, height, touch, actionMode, expeditionsOnly = fal
       await page.keyboard.press('Escape')
     }
     assert.deepEqual(errors, [])
-    console.log(name, rounds.length, 'games,', rounds.length * modes.length, 'input checks passed')
+    console.log(name, games.length, 'games plus a second Snore role,', rounds.length * modes.length, 'input checks passed')
   } catch (error) {
     const path = 'local/adaptive-input/' + label + '.png'
     await mkdir('local/adaptive-input', { recursive: true })
@@ -243,8 +301,8 @@ try {
   await run('Phone', 360, 640, true, 'touch')
   await run('Tablet', 1024, 768, true, 'gamepad')
   await run('Desktop', 1366, 768, false, 'keyboard')
-  await run('Compact', 320, 568, true, 'touch', true)
-  await run('Landscape', 568, 320, true, 'mouse', true)
+  await run('Compact', 320, 568, true, 'touch')
+  await run('Landscape', 568, 320, true, 'mouse')
 } finally {
   await browser.close()
 }

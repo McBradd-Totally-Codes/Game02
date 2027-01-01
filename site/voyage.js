@@ -1,6 +1,6 @@
 import { games } from './catalog.js'
 import { newTurn, forecast, pass, buy, challenge, cost, price, kind, exit,
-  raid, prize, log, late, items, distance, gateOpen } from './circuit.js'
+  raid, prize, log, late, items, distance, gateOpen, team } from './circuit.js'
 import { nodes, drops, finish } from './planet.js'
 
 export function random(s) {
@@ -73,10 +73,13 @@ function dice(s, inputs) {
     if (b.die[i]) continue
     const p = s.players[i], options = loadout(p)
     if (inputs[i]?.alt) b.gear[i] = (b.gear[i]+1) % options.length
-    if (i < s.humans && s.remaining && !inputs[i]?.action) continue
+    if (i < s.humans && !inputs[i]?.action) {
+      if (s.remaining) continue
+      b.gear[i] = 0
+    }
     if (i >= s.humans) {
       const target = distance(s,p.node,s.circuit.core) - p.bonus
-      const ideal = options.findIndex(o => o.face === target)
+      const ideal = s.leg && p.credits >= price(s) ? options.findIndex(o => o.face === target) : -1
       b.gear[i] = ideal > 0 ? ideal : options.findIndex(o => o.item && o.item !== 'dial')
       if (b.gear[i] < 0) b.gear[i] = 0
     }
@@ -92,15 +95,23 @@ function dice(s, inputs) {
   }
   // Resolve gear together in initiative order, independent of network timing.
   b.rolled = true
+  // A Magnet can break a Guard, changing the list of usable items mid-roll.
+  const committed = s.players.map((p,i) => loadout(p)[b.gear[i]])
   for (const i of b.order) {
     const p = s.players[i]
-    const {item,index} = loadout(p)[b.gear[i]]
+    const {item,index} = committed[i]
     if (!item) continue
     p.gear.splice(index,1)
     if (item === 'twin') b.extra[i] += roll(s)
     if (item === 'tow') {
+      b.towed ??= {}
+      b.towed[team(s,i)] = true
       b.extra[i] += 2
       b.extra[i ^ 1] += 2
+    }
+    if (item === 'snare') {
+      s.circuit.traps.push({id:p.node,owner:i})
+      log(s,i,'Snare armed')
     }
     if (item === 'guard') p.guard = true
     if (item === 'magnet') raid(s,i)
@@ -134,14 +145,19 @@ function beginStep(s) {
 function autoPick(s,i) {
   const b = s.board, p = s.players[i]
   if (b.offers[i] === 'core') return 0
-  if (b.offers[i]) return Number(i < s.humans || p.credits - cost(s,p.node) < price(s) && p.gear.length > 0)
+  if (b.offers[i]) {
+    const reserve = p.credits >= price(s) && distance(s,p.node,s.circuit.core) <= b.remaining[i] + 6
+    return Number(i < s.humans || reserve && p.credits - cost(s,p.node) < price(s))
+  }
   const values = [0,1].map(lane => {
-    const route = forecast(s,p.node,lane,b.remaining[i])
+    const route = forecast(s,p.node,lane,b.remaining[i],i)
     const end = route.path.at(-1)
     const tile = kind(s,end)
-    return (route.drone ? 4 : 0) + (route.dock && p.credits >= price(s) ? 12 : 0)
-      + (gateOpen(s,nodes[p.node].next[lane]) ? 4 : 0) + (tile === 'energy' ? 3 : tile === 'setback' ? -6 : 0)
-      - distance(s,end,s.circuit.core)*.45 + random(s)*2
+    // Distance from the dock to itself measures the next lap, not this purchase.
+    const dock = route.dock && p.credits >= price(s)
+    return (route.drone ? 4 : 0) + (dock ? 12 : -distance(s,end,s.circuit.core)*.45)
+      + (route.path.some(id => gateOpen(s,id)) ? 4 : 0) + (tile === 'energy' ? 3 : tile === 'setback' && !p.guard ? -6 : 0)
+      + random(s)*2
   })
   return Number(values[1] > values[0])
 }
@@ -226,7 +242,7 @@ function land(s) {
       c.nextSun = (c.sun + 2) % 4
       log(s,i,'Gate shifted')
     } else if (tile === 'cache' && p.gear.length < 3 && s.leg+1 < s.lineup.length) {
-      const item = s.mode === 'chart' ? 'dial' : ['twin','guard','magnet'][Math.floor(random(s)*3)]
+      const item = s.mode === 'chart' ? 'dial' : ['twin','guard','magnet','snare'][Math.floor(random(s)*4)]
       p.gear.push(item)
       log(s,i,items[item][0] + ' stored')
     } else if (tile === 'theft') raid(s,i)
@@ -243,6 +259,14 @@ function land(s) {
     } else if (tile !== 'start' && tile !== 'sun') prize(s,i,payout)
   }
   challenge(s)
+  // Check partners after jumps, slips and Guard. Two Tows still pay once.
+  if (s.mode === 'pairs' && b.towed) {
+    for (const i of b.order) {
+      if (!b.towed[team(s,i)] || b.to[i] !== b.to[i ^ 1]) continue
+      s.players[i].credits += 6
+      log(s,i,'Tow together +6 cr')
+    }
+  }
   if (s.mode === 'chart' && s.leg+1 < s.lineup.length) stage(s,'vote',8)
   else stage(s,'land',2)
 }

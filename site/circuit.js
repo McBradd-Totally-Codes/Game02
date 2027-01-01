@@ -9,6 +9,7 @@ export const modes = {
 }
 export const items = {
   twin: ['Twin', 'Roll twice', 8],
+  snare: ['Snare', 'Trap this spot', 5],
   dial: ['Dial', 'Choose 1–6', 6],
   magnet: ['Magnet', 'Take up to 6 cr from a leader', 7],
   guard: ['Guard', 'Block the next hit', 4],
@@ -18,7 +19,7 @@ export const gates = [25, 26, 28, 31]
 export const bypass = [7, 11, 18, 23]
 export const regions = ['Palm', 'Glacier', 'Crater', 'Candy']
 export const stores = [9, 15, 21, 27]
-const coreStops = [6, 12, 18, 1]
+export const coreStops = [6, 12, 16, 1, 8, 18, 20, 4]
 const droneStops = [5, 13, 19, 2]
 export const awards = { miles:'Most steps', assists:'Most bolts', visits:'Most shop buys', wins:'Most wins', hits:'Most setbacks' }
 export const late = s => s.leg >= s.lineup.length - 3
@@ -26,10 +27,15 @@ export const team = (s, i) => s.mode === 'pairs' ? Math.floor(i / 2) : i
 export const zone = s => regions[s.circuit.sun]
 export const price = s => s.mode === 'flash' || late(s) ? 12 : 20
 export const shopItem = (s, id) => {
-  const stock = s.mode === 'pairs' ? ['tow','dial','guard','magnet','twin'] : ['twin','dial','guard','magnet']
+  const stock = s.mode === 'pairs' ? ['tow','dial','guard','magnet','twin'] : ['twin','dial','guard','magnet','snare']
   return stock[(stores.indexOf(id) + s.leg) % stock.length]
 }
 export const cost = (s, id) => Math.ceil(items[shopItem(s,id)][2] / (late(s) ? 2 : 1))
+function shopOpen(s,id,p) {
+  const index = stores.indexOf(id)
+  return index >= 0 && s.leg+1 < s.lineup.length && (s.mode !== 'chart' || s.circuit.stock[index] > 0)
+    && (!p || p.gear.length < 3 && p.credits >= cost(s,id))
+}
 export const gateOpen = (s, id) => id === gates[s.circuit.sun]
 export const exit = (s, id, lane = 0) => gateOpen(s,id) ? bypass[s.circuit.sun] : nodes[id].next[lane]
 export const kind = (s,id) => gateOpen(s,id) ? 'sun' : nodes[id].type
@@ -64,7 +70,7 @@ export function distance(s, from, target) {
 
 // Plan one segment, leaving later junctions to the pilot. A stop is triggered
 // even when passing through, whereas a pad only fires on the final step.
-export function forecast(s, id, lane, steps) {
+export function forecast(s, id, lane, steps, seat) {
   const path = []
   while (path.length < steps) {
     id = exit(s, id, path.length ? 0 : lane)
@@ -73,9 +79,19 @@ export function forecast(s, id, lane, steps) {
   }
   const dock = path.includes(s.circuit.core)
   const drone = path.includes(s.circuit.drone)
-  const shop = path.some(n => stores.includes(n))
-  const end = path.length < steps ? 'Fork' : tileName(s,id)
-  const via = dock ? 'Core' : drone ? 'Pip' : shop ? 'Shop' : path.some(n => gateOpen(s,n)) ? 'Sun' : ''
+  const p = s.players[seat]
+  const shop = path.some(n => shopOpen(s,n,p))
+  const trap = s.circuit.traps.some(t => path.includes(t.id) && (!p || team(s,t.owner) !== team(s,seat)))
+  const guard = p?.guard && !trap
+  const tile = kind(s,id)
+  const landing = tile === 'boost' || tile === 'setback' && !guard ? nodes[id].warp : id
+  const heat = s.circuit.flare && inCrater(landing)
+  let end = tileName(s,id)
+  if (path.length < steps) end = 'Fork'
+  else if (heat) end = guard && tile !== 'setback' ? 'Guard' : 'Heat −8'
+  else if (tile === 'setback' && guard) end = 'Guard'
+  else if (tile === 'cache' && p?.gear.length === 3) end = late(s) ? '+6 cr' : '+3 cr'
+  const via = trap ? 'Trap' : dock ? 'Core' : drone ? 'Pip' : shop ? 'Shop' : path.some(n => gateOpen(s,n)) ? 'Sun' : ''
   return {path, dock, shop, drone, detail: via && !end.startsWith(via) ? via + ' · ' + end : end}
 }
 
@@ -86,16 +102,13 @@ export function prepare(s, mode) {
     s.lineup = s.lineup.slice(0,5)
     s.fuelGoal = Math.ceil(s.fuelGoal * s.lineup.length / s.done.length)
   }
-  if (s.mode === 'pairs' && s.players.length % 2) {
-    s.players.push({...s.players[0], badge:false})
-  }
   for (const p of s.players) Object.assign(p, {
     cores: flash ? 1 : 0, credits: flash ? 42 : 20,
     gear: s.mode === 'chart' ? ['dial','twin','guard'] : [flash ? 'twin' : s.mode === 'pairs' ? 'tow' : 'dial'],
     guard:false, miles:0, assists:0, visits:0, wins:0, hits:0
   })
   s.circuit = {
-    core:6, stock:stores.map(() => 2), secret:-1, sun:1, nextSun:2, drone:-1, carrier:-1, expires:-1, finder:-1,
+    core:6, stock:stores.map(() => 2), traps:[], secret:-1, sun:1, nextSun:2, drone:-1, carrier:-1, expires:-1, finder:-1,
     awards:[], log:[], round:[], bank:0
   }
 }
@@ -119,6 +132,7 @@ export const champions = s => {
 export function newTurn(s) {
   const c = s.circuit
   c.log = []
+  c.flare = s.mode !== 'chart' && s.leg % 4 === 3
   c.round = []
   c.duel = []
   c.stake = 0
@@ -197,12 +211,23 @@ export function pass(s, i) {
     s.board.swapped = true
     log(s,i,'Caught Pip!')
   }
+  const trap = c.traps.findIndex(t => t.id === id && team(s,t.owner)!==team(s,i))
+  if (trap >= 0) {
+    const [{owner}] = c.traps.splice(trap,1)
+    const before=p.credits
+    if (prize(s,i,-5)) {
+      const loot=before-p.credits
+      s.players[owner].credits+=loot
+      log(s,owner,'Snare +'+loot)
+    }
+  }
   if (gateOpen(s,id)) prize(s,i,6)
   if (id === c.core) {
-    if (p.credits >= price(s)) return 'core'
-    log(s,i,'Need ' + (price(s)-p.credits) + ' cr')
+    if (s.board.openingBuyers?.includes(i)) log(s,i,'Turn 1 · One core per pilot')
+    else if (p.credits >= price(s)) return 'core'
+    else log(s,i,'Need ' + (price(s)-p.credits) + ' cr')
   }
-  if (stores.includes(id) && (s.mode !== 'chart' || c.stock[stores.indexOf(id)] > 0) && p.credits >= cost(s,id) && p.gear.length < 3 && s.leg+1 < s.lineup.length) return 'shop'
+  if (shopOpen(s,id,p)) return 'shop'
   return ''
 }
 
@@ -213,6 +238,7 @@ export function buy(s,i) {
     const n = c.carrier === i && p.credits >= 2*price(s) ? 2 : 1
     p.credits -= n * price(s)
     p.cores += n
+    if (s.mode === 'flash' && !s.leg) (s.board.openingBuyers ??= []).push(i)
     c.core = coreStops[(coreStops.indexOf(id)+1) % coreStops.length]
     log(s,i,'+' + n + (n === 1 ? ' core!' : ' cores!'))
   } else {
@@ -231,9 +257,26 @@ export function buy(s,i) {
 
 // The landing colours create asymmetric team challenges without changing
 // any minigame controls or scoring. Averages let one pilot face a larger side.
+export const inCrater = id => id >= 13 && id <= 17 || id >= 28 && id <= 30
+
 export function challenge(s) {
   const c = s.circuit
   const seats = s.board.order
+  if (c.flare) {
+    for (const i of seats) {
+      if (!inCrater(s.board.to[i])) continue
+      const p=s.players[i]
+      if (p.guard) {
+        p.guard=false
+        log(s,i,'Guard blocked heat')
+      } else {
+        const loss=Math.min(8,p.credits)
+        p.credits-=loss
+        c.bank+=loss
+        log(s,i,'Flare −'+loss)
+      }
+    }
+  }
   c.sides = s.players.map(p => ['setback','battle','theft','switch'].includes(kind(s,p.node)) ? 1 : 0)
   if (late(s) || s.mode === 'flash') {
     for (const i of seats) {
@@ -256,12 +299,13 @@ export function settle(s, final) {
   }
   const sideWin = new Set(c.sides).size > 1 ? Math.sign(mean(1)-mean(0)) : 0
   c.sideWin = sideWin ? Number(sideWin > 0) : -1
+  c.paidPot = best ? Math.floor(c.bank/top.length) : 0
   c.round = ps.map((p,i) => {
     const won = p.score === best && best > 0
     if (won) p.wins++
     const base = won ? 10 : 2 + Math.floor(5 * ps.filter(q => q.score < p.score).length / (ps.length-1))
     const teamBonus = sideWin && c.sides[i] === Number(sideWin > 0) ? 3 : 0
-    const pot = won ? Math.floor(c.bank / top.length) : 0
+    const pot = won ? c.paidPot : 0
     p.credits += base + teamBonus + pot
     return base + teamBonus + pot
   })
@@ -282,9 +326,10 @@ export function settle(s, final) {
   if (final) {
     const pool = Object.keys(awards)
     const list = s.mode === 'chart' ? ['miles'] : []
-    while (s.mode !== 'chart' && list.length < (s.mode === 'flash' ? 1 : 2)) {
+    const available = pool.filter(key => ps.some(p => p[key] > 0))
+    while (s.mode !== 'chart' && available.length && list.length < (s.mode === 'flash' ? 1 : 2)) {
       s.seed = (Math.imul(s.seed,1664525) + 1013904223) >>> 0
-      list.push(pool.splice(Math.floor(s.seed / 4294967296 * pool.length),1)[0])
+      list.push(available.splice(Math.floor(s.seed / 4294967296 * available.length),1)[0])
     }
     for (const stat of list) {
       const record = Math.max(...ps.map(p => p[stat]))

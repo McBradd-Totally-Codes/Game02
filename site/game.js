@@ -77,6 +77,7 @@ export function createPractice(id, humanCount = 1) {
 
 function setupParty(humans, previousWinners, practiceRound = -1, mode = 'orbit') {
   const practice = practiceRound >= 0
+  const seats = Math.max(4, humans + (mode === 'pairs' ? humans % 2 : 0))
   const s = {
     humans, solo: humans === 1, practice, local: practice && humans === 2,
     leg: 0, seed: Math.floor(Math.random() * 4294967296),
@@ -85,7 +86,7 @@ function setupParty(humans, previousWinners, practiceRound = -1, mode = 'orbit')
     done: games.map(() => false), lit: games.map(() => false),
     targets: games.map(game => game.targets[humans - 1]),
     lineup: practice ? [practiceRound] : games.map((_, i) => i),
-    players: Array.from({ length: Math.max(4, humans) }, (_, i) => ({
+    players: Array.from({ length: seats }, (_, i) => ({
       points: 0, node: 0, laps: 0, bonus: 0, score: 0, badge: previousWinners.includes(i)
     }))
   }

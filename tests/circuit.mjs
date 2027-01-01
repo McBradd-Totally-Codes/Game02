@@ -117,6 +117,64 @@ function move(s,nodes,steps=[1,1,1,1]) {
   s.players[2].cores=1
   assert.deepEqual(champions(s),[2,3])
 }
+for (const activated of [[1],[0,1],[]]) {
+  const s=room('pairs')
+  s.circuit.secret=-1
+  s.players.forEach((_,i)=>{ if (activated.includes(i)) s.board.gear[i]=1 })
+  tick(s,Array(4).fill({action:true}))
+  const extra=2*activated.length
+  assert.deepEqual(s.board.extra,[extra,extra,0,0])
+  // Pilot 0 jumps to pilot 1's bolt. The other pair also land together, without Tow.
+  move(s,[9,12,2,2])
+  until(s,()=>s.phase==='ready',choose(0,0,0,0))
+  assert.deepEqual(s.players.map(p=>p.node),[13,13,3,3])
+  const wallet=activated.length ? 26 : 20
+  assert.deepEqual(s.players.map(p=>p.credits),[wallet,wallet,20,20])
+  const bonus=s.circuit.log.filter(([,text])=>text==='Tow together +6 cr')
+  assert.deepEqual(bonus.map(([i])=>i).sort(),activated.length ? [0,1] : [])
+}
+{
+  const s=room('pairs')
+  s.circuit.secret=-1
+  s.players[2].guard=true
+  tick(s,[{},{},{alt:true}])
+  tick(s,Array(4).fill({action:true}))
+  // Same slip, different destinations because only one pilot is guarded.
+  move(s,[2,2,24,24])
+  until(s,()=>s.phase==='ready')
+  assert.deepEqual(s.players.map(p=>p.node),[3,3,25,2])
+  assert.deepEqual(s.players.map(p=>p.credits),[20,20,20,17])
+  s.leg++
+  board(s)
+  s.circuit.secret=-1
+  move(s,[2,2,2,2])
+  until(s,()=>s.phase==='ready')
+  assert.deepEqual(s.players.map(p=>p.credits),[20,20,20,17])
+}
+for (const [mode,leg] of [['flash',0],['flash',1],['orbit',0]]) {
+  const s=room(mode)
+  if (leg) {
+    s.leg=leg
+    board(s)
+  }
+  const limited=mode==='flash' && leg===0
+  s.circuit.sun=1
+  s.players[0].credits=50
+  // Buy at 6, then take the gate through 26 to contest 12 with another pilot.
+  move(s,[5,8,2,2],[4,4,1,1])
+  until(s,()=>s.board.stage==='stop')
+  tick(s,choose(0,1))
+  assert.equal(s.circuit.core,12)
+  tick(s,choose(1))
+  until(s,()=>s.board.stage==='stop')
+  assert.deepEqual(s.board.offers,[limited?'':'core','core','',''])
+  assert.equal(s.circuit.log.some(([i,text])=>i===0 && text.includes('One core per pilot')),limited)
+  tick(s,choose(0,limited?0:1))
+  assert.equal(s.circuit.core,16)
+  const start=mode==='flash'?1:0
+  assert.equal(s.players[0].cores,start+(limited?1:2))
+  assert.equal(s.players[1].cores,start+(limited?1:0))
+}
 {
   const s=room('flash')
   const p=s.players[0]
@@ -148,6 +206,123 @@ function move(s,nodes,steps=[1,1,1,1]) {
   s.leg=s.lineup.length-3
   board(s)
   assert.equal(s.players[1].credits,25)
+}
+{
+  const s=room()
+  s.players[0].gear=['snare']
+  tick(s,[{alt:true}])
+  tick(s,Array(4).fill({action:true}))
+  assert.deepEqual(s.circuit.traps,[{id:2,owner:0}])
+  s.players[1].node=2
+  pass(s,1)
+  assert.equal(s.circuit.traps.length,0)
+  assert.deepEqual(s.players.map(p=>p.credits),[25,15,20,20])
+  s.players[1].guard=true
+  s.players[1].cores=3
+  raid(s,0)
+  assert.equal(s.players[1].guard,false)
+  assert.equal(s.players[1].credits,15)
+}
+{
+  const s=room()
+  s.leg=3
+  board(s)
+  assert.ok(s.circuit.flare)
+  s.players[1].guard=true
+  move(s,[13,13,2,2])
+  until(s,()=>s.phase==='ready')
+  assert.equal(s.circuit.bank,8)
+  assert.equal(s.players[0].credits,12)
+  assert.equal(s.players[1].guard,false)
+  assert.equal(s.players[1].credits,20)
+  s.players[0].score=3
+  settle(s,false)
+  assert.equal(s.circuit.paidPot,8)
+  assert.equal(s.players[0].credits,30)
+}
+{
+  const s=room('pairs')
+  s.players[0].credits=1000
+  s.players[3].cores=1
+  assert.deepEqual(champions(s),[2,3])
+  s.players[0].cores=1
+  assert.deepEqual(champions(s),[0,1])
+  s.players[0].credits=20
+  assert.equal(champions(s).length,4)
+  s.players[3].points=3
+  assert.deepEqual(champions(s),[2,3])
+}
+{
+  const s=room()
+  s.local=true
+  move(s,[5,5,5,5])
+  until(s,()=>s.board.stage==='stop')
+  for(let j=0;j<600;j++) tick(s)
+  assert.equal(s.board.stage,'stop')
+  assert.ok(s.players.every(p=>p.cores===0))
+  s.local=false
+  until(s,()=>s.phase==='ready')
+  assert.equal(s.players[1].cores,1)
+}
+{
+  for (const humans of [5,7]) {
+    const s=createParty(false,[humans-1,humans],'pairs',humans)
+    assert.equal(s.players.length,humans+1)
+    assert.deepEqual(s.players.map(p=>p.badge),s.players.map((_,i)=>i>=humans-1))
+  }
+}
+{
+  const s=room()
+  s.board.order=[1,0,2,3]
+  Object.assign(s.players[0],{gear:['guard','twin'],guard:true,cores:1})
+  s.players[1].gear=['magnet']
+  tick(s,[{alt:true},{alt:true}])
+  tick(s,Array(4).fill({action:true}))
+  assert.equal(s.players[0].guard,false)
+  assert.deepEqual(s.players[0].gear,['guard'])
+  assert.ok(s.board.extra[0]>0)
+}
+{
+  const s=room()
+  tick(s,[{alt:true}])
+  assert.equal(s.board.gear[0],1)
+  until(s,()=>s.board.rolled)
+  assert.deepEqual(s.players[0].gear,['dial'])
+  assert.equal(s.board.gear[0],0)
+}
+{
+  const s=room('chart')
+  assert.equal(forecast(s,6,0,3,0).shop,false)
+  s.players[0].gear=[]
+  assert.equal(forecast(s,6,0,3,0).shop,true)
+  s.circuit.stock[0]=0
+  assert.equal(forecast(s,6,0,3).shop,false)
+  s.leg=s.lineup.length-1
+  assert.equal(forecast(s,12,0,3).shop,false)
+}
+{
+  const s=room('pairs')
+  s.circuit.traps=[{id:25,owner:1}]
+  s.players[0].guard=true
+  assert.equal(forecast(s,1,1,2,0).detail,'Guard')
+  assert.match(forecast(s,1,1,2,2).detail,/Trap/)
+}
+{
+  const s=room()
+  s.humans=3
+  s.players[3].gear=[]
+  s.circuit.core=12
+  move(s,[2,2,2,8],[1,1,1,4])
+  until(s,()=>s.phase==='ready')
+  assert.equal(s.players[3].cores,1)
+  assert.equal(s.players[3].visits,0)
+}
+{
+  const s=room()
+  s.circuit.core=8
+  move(s,[6,2,2,2],[2,1,1,1])
+  until(s,()=>s.phase==='ready')
+  assert.equal(s.players[0].cores,1)
 }
 for(const mode of ['orbit','chart','pairs','flash']) {
   for(const humans of [1,2,5,8]) {

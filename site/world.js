@@ -324,7 +324,7 @@ function placeLabel(frame,m,x,y,z,w,h,feet,players=[]) {
   const limit=(width-w)/2
   const anchor=Math.max(-limit,Math.min(limit,x*sx))
   const above=y*lift-z*sz*pitch+h/2
-  const below=feet*lift-z*sz*pitch-.63-h/2
+  const below=feet===undefined?-Infinity:feet*lift-z*sz*pitch-.63-h/2
   // When two rows overlap, put the pointer below the front pilot so the
   // other face stays visible. Check the HUD and any existing route signs.
   const blocked=level=>labels.some(o=>Math.abs(level-o.level)<(h+o.h)/2 && Math.abs(anchor-o.center)<(w+o.w)/2)
@@ -344,7 +344,7 @@ function placeLabel(frame,m,x,y,z,w,h,feet,players=[]) {
 
 export function drawWorld(canvas,state,localIndex=0) {
   const w=canvas.width,h=canvas.height
-  if (!w||!h) return
+  if (!w||!h||!canvas.clientWidth||!canvas.clientHeight) return
   if (!worlds.has(canvas)) worlds.set(canvas,initialize(canvas))
   const world=worlds.get(canvas)
   const {scene,field,camera,renderer,stage,players,stars,beam,pointers,backdrop}=world
@@ -1086,7 +1086,6 @@ function missionProps(root,id,seats){
   }
   if(id==='tag'){
     const it=marker(root,'IT','#bf290f')
-    it.scale.set(1.147,.671,1)
     const halo=build(root,({ring})=>ring(0xff5233,0,.079,0,1.6,.063),glow)
     return (s,t,seat,frame)=>{
       const p=s.players[s.it]
@@ -1094,7 +1093,7 @@ function missionProps(root,id,seats){
       const taggedLocal=s.local?s.it<2:seat===s.it
       const size=Math.max(21/frame.unit,.81)
       const offset=taggedLocal?size*(p.x>0?-1.58:1.58):0
-      placeLabel(frame,it,p.x+offset,2.12,p.z-.18,1.31*size,size)
+      placeLabel(frame,it,p.x+offset,2.12,p.z-.18,1.31*size,size,p.y,s.players)
     }
   }
   if(id==='motor'||id==='draw')return course(root,id,seats)

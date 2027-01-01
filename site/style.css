@@ -295,24 +295,28 @@ body:not([data-input=touch]) #controls small {
   #duo div {max-width:22vw}
 }
 @media (max-width:559px) and (orientation:landscape) {
-  #controls #cue {left:43%;font-size:14px;padding-inline:.5em}
-  #team {font-size:12px;right:6.25em}
+  #team {top:calc(var(--top) + 45px);left:50%;right:auto;transform:translateX(-50%);font-size:12px}
+  #party:has(#controls:not([hidden])) #path,#controls #cue {left:55%;font-size:14px}
+  #controls #cue {padding-inline:.5em}
   #controls #action,#controls #alt {font-size:14px;min-width:4em;padding-inline:.4em}
   #controls #alt,#moveHint {left:12px}
-  #moveHint {width:60px;text-align:center;font-size:14px}
+  #moveHint {width:60px}
   #controls #action {right:12px}
-  .largeCrew #scores {width:min(24em,100vw - 184px);font-size:13px}
-  #party:has(#controls:not([hidden])) #path {left:42%;font-size:14px}
-}
-@media (max-width:545px) and (orientation:landscape) {
-  #team {top:calc(var(--top) + 45px);left:50%;right:auto;transform:translateX(-50%)}
-  #party:has(#controls:not([hidden])) #path,#controls #cue {left:55%}
-}
-@media (max-width:555px) and (orientation:landscape) {
   #duo div {max-width:17vw}
   #duo span {padding-inline:.22em}
   #party:not(.largeCrew) #scores div {padding-inline:.35em}
   .largeCrew #scores {width:min(24em,100vw - 220px);font-size:12px;gap:4px}
+}
+/* Account for landscape browser bars on the shortest phones. */
+@media (max-height:310px) {
+  #intro {gap:3px;padding-bottom:12px}
+  #title,#count {font-size:27px}
+  #goal {font-size:15px}
+  #party #podium {gap:4px}
+  #party #result {font-size:25px}
+  #totals {font-size:14px;gap:4px}
+  #party #totals div {padding:.08em .55em}
+  #podium #finishHint {padding-block:.16em}
 }
 @media (max-width:375px) {
   #controls #cue {font-size:14px;padding-inline:.4em}

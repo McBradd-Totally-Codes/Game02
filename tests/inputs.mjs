@@ -4,12 +4,14 @@ import { games } from '../site/catalog.js'
 import { familyFor } from '../site/challenges/index.js'
 import { challenges } from './challenges-inputs.mjs'
 import { playEvent } from './events-inputs.mjs'
+import { playExpedition, replayExpedition } from './expedition-inputs.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 const url = process.argv[2] || 'http://localhost:8000/'
 const suite = process.argv[3] || 'all'
 const events = ['survival', 'sport', 'puzzle']
-const suites = ['all', 'classic', 'challenges', 'events', ...events]
+const expeditions = ['rescue', 'tactics', 'racing']
+const suites = ['all', 'classic', 'challenges', 'events', ...events, 'expeditions', ...expeditions]
 assert.ok(suites.includes(suite), 'Expected one of ' + suites.join(', '))
 const args = process.platform === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : []
 const browser = await chromium.launch({ args })
@@ -88,7 +90,7 @@ async function run(name, width, height, touch, test) {
     await page.goto(url, { timeout: 30_000 })
     await page.evaluate(async () => {
       window.getParty = (await import('./main.js')).getParty
-      // Seed a core and shop stop on the fuel trail and a repeated Echo Code symbol.
+      // Repeat an Echo Code symbol and keep the Practice courses reproducible.
       Math.random = () => 3 / 16
       await document.fonts.ready
       await poll()
@@ -151,6 +153,9 @@ async function practice(page, id, touch = false) {
 }
 
 async function controller(page) {
+  // With the current lineup, Rabbit and Cat start at Reef Cut and reach
+  // the same dock on the same step. Rabbit wins initiative.
+  await page.evaluate(() => { Math.random = () => 14 / 64 })
   await mode(page, 'keyboard')
   await press(page, 13)
   await mode(page, 'gamepad')
@@ -397,6 +402,15 @@ try {
       run('Events desktop', 1366, 768, false, check),
       run('Events phone', 360, 640, true, check),
       run('Events tablet', 1024, 768, true, check)
+    ])
+  }
+  if (suite === 'all' || suite === 'expeditions' || expeditions.includes(suite)) {
+    const families = expeditions.includes(suite) ? [suite] : expeditions
+    const check = (page, touch) => challenges(page, touch, helpers, families, playExpedition, replayExpedition)
+    await Promise.all([
+      run('Expeditions desktop', 1366, 768, false, check),
+      run('Expeditions phone', 320, 568, true, check),
+      run('Expeditions tablet', 1024, 768, true, check)
     ])
   }
 } finally {

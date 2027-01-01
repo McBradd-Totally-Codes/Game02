@@ -22,13 +22,18 @@ dialog button {font-size:.95em;min-height:42px}
 #variants button {flex-direction:column;padding:.85em .55em}
 #variants button[aria-pressed=true] {background:var(--sun)}
 #variants small {font-size:.9em;text-wrap:balance;line-height:1.16;text-transform:none}
+#atlas h2 {font-size:clamp(17px,5.6vw,1.55em);text-wrap:balance}
 #chartMap {display:block;width:100%;touch-action:manipulation;overflow:visible;cursor:pointer;
   background:#0c1741;border-radius:1em;font:14px Lilita,system-ui}
 #chartMap [data-spot] {pointer-events:bounding-box}
 #chartMap .selected circle {stroke:var(--sun);stroke-width:4}
 .chartColumns {display:grid;grid-template-columns:3fr 2fr;align-items:start;gap:1em}
-#chartList {display:grid;gap:.36em;font-size:.9em}
+#chartList {grid-area:1/2;display:grid;gap:.36em;font-size:.9em}
 #chartList div {color:var(--player,var(--cream));white-space:pre-wrap}
+#chartGames {grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16em),1fr));gap:1em;margin-bottom:1em}
+#chartGames h3 {margin:0;color:var(--sun);font-size:1.18em;font-weight:400}
+#chartGames p {margin:.25em 0}
+#chartGames span {color:var(--cyan);white-space:pre-line}
 #spotInfo {color:var(--sun);min-height:2.6em}
 #party:has(#board:not([hidden])) header {align-items:flex-start}
 #chartButton {font-size:clamp(15px,2.2vmin,22px);min-height:40px;margin-left:auto}
@@ -60,6 +65,7 @@ dialog button {font-size:.95em;min-height:42px}
   #routes .gear {min-width:0}
   #party.circuitGame #totals {font-size:15px}
   .chartColumns {grid-template-columns:1fr;gap:0}
+  #chartList {grid-area:auto}
 }
 @media (max-width:415px) {
   #party:has(#board:not([hidden])) :is(#chartButton,#exit,#mute) {padding-inline:.39em;font-size:14px}
@@ -148,5 +154,5 @@ dialog button {font-size:.95em;min-height:42px}
   #atlas #chartCopy {margin:.25em 0;font-size:14px}
   #atlas .chartColumns {grid-template-columns:3fr 2fr;gap:.75em}
   #atlas #spotInfo {margin:.35em 0;font-size:14px}
-  #atlas #chartList {font-size:13px}
+  #atlas #chartList {grid-area:1/2;font-size:13px}
 }

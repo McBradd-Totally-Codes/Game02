@@ -2,11 +2,13 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { games } from '../site/catalog.js'
+import { familyFor } from '../site/challenges/index.js'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 const url = process.argv[2] || 'http://localhost:8000/'
 const args = process.platform === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : []
 const browser = await chromium.launch({ args })
+const expedition = game => ['rescue', 'tactics', 'racing'].includes(familyFor(game.id))
 
 function installPad() {
   window.testPad = {
@@ -128,7 +130,66 @@ function checkPrompts({ game, mode }) {
   return issues
 }
 
-async function run(name, width, height, touch) {
+async function useAction(page, mode) {
+  if (mode === 'keyboard') await page.keyboard.press('Space')
+  if (mode === 'gamepad') await page.evaluate(() => { testPad.buttons[0].pressed = true })
+  if (mode === 'touch' || mode === 'mouse') {
+    // Switch directly from key hints by hitting the button that is on screen.
+    const { x, y, width, height } = await page.locator('#action').boundingBox()
+    const target = [x + width / 2, y + height / 2]
+    if (mode === 'touch') await page.touchscreen.tap(...target)
+    else await page.mouse.click(...target)
+  }
+  await page.clock.fastForward(40)
+  if (mode === 'gamepad') {
+    await page.evaluate(() => { testPad.buttons[0].pressed = false })
+    await page.clock.fastForward(32)
+  }
+}
+
+async function checkExpedition(page, game, mode) {
+  const { id, control } = game
+  async function availability(enabled, alternate = enabled) {
+    assert.deepEqual(await page.evaluate(checkPrompts, { game, mode }), [], id + ' ' + mode)
+    if (control !== 'steer') assert.equal(await page.isEnabled('#action'), enabled, id + ' primary')
+    if (control === 'choice') assert.equal(await page.isEnabled('#alt'), alternate, id + ' alternate')
+  }
+
+  if (control === 'steer') {
+    mode = 'keyboard'
+    const before = await page.evaluate(() => getParty().players[0].x)
+    await page.keyboard.down('ArrowRight')
+    await page.clock.fastForward(180)
+    await page.keyboard.up('ArrowRight')
+    assert.ok(await page.evaluate(() => getParty().players[0].x) > before, id + ' should move right')
+  } else {
+    assert.ok(await page.isEnabled('#action'), id + ' first attempt')
+    if (control === 'choice') assert.ok(await page.isEnabled('#alt'), id + ' first alternate')
+    await useAction(page, mode)
+    await availability(false)
+  }
+
+  // Just after the first 3.5s wave, a new attempt should be available.
+  // Spark has swapped senders, an early Burst has recovered, a spent Cut
+  // stays spent on this ledge and an uncoupled rider cannot jump off twice.
+  await page.clock.fastForward(1600)
+  await page.clock.fastForward(1600)
+  await availability(!['spark', 'quarry', 'hitch'].includes(id))
+  if (id === 'spark') {
+    await page.clock.fastForward(600)
+    await availability(true)
+  }
+  if (id === 'auction') {
+    await useAction(page, mode)
+    await availability(false)
+    await page.clock.fastForward(1750)
+    await page.clock.fastForward(1750)
+    assert.equal(await page.evaluate(() => getParty().players[0].tickets), 0)
+    await availability(false, true)
+  }
+}
+
+async function run(name, width, height, touch, actionMode, expeditionsOnly = false) {
   const modes = touch ? ['mouse', 'keyboard', 'touch', 'gamepad', 'keyboard'] : ['mouse', 'keyboard', 'gamepad', 'mouse']
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, isMobile: touch })
   const errors = []
@@ -140,7 +201,8 @@ async function run(name, width, height, touch) {
   let label = name + '-practice'
   try {
     await openPractice(page)
-    for (const [index, game] of games.entries()) {
+    const rounds = [...games.entries()].filter(([, game]) => !expeditionsOnly || expedition(game))
+    for (const [index, game] of rounds) {
       label = name + '-' + game.id
       await startRound(page, index)
       for (const [step, mode] of modes.entries()) {
@@ -149,10 +211,14 @@ async function run(name, width, height, touch) {
         const issues = await page.evaluate(checkPrompts, { game, mode })
         assert.deepEqual([...issues, ...errors], [], label)
       }
+      if (expedition(game)) {
+        label = name + '-' + game.id + '-availability'
+        await checkExpedition(page, game, actionMode)
+      }
       await page.keyboard.press('Escape')
     }
     assert.deepEqual(errors, [])
-    console.log(name, games.length, 'games,', games.length * modes.length, 'input checks passed')
+    console.log(name, rounds.length, 'games,', rounds.length * modes.length, 'input checks passed')
   } catch (error) {
     const path = 'local/adaptive-input/' + label + '.png'
     await mkdir('local/adaptive-input', { recursive: true })
@@ -174,9 +240,11 @@ async function run(name, width, height, touch) {
 }
 
 try {
-  await run('Phone', 360, 640, true)
-  await run('Tablet', 1024, 768, true)
-  await run('Desktop', 1366, 768, false)
+  await run('Phone', 360, 640, true, 'touch')
+  await run('Tablet', 1024, 768, true, 'gamepad')
+  await run('Desktop', 1366, 768, false, 'keyboard')
+  await run('Compact', 320, 568, true, 'touch', true)
+  await run('Landscape', 568, 320, true, 'mouse', true)
 } finally {
   await browser.close()
 }

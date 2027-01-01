@@ -1,4 +1,6 @@
 import { games } from './catalog.js'
+import { prompt, sharedPrompt } from './input.js'
+import { ruleFor } from './practice.js'
 import { nodes } from './planet.js'
 import { loadout } from './voyage.js'
 import { modes, items, forecast, distance, price, cost, shopItem, zone, regions, stores,
@@ -141,7 +143,24 @@ function station(s,i,slot,pilots,device) {
   return !!options && chosen<0
 }
 
-function showMap(s,seat,pilots) {
+function previewGames(s,device) {
+  const ballot=s.mode==='chart' && s.board.stage!=='land' && s.leg+1<s.lineup.length
+  const rounds=ballot?s.lineup.slice(s.leg,s.leg+2):[s.round]
+  $('chartGames').replaceChildren(...rounds.map((id,j)=>{
+    const game=games[id]
+    const entry=document.createElement('div')
+    const title=document.createElement('h3')
+    title.textContent=(ballot?'Option '+(j?'B':'A'):'Up next')+' · '+game.title
+    const rule=document.createElement('p')
+    rule.textContent=ruleFor(game)
+    const controls=document.createElement('span')
+    controls.textContent=s.local?[0,1].map(i=>'P'+(i+1)+' · '+sharedPrompt(game,i).replace('\n',' / ')).join('\n'):prompt(game,device)
+    entry.append(title,rule,controls)
+    return entry
+  }))
+}
+
+function showMap(s,seat,pilots,device) {
   const c=s.circuit, b=s.board, p=s.players[seat]
   const panel=$('atlas')
   $('chartTitle').textContent=modes[s.mode][0]+' · Turn '+(s.leg+1)
@@ -200,6 +219,7 @@ function showMap(s,seat,pilots) {
     }
   }
   inspect(c.core)
+  previewGames(s,device)
   const list=$('chartList')
   list.replaceChildren()
   const line=(text,style='')=>{
@@ -224,7 +244,7 @@ function showMap(s,seat,pilots) {
 }
 
 export function mountBoard(pilots,press) {
-  let mode='orbit', current, localSeat
+  let mode='orbit', current, localSeat, currentDevice
   const shortLandscape=matchMedia('(orientation:landscape) and (max-height:385px) and (max-width:550px)')
   const narrow=matchMedia('(max-width:450px)')
   write($('modeName'),'Orbit · '+games.length+' turns')
@@ -271,7 +291,7 @@ export function mountBoard(pilots,press) {
     for (const [j,button] of [...$('variants').children].entries()) button.setAttribute('aria-pressed',Object.keys(modes)[j]===mode)
     rules.showModal()
   }
-  $('chartButton').onclick=()=>showMap(current,localSeat,pilots)
+  $('chartButton').onclick=()=>showMap(current,localSeat,pilots,currentDevice)
   for (const [slot,el] of [...document.querySelectorAll('.station')].entries()) {
     el.querySelector('.gear').onclick=()=>press(slot||localSeat)
   }
@@ -311,7 +331,10 @@ export function mountBoard(pilots,press) {
       const prefix=compact?'':modes[s.mode][0]+' · '
       write(turn,prefix+(s.leg+1)+'/'+s.lineup.length)
       write($('brief'),'◆ '+price(s)+' cr · Fuel '+s.fuel+'/'+s.fuelGoal+' · '+(s.launch?'Lap done':'Reach rocket'))
-      if ($('atlas').open && current.phase==='board' && $('atlas').dataset.stage!==b.stage) $('atlas').close()
+      const atlas=$('atlas')
+      if (atlas.open && atlas.dataset.stage!==b.stage) atlas.close()
+      if (atlas.open && device!==currentDevice) previewGames(s,device)
+      currentDevice=device
       const rival=c.flare?'Crater −8 cr':c.carrier>=0?'Pip · '+pilots[c.carrier]:c.finder>=0?'Win Pip next game':c.drone>=0?'Find Pip':'Last roll'
       const goal=s.mode==='chart'?'Most steps +1 ◆':late(s)?'Final stretch · Sale!':b.stage==='drop'?'Buy cores at ◆':'Most cores wins'
       write($('rewards'),goal+' · '+zone(s)+' gate · '+rival)

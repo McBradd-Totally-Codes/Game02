@@ -6,8 +6,11 @@ import * as clash from './clash.js'
 import * as survival from './survival.js'
 import * as sport from './sport.js'
 import * as puzzle from './puzzle.js'
+import * as rescue from './rescue.js'
+import * as tactics from './tactics.js'
+import * as racing from './racing.js'
 
-const families = { brain, flight, crew, clash, survival, sport, puzzle }
+const families = { brain, flight, crew, clash, survival, sport, puzzle, rescue, tactics, racing }
 const byId = new Map()
 export const challengeGames = []
 for (const [name, family] of Object.entries(families)) {

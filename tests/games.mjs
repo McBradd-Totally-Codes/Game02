@@ -106,14 +106,24 @@ console.log('Eight event mechanics passed')
 assert.throws(() => createPractice('missing'), RangeError)
 assert.throws(() => createPractice('stars', 9), RangeError)
 assert.equal(new Set(games.map(g => g.id)).size, games.length)
-assert.equal(games.length, 45)
-assert.equal(challengeGames.length, 28)
-for (const [family, ids] of Object.entries({
+assert.equal(games.length, 57)
+assert.equal(challengeGames.length, 40)
+// Keep practice indices stable. The Crew game 'rescue' predates the Rescue family.
+const families = {
+  brain: ['cache', 'tracker', 'census', 'decoder'],
+  flight: ['drift', 'slingshot', 'tether', 'boost'],
+  crew: ['bridge', 'rescue', 'duet', 'forge'],
+  clash: ['crown', 'bank', 'bluff', 'curl'],
   survival: ['tempest', 'glacier', 'sentry', 'lifeline'],
   sport: ['keeper', 'volley', 'discus', 'putt'],
-  puzzle: ['conduit', 'orbitals', 'mirror', 'maze']
-})) {
-  assert.deepEqual(new Set(games.filter(g => familyFor(g.id) === family).map(g => g.id)), new Set(ids))
+  puzzle: ['conduit', 'orbitals', 'mirror', 'maze'],
+  rescue: ['crater', 'spark', 'keel', 'lasso'],
+  tactics: ['fault', 'auction', 'spore', 'burrow'],
+  racing: ['freight', 'sling', 'quarry', 'hitch']
+}
+assert.deepEqual(games.slice(17).map(g => g.id), Object.values(families).flat())
+for (const [family, ids] of Object.entries(families)) {
+  assert.deepEqual(games.filter(g => familyFor(g.id) === family).map(g => g.id), ids)
 }
 assert.equal(games.length, 17 + challengeGames.length)
 assert.deepEqual(games.filter(g => familyFor(g.id)), challengeGames)
@@ -226,6 +236,7 @@ function mission(humans, shared = false) {
   s.seed = 53
   const input = Array.from({ length: humans }, (_, i) => ({ choice: i % 2, action: true }))
   const count = Math.max(4, humans)
+  const boardFields = Object.keys(s.players[0]).sort()
   assert.equal(s.players.length, count)
   assert.deepEqual(s.targets, games.map(game => game.targets[humans - 1]))
   assert.equal(new Set(s.lineup).size, games.length)
@@ -243,7 +254,7 @@ function mission(humans, shared = false) {
     for (const key of ['stars', 'fish', 'gates', 'outline', 'zones', 'cells', 'docks', 'code', 'pads', 'event']) {
       assert.ok(!(key in s), 'Board retained ' + key)
     }
-    assert.ok(s.players.every(p => !('answers' in p) && !('aim' in p)))
+    for (const p of s.players) assert.deepEqual(Object.keys(p).sort(), boardFields, 'Board retained minigame state')
     assert.deepEqual(JSON.parse(JSON.stringify(s)), s)
     const bonus = s.players.map(p => p.bonus)
     until(s, () => s.phase === 'play', input)

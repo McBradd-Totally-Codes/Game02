@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { mkdir } from 'node:fs/promises'
+import { createParty, stepParty } from '../site/game.js'
+import { games } from '../site/catalog.js'
 const { chromium } = createRequire(import.meta.url)('playwright')
 const browser = await chromium.launch({args:process.platform==='win32'?['--enable-gpu','--use-angle=d3d11']:[]})
 const url=process.argv[2]||'http://127.0.0.1:8208/'
@@ -46,11 +48,46 @@ const select=async i=>{
   await page.tap('#openRules')
   await page.locator('#variants button').nth(i).tap()
 }
+// Find a first turn with both routes after the current catalog shuffle.
+// Only the seed is passed to Chromium. All decisions there use real controls.
+function firstTurn(seed,face) {
+  const random=Math.random
+  Math.random=()=>seed
+  const s=createParty(true)
+  Math.random=random
+  const tick=input=>stepParty(s,[input],1/60)
+  tick({choice:1})
+  for(let i=0;i<face;i++) tick({alt:true})
+  tick({action:true})
+  const stops=[]
+  for(let i=0;i<600 && s.board.stage!=='land';i++) {
+    const {stage,offers,choices}=s.board
+    const stop=offers[0] || (stage==='fork' && choices[0]<0 && 'fork')
+    if(stop) stops.push(stop)
+    tick(stop?{choice:Number(face===6 && stop==='core')}:{})
+  }
+  return {stops,pilot:s.players[0],core:s.circuit.core}
+}
+function boardSeed() {
+  for(let n=1;n<256;n++) {
+    const seed=n/256
+    const buy=firstTurn(seed,2)
+    if(buy.stops.join()!=='core'||buy.pilot.cores!==1||buy.core!==12) continue
+    const shop=firstTurn(seed,6)
+    if(shop.stops.join()==='core,fork,shop' && shop.pilot.gear[0]==='twin') return seed
+  }
+  assert.fail('No Reef Cut seed with a core purchase and a Twin shop route')
+}
+async function checkLineup() {
+  const lineup=await page.evaluate(()=>read().lineup)
+  assert.deepEqual([...lineup].sort((a,b)=>a-b),games.map((_,i)=>i))
+}
 try {
   await capture('menu')
-  // Keep other pilots from buying at the relocated dock on this turn.
-  await page.evaluate(()=>{Math.random=()=>1/64})
+  const seed=boardSeed()
+  await page.evaluate(seed=>{Math.random=()=>seed},seed)
   await page.click('#solo')
+  await checkLineup()
   await capture('drop')
   await page.keyboard.press('g')
   await page.locator('#atlas[open]').waitFor()
@@ -85,7 +122,6 @@ try {
   assert.match(await page.innerText('#spotInfo'),/#12 .*Core dock/)
   await page.keyboard.press('Escape')
   await page.click('#exit')
-  await page.evaluate(()=>{Math.random=()=>3/16})
   await page.click('#solo')
   await page.keyboard.press('2')
   await stage('roll')
@@ -101,6 +137,7 @@ try {
   await capture('gate')
   await page.keyboard.press('a')
   await stage('stop')
+  await page.getByRole('button',{name:/Twin.*8 cr/i}).waitFor()
   await capture('shop')
   const credits=await page.evaluate(()=>read().players[0].credits)
   await page.keyboard.press('a')
@@ -115,6 +152,7 @@ try {
     await capture('menu'+width)
     await select(2)
     await page.tap('#local')
+    await checkLineup()
     assert.equal(await page.evaluate(()=>read().mode),'pairs')
     await capture('pairs'+width)
     if (height<=385) {
@@ -140,6 +178,7 @@ try {
   await page.setViewportSize({width:360,height:640})
   await select(1)
   await page.tap('#solo')
+  await checkLineup()
   await choose(0)
   await stage('roll')
   await page.tap('#pilot1 .gear')

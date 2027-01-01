@@ -21,18 +21,53 @@ function randomCode() {
   return Array.from(letters, n => String.fromCharCode(65 + n % 26)).join("");
 }
 
-// Keep the puzzle visible, but withhold its solution and the bots' plans.
 // Restore the recipient's own ballot so their on-screen choice stays locked.
-function privateQuestion(state) {
-  const { answer, count, order, streak, ...event } = state.event;
-  const masked = state.players.map(({ lapses, ...player }) => ({
-    ...player, choice: -1, value: 0, target: -1
-  }));
+function ownBallot(state, masked, locks) {
   return seat => {
     const players = masked.slice();
     players[seat] = state.players[seat];
+    const event = locks ? { ...state.event, locked: locks.map((locked, i) => i === seat && locked) } : state.event;
     return { ...state, event, players };
   };
+}
+
+// Keep the simulation seed off the wire from the first board frame. Private
+// event data can include later waves' answers even during a public reveal.
+function guestView({ seed, ...state }) {
+  if (state.circuit) {
+    const { secret, ...circuit } = state.circuit;
+    state.circuit = circuit;
+  }
+  if (!state.event) return () => state;
+  if (state.players.some(p => p.lapses)) {
+    state.players = state.players.map(({ lapses, ...player }) => player);
+  }
+  const { private: plans, ...event } = state.event;
+  state.event = event;
+  if (state.id === "bluff") delete event.picks;
+  if (event.phase !== "play") return () => state;
+
+  if (state.id === "fault") {
+    // A visible lock at a battery would identify the pilot's probe.
+    return ownBallot(state, state.players.map(p => ({ ...p, near: -1 })), event.locked);
+  }
+  if (state.id === "census" || state.id === "decoder") {
+    const { answer, count, order, streak, ...question } = event;
+    state.event = question;
+    return ownBallot(state, state.players.map(player => ({
+      ...player, choice: -1, value: 0, target: -1
+    })));
+  }
+  if (state.id === "freight" || hiddenChoices.has(state.id)) {
+    const masked = state.players.map(({ choice, ...player }) => ({
+      ...player, choice: choice === -1 ? -1 : -2
+    }));
+    if (state.id === "freight") return ownBallot(state, masked);
+    const { answer, points, streak, ...puzzle } = event;
+    state.event = puzzle;
+    state.players = masked;
+  }
+  return () => state;
 }
 
 export function openRoom({ code = "", onCode, onRoster, onMessage, onClose }) {
@@ -67,26 +102,11 @@ export function openRoom({ code = "", onCode, onRoster, onMessage, onClose }) {
   }
 
   function send(data) {
-    // Guests see locks and reveals. Keep the pending votes on the host.
-    const state = host && data.state;
-    let question;
-    if (state?.event && state.id === "bluff") {
-      const { picks, ...event } = state.event;
-      data = { ...data, state: { ...state, event } };
-    } else if (state?.event?.phase === "play" && (state.id === "census" || state.id === "decoder")) {
-      question = privateQuestion(state);
-    } else if (state?.event?.phase === "play" && hiddenChoices.has(state.id)) {
-      // All guests see whether a pilot has locked in, without seeing the pick.
-      const { answer, points, streak, ...event } = state.event;
-      const players = state.players.map(({ choice, lapses, ...player }) => ({
-        ...player, choice: choice === -1 ? -1 : -2
-      }));
-      data = { ...data, state: { ...state, event, players } };
-    }
+    const view = host && data.state && guestView(data.state);
     let sent = false;
     for (const [wire, link] of links) {
       if (link.ready && wire.open) {
-        wire.send(question ? { ...data, state: question(link.seat) } : data);
+        wire.send(view ? { ...data, state: view(link.seat) } : data);
         sent = true;
       }
     }
@@ -176,7 +196,7 @@ export function openRoom({ code = "", onCode, onRoster, onMessage, onClose }) {
   function connect(Peer) {
     if (closed) return;
     if (host) code = randomCode();
-    const address = "game02-party-v10-" + code;
+    const address = "game02-party-v11-" + code;
     const current = host ? new Peer(address) : new Peer();
     peer = current;
     current.on("error", error => {

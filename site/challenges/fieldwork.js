@@ -16,7 +16,7 @@ export const games = [
   {
     id: 'hem', title: 'Halo Tailor', goal: 'Fit 75% of the helmet rim!',
     control: 'steer', horizontal: true, action: '', unit: 'points', lane: false, color: 0xe876a8,
-    rule: 'Steer left to stitch inward, right to stitch outward. Look ahead. Fit 45 of 60 stitches using both directions to earn 6. Otherwise earn 1 per 10 good stitches, up to 4. One direction earns at most 1.',
+    rule: 'Look ahead. Steer left to stitch inward, right to stitch outward. Use both directions and fit 45 of 60 stitches for 6 points. Otherwise earn 1 per 10, up to 4. Parking or steering one way earns at most 1.',
     targets: [15, 14, 13, 12, 15, 18, 21, 24]
   },
   {
@@ -276,6 +276,22 @@ function rim(e, t) {
   return a + (b - a) * (t * 5 - j)
 }
 
+// A lobe has ten stitches. Look for real travel in both directions on
+// more than one lobe. Waiting between two nudges adds no travel.
+function tracedLobes(seam, tolerance) {
+  let count = 0
+  for (let start = 0; start < seam.length; start += 10) {
+    let inward = 0, outward = 0
+    for (let j = Math.max(start, 1); j < start + 10; j++) {
+      const change = seam[j] - seam[j - 1]
+      if (change < 0) inward -= change
+      else outward += change
+    }
+    if (Math.min(inward, outward) >= tolerance / 2) count++
+  }
+  return count
+}
+
 function hem(s, inputs, dt) {
   const e = s.event
   if (e.phase === 'reveal' || e.time < 1 - eps) return
@@ -311,7 +327,8 @@ function hem(s, inputs, dt) {
     if (e.phase === 'reveal') {
       const both = p.inward && p.outward
       p.fitted = both && p.good >= 45
-      p.score = p.fitted ? 6 : Math.min(both ? 4 : 1, Math.floor(p.good / 10))
+      const tracking = both && tracedLobes(p.seam, e.tolerance) >= 2
+      p.score = p.fitted ? 6 : Math.min(tracking ? 4 : 1, Math.floor(p.good / 10))
     }
   })
 }

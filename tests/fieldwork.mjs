@@ -146,7 +146,12 @@ assert.equal(singers.size, 7)
 // Place the final stitch on the line and check both sides of the threshold.
 {
   const s = start('hem')
-  ticks(s, 779)
+  ticks(s, 60)
+  for (let lobe = 0; lobe < 2; lobe++) {
+    ticks(s, 60, s.players.map(() => ({ x: -1 })))
+    ticks(s, 60, s.players.map(() => ({ x: 1 })))
+  }
+  ticks(s, 479)
   s.players.forEach((p, i) => {
     assert.equal(p.seam.length, 59)
     Object.assign(p, { needle: s.event.profile[59], inward: true, outward: i !== 3, good: [43, 44, 57, 25][i] })
@@ -157,6 +162,25 @@ assert.equal(singers.size, 7)
   assert.deepEqual(s.players.map(p => p.percent), ['73.3%', '75%', '96.7%', '43.3%'])
   end(s)
   assert.deepEqual(s.winners, [1, 2])
+}
+
+// A one-frame correction immediately, on the next lobe or at the horn
+// must never count time parked as time spent tracing.
+for (let seed = 1; seed <= 30; seed++) {
+  const s = start('hem', 4, Math.imul(seed, 2654435761) >>> 0)
+  ticks(s, 60)
+  ticks(s, 27, s.players.map(() => ({ x: -1 })))
+  ticks(s, 1, [{ x: 1 }])
+  ticks(s, 107)
+  ticks(s, 1, [{}, { x: 1 }])
+  ticks(s, 583)
+  ticks(s, 1, [{}, {}, { x: 1 }])
+  end(s)
+  for (const p of s.players.slice(0, 3)) {
+    assert.ok(p.inward && p.outward && p.good >= 20)
+    assert.equal(p.score, 1, 'a single counter-tap cannot turn parking into a contour trace')
+  }
+  assert.equal(s.players[3].score, 1)
 }
 
 {

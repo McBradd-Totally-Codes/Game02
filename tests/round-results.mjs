@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { games } from '../site/catalog.js'
 import { createParty, createPractice, stepParty } from '../site/game.js'
-import { roundTitle, teamLabel } from '../site/round-results.js'
+import { pilotResult, roundTitle, teamLabel } from '../site/round-results.js'
 
 const pilots = ['Cat', 'Rabbit', 'Fox', 'Bear', 'Frog', 'Panda', 'Wolf', 'Koala']
 const title = (s, seat = 0, shared = s.local) => roundTitle(s, pilots, seat, shared)
@@ -34,7 +34,8 @@ function play(s, inputs = () => []) {
 // Idle humans cannot borrow a bot's victory. With no bots nobody scores.
 for (let n = 1; n <= 8; n++) {
   for (const id of ['jelly', 'flutes', 'eclipse', 'circus', 'latch', 'suds', 'gobble', 'snore',
-    'customs', 'nap', 'shutter', 'kernels']) {
+    'customs', 'nap', 'shutter', 'kernels', 'choir', 'dewdrop', 'hem', 'luggage',
+    'lodestone', 'crackle', 'molt', 'springtail', 'snail', 'ember', 'lung', 'copper']) {
     const s = play(start(id, n))
     assert.ok(s.players.slice(0, n).every(p => p.score === 0), id)
     assert.ok(s.winners.every(i => i >= n && s.players[i].score > 0), id)
@@ -161,6 +162,85 @@ for (const meter of [-1, 0, 1]) {
   assert.equal(teamLabel(s, 0), 'Mice')
   assert.equal(title(s), ['Sleeper wins!', 'Sides tied!', 'Mice win!'][meter + 1])
   assert.deepEqual(s.winners, [[2], [0, 1, 2], [0, 1]][meter + 1])
+}
+
+// An individual fit or complete set is earned independently of rank. A
+// comparative voyage reward for partial work doesn't imply qualification.
+for (const mode of [undefined, 'orbit']) {
+  for (const [id, badge, none, two] of [
+    ['hem', 'fitted', 'No fits', '2 pilots fitted!'],
+    ['luggage', 'reunited', 'No perfect sets', '2 pilots matched all!']
+  ]) {
+    for (const qualify of [false, true]) {
+      const s = start(id, 4, mode)
+      s.event.phase = 'reveal'
+      s.remaining = tick
+      const [a, b, c] = s.players
+      Object.assign(a, { score: 2, percent: '43.3%', correct: 2 })
+      Object.assign(b, { score: qualify ? 6 : 3, [badge]: qualify, percent: qualify ? '75%' : '55%', correct: qualify ? 4 : 3 })
+      if (qualify) Object.assign(c, { score: 6, [badge]: true, percent: '91.7%', correct: 4 })
+      stepParty(s, [], tick)
+      assert.equal(title(s), qualify ? two : none)
+      assert.deepEqual(s.winners, qualify ? [1, 2] : [1])
+      assert.equal(pilotResult(s, 0), id === 'hem' ? 'No fit · 43.3%' : '2/4 correct')
+      if (qualify) assert.equal(pilotResult(s, 2), id === 'hem' ? 'Fitted · 91.7%' : 'All reunited')
+    }
+  }
+}
+
+// A final group that goes down together earns shared points, without a
+// false claim that someone survived. An opening wipe has no winners.
+for (const id of ['lodestone', 'molt']) {
+  for (const out of [0, 1]) {
+    const s = start(id, 4)
+    s.event.phase = 'reveal'
+    s.remaining = tick
+    for (const p of s.players.slice(0, 2)) Object.assign(p, { score: 5, out })
+    stepParty(s, [], tick)
+    assert.equal(title(s), out ? 'Last fall tied!' : 'Shared survival!')
+    assert.equal(pilotResult(s, 0), out ? 'Last fall' : 'Survived')
+  }
+}
+
+{
+  const s = start('choir', 4)
+  s.winners = [0]
+  s.players[0].samples = 2
+  assert.equal(title(s), 'Best survey · You')
+  s.winners.push(1)
+  assert.equal(title(s), 'Best survey tied!')
+  s.event.first = 10
+  s.players[0].found = true
+  assert.equal(title(s), 'First place tie!')
+}
+{
+  const s = start('springtail', 4)
+  s.winners = [1]
+  s.players[1].finish = 11.2
+  assert.equal(title(s), 'Rabbit is first!')
+  assert.equal(pilotResult(s, 1), 'Delivered')
+  s.winners.push(2)
+  assert.equal(title(s), 'First place tie!')
+}
+{
+  const s = start('dewdrop', 4)
+  Object.assign(s.players[0], { score: 4, lost: 2 })
+  assert.equal(pilotResult(s, 0), '4 drops · 2 lost')
+}
+{
+  const s = start('crackle', 4)
+  play(s, ({ event: e }) => e.phase === 'live' ? [{ action: true, token: e.token, response: .15 }] : [])
+  assert.equal(pilotResult(s, 0), '4 wrenches')
+}
+for (const id of ['snail', 'ember', 'lung', 'copper']) {
+  const s = start(id, 5)
+  for (const p of s.players.slice(2, 4)) Object.assign(p, { helped: true, score: 4 })
+  s.winners = [2, 3]
+  assert.equal(title(s), 'Team 2 wins!')
+  assert.equal(pilotResult(s, 2), 'Helped')
+  assert.equal(pilotResult(s, 4), 'No help')
+  s.winners.push(0)
+  assert.equal(title(s), 'Teams tied!')
 }
 
 // The final title and rematch badges follow VIP standings even when a different

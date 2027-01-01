@@ -36,7 +36,7 @@
 .practiceFilters {
   grid-column:1/-1;
   display:grid;
-  grid-template-columns:repeat(5,minmax(0,1fr));
+  grid-template-columns:repeat(6,minmax(0,1fr));
   gap:.45em;
 }
 .practiceFilters button,.practiceList button {
@@ -56,9 +56,8 @@
 .practiceFilters svg,#practiceFamily svg {width:1.1em;height:1.1em;fill:currentColor;flex:none}
 .practiceFilters button[aria-pressed=true] {--color:var(--sun);color:var(--ink)}
 @media (min-width: 1370px) and (min-height: 660px) {
-  .practiceFilters {grid-template-columns:repeat(15,auto);gap:.25em}
-  .practiceFilters svg {display:none}
-  .practiceFilters button {font-size:.74em}
+  .practiceFilters {grid-template-columns:repeat(9,minmax(0,1fr));gap:.35em}
+  .practiceFilters button {font-size:.78em}
 }
 .practiceList {
   container-type:size;
@@ -151,7 +150,7 @@
   .practiceFilters {grid-template-columns:repeat(3,minmax(0,1fr))}
   .practiceFilters svg {display:block}
 }
-@media (min-width: 800px) and (max-aspect-ratio: 5/6) {
+@media (min-width: 900px) and (max-aspect-ratio: 5/6) {
   .practiceFilters svg {display:block}
 }
 @media (max-height: 690px) {
@@ -185,7 +184,7 @@
   .practicePanel {padding:.48em;gap:.5em}
   .practiceDetails {padding:.55em;gap:.36em}
 }
-@media (max-width: 440px) {
+@media (max-width: 440px), (min-width: 551px) and (max-width: 720px) {
   .practiceFilters svg {display:none}
   .practiceFilters button {font-size:13px;padding-inline:0}
 }
@@ -231,7 +230,7 @@
   .practiceFilters {grid-column:2}
   .practiceFilters button {font-size:13px}
 }
-@media (max-height: 470px), (max-aspect-ratio: 5/6) and (max-height: 865px), (max-width: 550px) and (max-height: 865px) {
+@media (max-height: 470px), (max-aspect-ratio: 5/6) and (max-height: 865px), (max-width: 550px) and (max-height: 865px), (min-width: 551px) and (max-width: 620px) {
   .practiceFilters {
     grid-template-columns:none;
     grid-auto-flow:column;
@@ -256,6 +255,9 @@
 }
 .practiceList.shortList {
   grid-auto-rows:minmax(44px,1fr);
+}
+@media (min-height: 270px) and (max-height: 305px) and (min-width: 440px) {
+  .practiceList.shortList {padding-block:.24em .32em;gap:.3em}
 }
 @media (min-height: 720px), (min-width: 551px) and (min-height: 410px) {
   .practiceList.shortList {grid-template-columns:1fr}

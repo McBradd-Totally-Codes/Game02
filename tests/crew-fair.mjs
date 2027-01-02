@@ -177,25 +177,36 @@ async function clasp(s, { everyone, press }) {
     const stacks = s.players[i].stacks
     const pins = stacks.flatMap((c, j) => c[0] >= 3 ? [j] : [])
     assert.equal(pins.length, 2)
-    async function select(slot, lifting) {
+    async function confirm(from, slot, loaded) {
+      // Wait for the host to apply the release or transfer. Fail within
+      // one second of game time if the expected change never arrives.
+      const until = Math.min(from.tick + 60, 710)
+      await page.waitForFunction(({ i, slot, loaded, until }) => {
+        const s = getParty(), p = s.players[i]
+        return s.phase !== 'play' || s.event.tick >= until ||
+          p.slot === slot && !p.held && !!p.hook.length === loaded
+      }, { i, slot, loaded, until })
       const p = (await at(page, 0, i)).players[i]
-      if (slot !== p.slot) {
-        await hold(page, [horizontal(slot - p.slot)], () => page.waitForFunction(({ i, slot }) => {
-          const s = getParty()
-          return s.phase !== 'play' || s.players[i].slot === slot || s.event.tick >= 700
-        }, { i, slot }))
-        const release = await at(page, 0, i)
-        await at(page, release.event.tick + 7, i)
+      const context = 'Pin Rescue P' + (i + 1) + ' from slot ' + from.slot + ' at ' + from.tick +
+        ', observed at ' + p.tick + ' with ' + p.thread + ' thread'
+      assert.deepEqual([p.slot, p.held, !!p.hook.length], [slot, 0, loaded], context)
+      return p
+    }
+    async function select(slot, lifting) {
+      let before = (await at(page, 0, i)).players[i]
+      // A guest release can rewind the host's 14-step repeat. Move one
+      // comb per press and confirm neutral before another direction.
+      while (slot !== before.slot) {
+        const dir = Math.sign(slot - before.slot)
+        await page.keyboard.press(horizontal(dir), { delay: 50 })
+        before = await confirm(before, before.slot + dir, !lifting)
       }
-      const before = (await at(page, 0, i)).players[i]
       assert.equal(before.slot, slot)
+      assert.equal(before.held, 0)
       assert.equal(!!before.hook.length, !lifting)
       assert.equal(await page.textContent('#action > :first-child'), lifting ? 'Lift' : 'Set')
       await press(page, i)
-      await page.waitForFunction(({ i, lifting }) => {
-        const s = getParty()
-        return s.phase !== 'play' || !!s.players[i].hook.length === lifting || s.event.tick >= 710
-      }, { i, lifting })
+      await confirm(before, slot, lifting)
     }
     const loose = motif => stacks.findIndex(c => c[0] === motif)
     for (const j of pins) {

@@ -37,7 +37,7 @@ export async function drive({ game, miss, read, until, move, act }) {
     // Join the opening pair beside the arm. Prefer a connected run
     // that can clear now, then the shorter and nearer matching flute.
     const turn = (from, to) => (to - from + 9) % 6 - 3
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       const { players: [p] } = await read()
       const motif = p.queue[0]
       const run = stack => stack.length - stack.findLastIndex(m => m !== motif) - 1
@@ -133,11 +133,11 @@ export async function drive({ game, miss, read, until, move, act }) {
       assert.equal(p.score, miss ? 0 : 2 + Math.ceil(p.thread / 60), evidence)
       assert.ok(miss ? !p.thread && !p.finish : p.finish === trace.at(-1).strike, evidence)
     } else if (game === 'tassel') {
-      assert.deepEqual(trace.map(t => t.cleared), miss ? [0] : [4, 4, 8, 12], evidence)
+      assert.deepEqual(trace.map(t => t.cleared), miss ? [0] : [4, 4, 4, 8, 12], evidence)
       assert.equal(p.spill, miss, evidence)
       assert.equal(p.score, miss ? 0 : 12, evidence)
       assert.equal(p.finish, miss ? null : trace.at(-1).tick, evidence)
-      if (miss) assert.ok(p.feeds > trace.length && p.stacks[trace[0].slot].length === 4, evidence)
+      if (miss) assert.ok(p.feeds === 1 && p.stacks[trace[0].slot].length === 4, evidence)
     } else if (game === 'pleat') {
       assert.deepEqual(trace.map(t => t.cleared), miss ? [0] : [3, 3, 6, 6, 9, 9, 16], evidence)
       assert.equal(miss ? p.block : p.finish, miss ? 120 : 420, evidence)

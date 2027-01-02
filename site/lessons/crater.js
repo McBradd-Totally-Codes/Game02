@@ -8,7 +8,11 @@ export const lessons = {
     ]
   },
   bellows: {
-    aim: 'Drive the divider to the other side for 5 per helper',
+    aim: 'Push to either stop for 5 points or hold for 2',
+    roleAims: {
+      Operator: 'Pump to the right stop for 5 points or hold for 2',
+      Crew: 'Pump to the left stop for 5 points or hold for 2'
+    },
     steps: [
       'Sweep fully left to fill',
       'Sweep right on the Pump cue',

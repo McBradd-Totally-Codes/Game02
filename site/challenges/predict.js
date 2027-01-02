@@ -11,8 +11,10 @@ import * as hollows from './hollows.js'
 import * as runways from './runways.js'
 import * as forage from './forage.js'
 import * as squalls from './squalls.js'
+import * as loomhouse from './loomhouse.js'
+import * as fairground from './fairground.js'
 
-const simulate = new Map([rimworks, prospectors, hollows, runways, forage, squalls]
+const simulate = new Map([rimworks, prospectors, hollows, runways, forage, squalls, loomhouse, fairground]
   .flatMap(f => f.games.filter(g => privateRuns.has(g.id)).map(g => [g.id, f.advancePrivate])))
 const instruments = new Set(['inlay', 'caliper', 'gondola', 'vapor', ...privateRuns])
 const duration = { whisker: 90, spritz: 96, vane: 144, chorus: pearl.live, ...pulses }
@@ -45,6 +47,17 @@ function advance(id, event, lane, end) {
   return p
 }
 
+// Forecast only the local stations. The host screen must conceal
+// rivals just as a remote screen does, even before the first play frame.
+export function postmarkView(state, local) {
+  if (state.id !== 'postmark' || !state.event || state.event.phase === 'reveal') return state
+  const { seed, ...view } = state
+  const { private: hidden, ...event } = state.event
+  view.event = event
+  view.players = state.players.map((p, i) => local.includes(i) ? p : fairground.maskPostmark(p))
+  return view
+}
+
 export function createPrediction(timing) {
   let lanes = []
 
@@ -53,7 +66,7 @@ export function createPrediction(timing) {
     if (!lane || lane.round !== m.roundId || lane.wave !== m.wave) return
     if (lane.player) {
       lane.edges.push(m)
-      if ((lane.id === 'prismpress' || lane.id === 'softstop') && m.action) lane.locked = true
+      if ((lane.id === 'prismpress' || lane.id === 'softstop' || lane.id === 'postmark') && m.action) lane.locked = true
     }
     else if (m.fresh) lane.fin = direction(m)
     else if (m.action || m.alt) {
@@ -95,7 +108,7 @@ export function createPrediction(timing) {
         event.time = end / 60
         event.phase = end < 792 ? 'live' : 'transit'
         players[i] = advance(id, event, lane, end)
-        if ((id === 'prismpress' || id === 'softstop') && lane.locked) players[i] = { ...players[i], locked: true }
+        if ((id === 'prismpress' || id === 'softstop' || id === 'postmark') && lane.locked) players[i] = { ...players[i], locked: true }
         continue
       }
       const pilot = players[i] = { ...p }

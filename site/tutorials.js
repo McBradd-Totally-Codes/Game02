@@ -10,6 +10,8 @@ import { lessons as objectives } from './lessons/objectives.js'
 import { lessons as weather } from './lessons/weather.js'
 import { lessons as docks } from './lessons/docks.js'
 import { lessons as crater } from './lessons/crater.js'
+import { lessons as fair } from './lessons/fair.js'
+import { art as fairArt, silkArt } from './lessons/art-fair.js'
 import { lessons as orchard } from './lessons/orchard.js'
 import { art as orchardArt } from './lessons/art-orchard.js'
 import { art as classicArt } from './lessons/art-classic.js'
@@ -23,10 +25,10 @@ import { art as docksArt } from './lessons/art-docks.js'
 import { art as craterArt } from './lessons/art-crater.js'
 
 export const lessons = {
-  ...classic, ...first, ...events, ...expeditions, ...partners, ...objectives, ...weather, ...docks, ...crater, ...orchard
+  ...classic, ...first, ...events, ...expeditions, ...partners, ...objectives, ...weather, ...docks, ...crater, ...orchard, ...fair
 }
 export const art = {
-  ...classicArt, ...firstArt, ...eventsArt, ...expeditionsArt, ...partnersArt, ...objectivesArt, ...weatherArt, ...docksArt, ...craterArt, ...orchardArt
+  ...classicArt, ...firstArt, ...eventsArt, ...expeditionsArt, ...partnersArt, ...objectivesArt, ...weatherArt, ...docksArt, ...craterArt, ...orchardArt, ...fairArt
 }
 
 export const practiceJobs = {
@@ -60,10 +62,10 @@ function assignment(game, party, seat, job) {
   return names[key] ?? key.charAt(0).toUpperCase() + key.slice(1)
 }
 
-export function lessonFor(game, { party, seat = 0, job = 0, shared = party?.local } = {}) {
-  const { aim, steps, roles } = lessons[game.id]
+export function lessonFor(game, { party, seat = 0, job, shared = party?.local } = {}) {
+  const { aim, steps, roles, roleAims } = lessons[game.id]
   function run(i) {
-    const role = assignment(game, party, i, job)
+    const role = assignment(game, party, i, job ?? 0)
     return { seat: i, role, steps: roles?.[role] ?? steps }
   }
   const runs = shared ? [run(0), run(1)] : [run(seat)]
@@ -74,12 +76,16 @@ export function lessonFor(game, { party, seat = 0, job = 0, shared = party?.loca
     runs[0].role = 'P1 · First pump / P2 · Second pump'
     runs.pop()
   }
-  return { aim, role: runs[0].role, steps: runs[0].steps, runs }
+  const first = runs[0]
+  const assigned = party?.event || job != null
+  const headline = assigned && runs.length === 1 ? roleAims?.[first.role] ?? aim : aim
+  return { aim: headline, role: first.role, steps: first.steps, runs }
 }
 
 // Explain the tool a pilot will use, even when its button stays hidden
 // until a teammate passes, a shot loads or the next turn arrives.
 function tools(game, job) {
+  if (game.id === 'clasp') return { ...game, primary: 'Lift / Set' }
   if (game.id === 'draft' && job === 'Operator') return { ...game, horizontal: true }
   if (game.id === 'spark') return { ...game, action: 'Pass when holding the spark' }
   if (!practiceJobs[game.id] || game.control === 'steer') return game
@@ -142,9 +148,9 @@ export function renderLesson(container, game, options) {
   root.dataset.lesson = game.id
   const drawing = element('div', 'lessonArt')
   drawing.setAttribute('aria-hidden', 'true')
-  drawing.innerHTML = art[game.id]
-  const runs = element('div', 'lessonRuns')
   const pair = lesson.runs.length === 2
+  drawing.innerHTML = game.id === 'silkrun' && !pair ? silkArt[lesson.role] : art[game.id]
+  const runs = element('div', 'lessonRuns')
   if (pair) root.classList.add('lessonPair')
   for (const { seat, role, steps } of lesson.runs) {
     const run = element('div', 'lessonRun')

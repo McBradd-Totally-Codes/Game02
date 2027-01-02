@@ -41,11 +41,14 @@ import { props as hollows } from './challenges/hollows-world.js'
 import { props as runways } from './challenges/runways-world.js'
 import { props as forage } from './challenges/forage-world.js'
 import { props as squalls } from './challenges/squalls-world.js'
+import { props as loomhouse } from './challenges/loomhouse-world.js'
+import { props as fairground } from './challenges/fairground-world.js'
+import { props as masque } from './challenges/masque-world.js'
 
 const challengeProps = {
   brain, flight, crew, clash, survival, sport, puzzle, rescue, tactics, racing,
   partners, showdown, instinct, fieldwork, finals, squads, tremors, trials, outposts,
-  shipyard, pursuit, lifelines, rimworks, prospectors, hollows, runways, forage, squalls
+  shipyard, pursuit, lifelines, rimworks, prospectors, hollows, runways, forage, squalls, loomhouse, fairground, masque
 }
 const worlds = new WeakMap()
 const viewport = new T.Vector3()
@@ -62,7 +65,7 @@ const sharedTargets=new Set([
 const customStages=new Set([
   'racing','partners','showdown','instinct','fieldwork','finals','squads',
   'tremors','trials','outposts','shipyard','pursuit','lifelines',
-  'rimworks','prospectors','hollows','runways','forage','squalls'
+  'rimworks','prospectors','hollows','runways','forage','squalls','loomhouse','fairground','masque'
 ])
 const labelsBelow=new Set(['keeper','discus'])
 const arenaColors={

@@ -42,7 +42,11 @@ export const lessons = {
     }
   },
   wake: {
-    aim: 'Reach the lock as Courier or catch up as a Pump',
+    aim: 'Catch the courier before the lock. Ties favor the courier',
+    roleAims: {
+      Courier: 'Reach the lock before or with the wake for 5 points',
+      Pump: 'Catch the courier before the lock for 5 points'
+    },
     steps: ['Watch the reeds and the wake', 'Steer through gaps or Vent', 'The wake wins if it catches up'],
     roles: {
       Courier: ['Spot the gap in the reeds', 'Steer through near the bank', 'Scraping reeds slows you down'],
@@ -51,6 +55,10 @@ export const lessons = {
   },
   glimmer: {
     aim: 'Catch every scout or keep one free to win 5 points',
+    roleAims: {
+      Trapper: 'Catch every scout for 5 points',
+      Scout: 'Dodge the jaws. One scout escaping earns you 5'
+    },
     steps: ['Watch the jaws at the crossing', 'Close the jaws or dodge them', 'One escape saves all scouts'],
     roles: {
       Trapper: ['Line up a jaw with a scout', 'Close 0.8 s before they cross', 'A log can fill a jaw instead'],
@@ -58,7 +66,11 @@ export const lessons = {
     }
   },
   reefway: {
-    aim: 'Sweep every skiff or get one past all three reefs',
+    aim: 'Sweep every skiff or get one past three reefs for 5',
+    roleAims: {
+      Interceptor: 'Sweep every skiff before one escapes for 5 points',
+      Skiff: 'Steer into a gap. If one skiff escapes, you earn 5'
+    },
     steps: ['Spot the gaps and tow bar', 'Surge across or dodge the bar', 'One escape wins for the skiffs'],
     roles: {
       Interceptor: ['Line up the bar ahead of skiffs', 'Surge once per pass', 'One escape wins for the skiffs'],
@@ -66,7 +78,11 @@ export const lessons = {
     }
   },
   sluice: {
-    aim: 'Score four goals or stop the fourth as Keeper',
+    aim: 'Score four goals or block the fourth for 5 points',
+    roleAims: {
+      Keeper: 'Hold the launchers to three goals or fewer for 5',
+      Launcher: 'Help your crew score four goals for 5 points'
+    },
     steps: ['Watch the pearl chutes', 'Fire or block the shots', 'Four goals win for launchers'],
     roles: {
       Keeper: ['Follow the pearl shadows', 'Stretch early once per volley', 'Move to block the next shot'],

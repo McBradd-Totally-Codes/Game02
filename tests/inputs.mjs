@@ -13,6 +13,7 @@ import { weather, weatherFamilies } from './weather-inputs.mjs'
 import { docks, dockFamilies } from './docks-inputs.mjs'
 import { crater, craterFamilies } from './crater-inputs.mjs'
 import { orchard, orchardFamilies } from './orchard-inputs.mjs'
+import { fair, fairFamilies } from './fair-inputs.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 const url = process.argv[2] || 'http://localhost:8000/'
@@ -24,7 +25,7 @@ const objectiveFamilies = ['fieldwork', 'finals', 'squads']
 const suites = ['all', 'classic', 'challenges', 'events', ...events, 'expeditions', ...expeditions, ...partners,
   'objectives', 'objectives-pad', ...objectiveFamilies, 'weather', 'weather-pad', ...weatherFamilies,
   'docks', 'docks-pad', ...dockFamilies, 'crater', 'crater-pad', ...craterFamilies,
-  'orchard', 'orchard-pad', ...orchardFamilies]
+  'orchard', 'orchard-pad', ...orchardFamilies, 'fair', 'fair-pad', ...fairFamilies]
 assert.ok(suites.includes(suite), 'Expected one of ' + suites.join(', '))
 const args = process.platform === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : []
 const browser = await chromium.launch({ args })
@@ -482,18 +483,21 @@ try {
   for (const [name, check, group] of [
     ['objectives', objectives, objectiveFamilies], ['weather', weather, weatherFamilies],
     ['docks', docks, dockFamilies], ['crater', crater, craterFamilies],
-    ['orchard', orchard, orchardFamilies]
+    ['orchard', orchard, orchardFamilies], ['fair', fair, fairFamilies]
   ]) {
     const pad = suite === name + '-pad'
     if (suite !== 'all' && !pad && suite !== name && !group.includes(suite)) continue
-    const families = group.includes(suite) ? [suite] : group
+    // Fair examples after the preview URL: "fair", "masque phone silkrun",
+    // "fair all clasp", "fair-pad postmark" and "fair-pad loomhouse".
+    const padFamily = suite === 'fair-pad' && group.includes(process.argv[4])
+    const families = padFamily ? [process.argv[4]] : group.includes(suite) ? [suite] : group
     const layouts = [
       ['keyboard', 1366, 768], ['mouse', 1280, 720],
       ['tablet', 1024, 768], ['phone', 320, 568], ['landscape', 568, 320]
     ]
     // Focus a probe by layout (or "all") and game ID.
     const layout = pad ? 'gamepad' : name !== 'objectives' ? process.argv[4] : null
-    const only = pad ? process.argv[5] ?? process.argv[4] : process.argv[5]
+    const only = pad && !padFamily ? process.argv[5] ?? process.argv[4] : process.argv[5]
     const devices = !layout || layout === 'all' ? layouts :
       [...layouts, ['gamepad', 1280, 800]].filter(([id]) => id === layout)
     assert.ok(devices.length, 'Unknown layout ' + layout)

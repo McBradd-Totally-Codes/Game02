@@ -28,11 +28,14 @@ import * as hollows from './hollows.js'
 import * as runways from './runways.js'
 import * as forage from './forage.js'
 import * as squalls from './squalls.js'
+import * as loomhouse from './loomhouse.js'
+import * as fairground from './fairground.js'
+import * as masque from './masque.js'
 
 const families = {
   brain, flight, crew, clash, survival, sport, puzzle, rescue, tactics, racing,
   partners, showdown, instinct, fieldwork, finals, squads, tremors, trials, outposts,
-  shipyard, pursuit, lifelines, rimworks, prospectors, hollows, runways, forage, squalls
+  shipyard, pursuit, lifelines, rimworks, prospectors, hollows, runways, forage, squalls, loomhouse, fairground, masque
 }
 const byId = new Map()
 export const challengeGames = []
@@ -48,7 +51,7 @@ export const familyFor = id => byId.get(id)
 // Map previews have no event yet. Only override catalog controls once a
 // job has been assigned, and always read the current owner after handoffs.
 const activeFamily = s => s.event && families[familyFor(s.id)]
-const soloJobs = { rimworks: 'bellows', forage: 'draft', squalls: 'fanfold' }
+const soloJobs = { rimworks: 'bellows', forage: 'draft', squalls: 'fanfold', masque: 'silkrun' }
 export const hasJobs = id => {
   const family = familyFor(id)
   return soloJobs[family] ? soloJobs[family] === id : !!families[family]?.swapJobs

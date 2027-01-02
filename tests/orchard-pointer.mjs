@@ -114,4 +114,4 @@ for (const humans of [1, 2, 3, 4, 5, 6, 7, 8]) for (const hz of [30, 60, 120]) {
   }
 }
 console.log('Bark Echo mouse passed 144 runs at 30/60/120 Hz, 1–8 humans, exact tubes, center flick, quick release and stationary repeat.')
-console.log(samples, 'unchanged pointer mappings for the other 128 games.')
+console.log(samples, 'unchanged pointer mappings for the other', games.length - 1, 'games.')

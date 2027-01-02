@@ -35,11 +35,14 @@ const groups = {
   runways: ['Runways', 'M2 22 9 2h2L6 22ZM13 2h2l7 20h-4ZM11 5h2v3h-2ZM11 11h2v4h-2ZM11 18h2v4h-2Z'],
   forage: ['Forage', 'M12 9C6 10 4 6 4 2Q11 2 12 7Q13 2 20 2Q20 9 13 9V11C24 6 21 22 14 22H10C3 22 0 6 11 11V9Z'],
   squalls: ['Squalls', 'M2 6H12a2 2 0 1 0-2-2H7a5 5 0 1 1 5 5H2ZM2 11H18a2 2 0 1 1-2 2H2ZM2 15H11a4 4 0 1 1-4 4h2a2 2 0 1 0 2-2H2Z'],
+  loomhouse: ['Loomhouse', 'M4 2H7V6H17V2H20V22H17V18H7V22H4ZM7 8V10H17V8ZM7 13V16H17V13ZM10 2H14V5H10ZM10 19H14V22H10Z'],
+  fairground: ['Fairground', 'M12 1 23 11H1ZM3 12H7V21H3ZM17 12H21V21H17ZM10 12H14V17H10ZM1 20H23V23H1Z'],
+  masque: ['Masque', 'M1 4Q6 7 12 5Q18 7 23 4V10Q22 20 12 21Q2 20 1 10ZM4 9Q5 15 10 12Q9 9 4 9ZM20 9Q15 9 14 12Q19 15 20 9Z'],
   classic: ['Classics', 'M12 1l3.5 7 7.5 1-5.5 5.5 1.5 8L12 19l-7 3.5 1.5-8L1 9l7.5-1Z']
 }
 
 const family = game => familyFor(game.id) || 'classic'
-const badge = key => `<svg aria-hidden="true" viewBox="0 0 24 24"><path fill-rule="${['rescue', 'fieldwork', 'squads', 'rimworks', 'prospectors'].includes(key) ? 'evenodd' : 'nonzero'}" d="${groups[key][1]}"/></svg>${groups[key][0]}`
+const badge = key => `<svg aria-hidden="true" viewBox="0 0 24 24"><path fill-rule="${['rescue', 'fieldwork', 'squads', 'rimworks', 'prospectors', 'loomhouse', 'masque'].includes(key) ? 'evenodd' : 'nonzero'}" d="${groups[key][1]}"/></svg>${groups[key][0]}`
 
 const rules = {
   stars: 'Run over gold stars for a point each. Dash through a cluster or bump a rival away from the next star.',
@@ -183,7 +186,7 @@ export function mountPractice({ start, back }) {
     title.textContent = game.title
     description.textContent = ruleFor(game)
     showRules(false)
-    role.textContent = renderLesson(lesson, game).role
+    role.textContent = renderLesson(lesson, game, { job: 0 }).role
     setDevice(device)
     buttons[selected].scrollIntoView({ block: 'nearest' })
   }

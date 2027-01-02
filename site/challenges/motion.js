@@ -1,5 +1,6 @@
 export const privateRuns = new Set(['corkscrew', 'pumice', 'dimple', 'prismpress', 'sipper', 'tessera', 'capstan',
-  'branchline', 'husk', 'windstitch', 'hatrack', 'softstop'])
+  'branchline', 'husk', 'windstitch', 'hatrack', 'softstop',
+  'clasp', 'tassel', 'pleat', 'batik', 'guyline', 'drumskin', 'postmark', 'skywhale'])
 export const pulses = { scarline: 144, geode: 144, facet: 144 }
 
 // Shared between private host replay and the local player's prediction.

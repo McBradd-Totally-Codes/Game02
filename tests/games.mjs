@@ -109,8 +109,8 @@ console.log('Eight event mechanics passed')
 assert.throws(() => createPractice('missing'), RangeError)
 assert.throws(() => createPractice('stars', 9), RangeError)
 assert.equal(new Set(games.map(g => g.id)).size, games.length)
-assert.equal(games.length, 129)
-assert.equal(challengeGames.length, 112)
+assert.equal(games.length, 141)
+assert.equal(challengeGames.length, 124)
 // Keep practice indices stable. The Crew game 'rescue' predates the Rescue family.
 const families = {
   brain: ['cache', 'tracker', 'census', 'decoder'],
@@ -140,15 +140,19 @@ const families = {
   hollows: ['sipper', 'drumfoot', 'tessera', 'capstan'],
   runways: ['branchline', 'husk', 'windstitch', 'barkecho'],
   forage: ['hatrack', 'sunspool', 'nectar', 'draft'],
-  squalls: ['porters', 'irisrain', 'fanfold', 'softstop']
+  squalls: ['porters', 'irisrain', 'fanfold', 'softstop'],
+  loomhouse: ['clasp', 'tassel', 'pleat', 'batik'],
+  fairground: ['guyline', 'drumskin', 'postmark', 'skywhale'],
+  masque: ['canopy', 'turncoat', 'cameo', 'silkrun']
 }
 const docks = [...families.shipyard, ...families.pursuit, ...families.lifelines]
 const crater = [...families.rimworks, ...families.prospectors, ...families.hollows]
 const orchard = [...families.runways, ...families.forage, ...families.squalls]
-const jobs = [...families.squads, ...docks, 'bellows', 'draft', 'fanfold']
+const fair = [...families.loomhouse, ...families.fairground, ...families.masque]
+const jobs = [...families.squads, ...docks, 'bellows', 'draft', 'fanfold', 'silkrun']
 assert.deepEqual(games.map(g => g.id).filter(hasJobs), jobs)
 const additions = [...families.fieldwork, ...families.finals, ...families.squads,
-  ...families.tremors, ...families.trials, ...families.outposts, ...docks, ...crater, ...orchard]
+  ...families.tremors, ...families.trials, ...families.outposts, ...docks, ...crater, ...orchard, ...fair]
 assert.deepEqual(games.slice(17).map(g => g.id), Object.values(families).flat())
 for (const [family, ids] of Object.entries(families)) {
   assert.deepEqual(games.filter(g => familyFor(g.id) === family).map(g => g.id), ids)
@@ -167,7 +171,7 @@ for (const [round, entry] of games.entries()) {
     assert.equal(s.players.length, Math.max(4, humans))
     assert.deepEqual(s.lineup, [round])
     assert.equal(s.phase, 'ready')
-    if (crater.includes(s.id) || orchard.includes(s.id)) {
+    if (crater.includes(s.id) || orchard.includes(s.id) || fair.includes(s.id)) {
       assert.ok(!s.event.teams)
       if (s.id === 'bellows') assert.equal(s.event.solo, 0)
       if (s.id === 'dimple') {
@@ -191,7 +195,7 @@ for (const [round, entry] of games.entries()) {
         assert.equal(typeof cue, 'string', entry.id)
         assert.doesNotMatch(cue, /undefined|NaN/, entry.id)
         if (s.local) assert.doesNotMatch(challengeCue(s, 0, true), /undefined|NaN/, entry.id)
-        if (docks.includes(entry.id) || crater.includes(entry.id) || orchard.includes(entry.id)) {
+        if (docks.includes(entry.id) || crater.includes(entry.id) || orchard.includes(entry.id) || fair.includes(entry.id)) {
           const seat = humans - 1
           assert.equal(event.tick, f)
           if (hasJobs(entry.id)) assert.ok(role(guest, seat), entry.id)
@@ -206,7 +210,7 @@ for (const [round, entry] of games.entries()) {
         x: seat % 2 ? -1 : 1, z: 0, action: (f + seat) % 24 === 0, alt: (f + seat) % 24 === 12
       })))
       peak = Math.max(peak, s.players.reduce((total, p) => total + p.score, 0))
-      if (privateRuns.has(s.id) && f < 839) {
+      if ((privateRuns.has(s.id) || fair.includes(s.id)) && f < 839) {
         assert.equal(peak, 0, s.id + ' awarded reversible progress')
         assert.equal(s.lit[round], false)
       }
@@ -393,7 +397,7 @@ function mission(humans, shared = false) {
       frames++
     }
     assert.equal(frames, 840)
-    if (crater.includes(s.id) || orchard.includes(s.id)) {
+    if (crater.includes(s.id) || orchard.includes(s.id) || fair.includes(s.id)) {
       assert.equal(s.event.tick, 840)
       assert.equal(s.event.phase, 'reveal')
       assert.equal(s.players.length, count)

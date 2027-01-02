@@ -92,7 +92,11 @@ export const lessons = {
     ]
   },
   fanfold: {
-    aim: 'Sweep everyone off or keep one runner up to win 5',
+    aim: 'Drop all with a seam fall or keep one runner up for 5',
+    roleAims: {
+      Operator: 'Drop all runners, at least one through the seam, for 5',
+      Runner: 'Reach the bridge. If one runner lasts, you earn 5'
+    },
     steps: [
       'Steer the seam or Hop across',
       'Steer away as Hop recharges',

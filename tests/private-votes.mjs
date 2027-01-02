@@ -8,6 +8,7 @@ import { createParty, createPractice, readyPilot, stepParty } from '../site/game
 import { forecast, standings } from '../site/circuit.js'
 import { actionWave, challengeCue, challengeGames, controlsFor, familyFor, role } from '../site/challenges/index.js'
 import { spouts } from '../site/challenges/trials.js'
+import { maskPostmark } from '../site/challenges/fairground.js'
 import { openRoom } from '../site/net.js'
 
 // Only replace the signaling service and transport. Each end runs openRoom,
@@ -64,7 +65,7 @@ export async function join(humans, transfer = json) {
   connect(0)
   await flush()
   host.transfer = transfer
-  assert.equal(host.address, 'game02-party-v19-' + code)
+  assert.equal(host.address, 'game02-party-v20-' + code)
   for (let i = 1; i < humans; i++) connect(i)
   await flush()
   assert.deepEqual(roster, rooms.map((_, i) => [humans, i]))
@@ -146,7 +147,7 @@ function briefings(room, humans) {
         assert.equal(lessonPrompt(game, device, remote), lessonPrompt(game, device, local), game.id + ' ' + device)
       }
     })
-    if (!crater.includes(game.id)) continue
+    if (!crater.includes(game.id) && !fair.includes(game.id)) continue
     // The board has already drawn the hidden course. Finishing the lesson
     // early or timing out must reveal the same public countdown.
     const timeout = structuredClone(state)
@@ -182,13 +183,16 @@ assert.equal(crater.length, 12)
 export const orchard = challengeGames.map(g => g.id).filter(id =>
   ['runways', 'forage', 'squalls'].includes(familyFor(id)))
 assert.equal(orchard.length, 12)
+export const fair = challengeGames.map(g => g.id).filter(id =>
+  ['loomhouse', 'fairground', 'masque'].includes(familyFor(id)))
+assert.equal(fair.length, 12)
 const primary = { action: true }, alternate = { alt: true }
 
 function check(state, guest, seat) {
   const { id, event } = state
   const e = guest.event
   assert.ok(!('private' in e) && !('picks' in e), id)
-  if (docks.includes(id) || crater.includes(id) || orchard.includes(id)) {
+  if (docks.includes(id) || crater.includes(id) || orchard.includes(id) || fair.includes(id)) {
     assert.equal(role(guest, seat), role(state, seat), id)
     assert.deepEqual(controlsFor(guest, seat), controlsFor(state, seat), id)
     assert.equal(actionWave(guest, seat), actionWave(state, seat), id)
@@ -208,6 +212,9 @@ function check(state, guest, seat) {
   if (id === 'suds') {
     const coord = n => Math.round(n * 1e5) / 1e5 || 0
     for (const p of expected.players) p.trail = p.trail.map(([x, z, time]) => [coord(x), coord(z), time])
+  }
+  if (id === 'postmark' && e.phase !== 'reveal') {
+    expected.players = expected.players.map((p, i) => i === seat ? p : maskPostmark(p))
   }
   if (id === 'spritz' && e.phase !== 'reveal') {
     expected.players.forEach((p, i) => { if (i !== seat) p.aim = { x: 0, z: 0 } })
@@ -544,7 +551,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     try {
       board(room, humans)
       briefings(room, humans)
-      for (const id of [...revealsByWave, ...otherRounds, ...objectives, ...weather, ...docks, ...crater, ...orchard]) play(room, humans, id)
+      for (const id of [...revealsByWave, ...otherRounds, ...objectives, ...weather, ...docks, ...crater, ...orchard, ...fair]) play(room, humans, id)
       for (const id of ['whisker', 'spritz']) contest(room, humans, id)
       hiddenLift(room, humans)
       for (const id of ['scarline', 'geode', 'facet']) hiddenPulse(room, humans, id)

@@ -1,3 +1,5 @@
+import { maskPostmark } from './challenges/fairground.js'
+
 let loading;
 const hiddenChoices = new Set(["conduit", "orbitals", "mirror"]);
 
@@ -68,6 +70,9 @@ function guestView({ seed, ...state }) {
   }
   const { private: plans, ...event } = state.event;
   state.event = event;
+  if (state.id === "postmark" && event.phase !== "reveal") {
+    return ownBallot(state, state.players.map(maskPostmark));
+  }
   if (state.id === "hem") {
     // Only the local wheel draws stitches. Eight full seams can exceed
     // PeerJS's JSON limit even after the game ends, during standings.
@@ -266,7 +271,7 @@ export function openRoom({ code = "", onCode, onRoster, onMessage, onClose }) {
   function connect(Peer) {
     if (closed) return;
     if (host) code = randomCode();
-    const address = "game02-party-v19-" + code;
+    const address = "game02-party-v20-" + code;
     const current = host ? new Peer(address) : new Peer();
     peer = current;
     current.on("error", error => {

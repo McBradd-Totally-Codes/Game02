@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm'
 import { games } from '../site/catalog.js'
 import { createParty, stepParty } from '../site/game.js'
 import { createTiming } from '../site/challenges/timing.js'
-import { crater, docks, join, orchard } from './private-votes.mjs'
+import { crater, docks, join, orchard, fair } from './private-votes.mjs'
 
 // Exercise the shipped PeerJS JSON serializer without a signaling server.
 // Stop at the bytes handed to the RTCDataChannel buffer.
@@ -14,7 +14,7 @@ runInNewContext(readFileSync(new URL('../site/vendor/peerjs.min.js', import.meta
   { window, setTimeout() {}, TextEncoder, TextDecoder })
 const peer = new window.Peer('offline')
 const limit = window.peerjs.util.chunkedMTU
-const peaks = Object.fromEntries(['hem', 'suds', ...docks, ...crater, ...orchard].map(id => [id, 0]))
+const peaks = Object.fromEntries(['hem', 'suds', ...docks, ...crater, ...orchard, ...fair].map(id => [id, 0]))
 const codec = {
   encoder: new TextEncoder(), stringify: JSON.stringify,
   emitError(type, message) { assert.fail(message) },
@@ -53,8 +53,8 @@ function exercise(room, id) {
   }
   assert.equal(s.id, id)
   const timing = createTiming()
-  const timed = docks.includes(id) || crater.includes(id) || orchard.includes(id)
-  if (crater.includes(id) || orchard.includes(id)) {
+  const timed = docks.includes(id) || crater.includes(id) || orchard.includes(id) || fair.includes(id)
+  if (crater.includes(id) || orchard.includes(id) || fair.includes(id)) {
     // Late voyage snapshots can carry three items and accumulated stats.
     for (const pilot of s.players) Object.assign(pilot, {
       gear: ['magnet', 'guard', 'snare'], credits: 123, points: 456, miles: 372
@@ -115,8 +115,9 @@ function exercise(room, id) {
 
 const room = await join(8, transfer)
 try {
-  for (const id of Object.keys(peaks)) exercise(room, id)
+  const cases = process.argv.includes('--fair') ? fair : Object.keys(peaks)
+  for (const id of cases) exercise(room, id)
 } finally {
   room.close()
 }
-console.log('Eight-player PeerJS payload peaks in bytes', peaks, 'limit (exclusive)', limit)
+console.log('Eight-player PeerJS payload peaks in bytes', Object.fromEntries(Object.entries(peaks).filter(([, size]) => size)), 'limit (exclusive)', limit)

@@ -7,14 +7,15 @@ import { privateRuns, pulses } from './motion.js'
 import { replayProspect } from './prospectors.js'
 
 const timed = new Set(['trials', 'tremors', 'outposts', 'shipyard', 'pursuit', 'lifelines', 'rimworks', 'prospectors', 'hollows',
-  'runways', 'forage', 'squalls'])
+  'runways', 'forage', 'squalls', 'loomhouse', 'fairground', 'masque'])
 const games = new Map(challengeGames.filter(g => timed.has(familyFor(g.id))).map(g => [g.id, g]))
 const privateMotion = new Set(['inlay', 'caliper', 'gondola', 'vapor', ...privateRuns])
 const windows = { whisker: 90, spritz: 96, vane: 144, chorus: pearl.live, ...pulses }
-// Preserve 18 settling steps for the lens and 48 for the brake before transit.
+// Reserve settling time for the lens, brake and 72-step letter flight.
 const single = id => id === 'chorus' || id === 'prismpress' || id === 'softstop' || !!pulses[id]
-const tapOnly = id => id === 'whisker' || id === 'chorus' || id === 'prismpress' || id === 'husk' || id === 'softstop'
-const limit = id => id === 'softstop' ? 744 : id === 'prismpress' ? 774 : privateMotion.has(id) ? 792 : windows[id]
+const buttons = new Set(['husk', 'softstop', 'drumskin', 'skywhale'])
+const tapOnly = id => id === 'whisker' || id === 'chorus' || id === 'prismpress' || buttons.has(id)
+const limit = id => id === 'postmark' ? 720 : id === 'softstop' ? 744 : id === 'prismpress' ? 774 : privateMotion.has(id) ? 792 : windows[id]
 const tick = seconds => Math.floor(seconds * 60 + 1e-8)
 const transit = 48, tolerance = 1 / 60 + 1e-8
 const live = phase => phase === 'live' || phase === 'transit'
@@ -121,7 +122,7 @@ export function createTiming() {
     if (observedPhase === 'reveal' || observedPhase === 'warmup' ||
       alt && id !== 'whisker' || tap && !v.enabled ||
       tapOnly(id) && !tap) return
-    const next = id === 'husk' || id === 'softstop' ? { x: 0, z: 0 } : axes(v.horizontal, input)
+    const next = buttons.has(id) ? { x: 0, z: 0 } : axes(v.horizontal, input)
     if (!tap && stick && next.x === stick.x && next.z === stick.z) return
     v.stick = next
     const m = { type: 'input', roundId, decision, turn, wave, token, observedPhase,
@@ -153,7 +154,7 @@ export function createTiming() {
     // Conceal the preview until a valid commitment. The tap carries
     // the complete steering history, so packet arrival cannot steer the tool.
     if (pulses[id] && (!tap || replayProspect(id, v.cue, v.history, t) == null)) return
-    if (tap && (contest(id) || single(id))) v.locked = now
+    if (tap && (contest(id) || single(id) || id === 'postmark')) v.locked = now
     return m
   }
 
@@ -192,17 +193,21 @@ export function createTiming() {
       a.horizontal && z !== 0 || typeof action !== 'boolean' ||
       typeof alt !== 'boolean' || alt && (action || id !== 'whisker') ||
       action && !a.enabled || tapOnly(id) && !action && !alt ||
-      (id === 'husk' || id === 'softstop') && (x !== 0 || z !== 0) ||
+      buttons.has(id) && (x !== 0 || z !== 0) ||
       id === 'knuckle' && action && m.hop !== a.wave) return false
     const age = (now - sent) / 1000
     if (!Number.isFinite(age) || age < 0) return false
     if (single(id) && (!action || lane.lockToken === a.token)) return false
+    // The letter can only be sent once. A steering update from before
+    // Send may still be in flight and must replay before the launch.
+    if (id === 'postmark' && lane.sendSeq != null && (action || seq >= lane.sendSeq)) return false
     if (phase === 'cold') {
       if (!contest(id) || a.wave !== 0 || !(action || alt) || m.token !== null || response != null ||
         e.phase !== 'cold' && (!live(e.phase) || age > transit / 60 + tolerance)) return false
     } else if (limit(id)) {
       // Precision rounds reserve exactly 48 steps for transit.
       const slack = single(id) || privateRuns.has(id) ? 1e-8 : tolerance
+      if ((familyFor(id) === 'loomhouse' || familyFor(id) === 'fairground') && phase !== 'live') return false
       if (!live(phase) || !live(e.phase) || !a.token || m.token !== a.token ||
         !Number.isFinite(response) || response < 0 || tick(response) >= limit(id) ||
         response > age + slack || age > response + transit / 60 + slack ||
@@ -236,6 +241,7 @@ export function createTiming() {
     if (id === 'vane') Object.assign(sample, { fresh: m.fresh, released: m.released })
     if ((id === 'spritz' || pulses[id]) && action && live(phase)) sample.history = m.history.map(row => row.slice())
     if (single(id)) lane.lockToken = a.token
+    if (id === 'postmark' && action) lane.sendSeq = seq
     lane.queue.push(sample)
     return true
   }
@@ -249,6 +255,7 @@ export function createTiming() {
       let tap, revision, flick
       for (const m of queue.sort((l, r) => l.seq - r.seq)) {
         // Another pilot may have taken the tool since this tap was queued.
+        if (familyFor(id) === 'masque' && m.observedPhase !== e.phase) continue
         if (m.action && !a.enabled || m.wave !== null && a.turn !== m.turn || e.phase === 'reveal' ||
           a.token !== m.token && m.observedPhase !== 'cold') continue
         if (privateMotion.has(id)) {
@@ -280,6 +287,11 @@ export function createTiming() {
       // An empty object activates Vane's direct simulation fallback. An
       // explicit null token keeps a pre-held direction from committing.
       if (id === 'vane') return revision ?? { token: null }
+      if (tap && familyFor(id) === 'masque') {
+        // A quick release can arrive in the same frame as a directional
+        // Fan or Snare. Keep the attack heading independent of movement.
+        return { ...tap, ...lane.held, tapX: tap.x, tapZ: tap.z }
+      }
       // Ride, Fill and Hop use the axes at the press. A later release or
       // reversal is already in lane.held for the next simulation step.
       const sample = tap ?? lane.held

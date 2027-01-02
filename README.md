@@ -1,6 +1,6 @@
 # Chibinauts! Party Patrol
 
-[Play](https://mcbradd-totally-codes.github.io/Game02/) · [Sprint 19](https://github.com/McBradd-Totally-Codes/Game02/milestone/19) · [Windglass Orchard](https://github.com/McBradd-Totally-Codes/Game02/issues/41) · [Backlog](https://github.com/McBradd-Totally-Codes/Game02/issues)
+[Play](https://mcbradd-totally-codes.github.io/Game02/) · [Sprint 20](https://github.com/McBradd-Totally-Codes/Game02/milestone/20) · [Mooncloth Fair](https://github.com/McBradd-Totally-Codes/Game02/issues/43) · [Backlog](https://github.com/McBradd-Totally-Codes/Game02/issues)
 
 Explore one planet with up to eight people. Roll your own die, choose a path at each fork and play a different minigame after every turn. Work together to fuel the rocket while racing for Mission VIP.
 
@@ -12,9 +12,11 @@ Bots bring smaller groups up to four characters. Cat, Rabbit, Fox and Bear make 
 
 ## Practice
 
-Choose **Practice** from the main menu. Browse all 129 minigames in the grid or filter by **Brain**, **Flight**, **Crew**, **Clash**, **Survival**, **Sport**, **Puzzle**, **Rescue**, **Tactics**, **Racing**, **Partners**, **Showdown**, **Instinct**, **Fieldwork**, **Finals**, **Squads**, **Tremors**, **Trials**, **Outposts**, **Shipyard**, **Pursuit**, **Lifelines**, **Rimworks**, **Prospectors**, **Hollows**, **Runways**, **Forage**, **Squalls** or **Classics**. Swipe sideways on the filters to see more on small screens. Select any game to read its illustrated **Guide** at your own pace. Each guide shows the goal, a first move and the controls. Choose **Rules** for scoring and detailed instructions. Choose **Guide** to return to the illustration. Select **Play** to start the three-second countdown for a 14-second round against three bots. Practice skips the board and keeps scores separate from your voyage. After the round, choose **Replay** to try again or **Practice** to return to the guide.
+Choose **Practice** from the main menu. Browse all 141 minigames in the grid or filter by **Brain**, **Flight**, **Crew**, **Clash**, **Survival**, **Sport**, **Puzzle**, **Rescue**, **Tactics**, **Racing**, **Partners**, **Showdown**, **Instinct**, **Fieldwork**, **Finals**, **Squads**, **Tremors**, **Trials**, **Outposts**, **Shipyard**, **Pursuit**, **Lifelines**, **Rimworks**, **Prospectors**, **Hollows**, **Runways**, **Forage**, **Squalls**, **Loomhouse**, **Fairground**, **Masque** or **Classics**. Swipe sideways on the filters to see more on small screens. Select any game to read its illustrated **Guide** at your own pace. Each guide shows the goal, a first move and the controls. Choose **Rules** for scoring and detailed instructions. Choose **Guide** to return to the illustration. Select **Play** to start the three-second countdown for a 14-second round against three bots. Practice skips the board and keeps scores separate from your voyage. After the round, choose **Replay** to try again or **Practice** to return to the guide.
 
-After a solo **Squads**, **Repair Docks**, **Boiler Breach**, **Fan Dance** or **Draft Dividend** round, choose **Swap jobs** on the results screen to start a fresh round in the other role. In Pursuit and Boiler Breach this switches sides. In Fan Dance it switches between Operator and Runner. In Draft Dividend it switches between Operator and Gatherer. In Pearl Chorus it switches your starting cylinder. **Replay** keeps your current job. To start in the original role, return to **Practice** and choose **Play**. In voyages, your seat determines your starting job. The solo role rotates between seats in Pursuit.
+After a solo **Squads**, **Repair Docks**, **Boiler Breach**, **Fan Dance**, **Draft Dividend** or **Silk Run** round, choose **Swap jobs** on the results screen to start a fresh round in the other role. In Pursuit and Boiler Breach this switches sides. In Fan Dance it switches between Operator and Runner. In Draft Dividend it switches between Operator and Gatherer. In Silk Run it switches between Courier and Guard. In Pearl Chorus it switches your starting cylinder. **Replay** keeps your current job. To start in the original role, return to **Practice** and choose **Play**. In voyages, your seat determines your starting job. The solo role rotates between seats in Pursuit.
+
+In Boiler Breach, Wake Chasers, Glimmer Trap, Reef Runners, Pearl Barrage, Fan Dance and Silk Run, the guide opens with your job’s goal. Two pilots sharing a keyboard see a common goal when they have different jobs.
 
 ## Exploring Party Planet
 
@@ -26,7 +28,7 @@ The camera follows your pilot and the paths within a roll. It adjusts for Dial, 
 
 ## How to play
 
-Choose a tour in **Board rules** before playing solo, sharing a keyboard or hosting. Guests use the host's tour. Each turn ends in a different 14-second minigame. Orbit, Charted and Wingmates run for 129 turns and use every minigame once. Flash picks five different games from the same lineup. The turn counter and fuel target adjust to your tour.
+Choose a tour in **Board rules** before playing solo, sharing a keyboard or hosting. Guests use the host's tour. Each turn ends in a different 14-second minigame. Orbit, Charted and Wingmates run for 141 turns and use every minigame once. Flash picks five different games from the same lineup. The turn counter and fuel target adjust to your tour.
 
 After board travel, an illustrated guide shows the goal, your first move and the controls for your role. You have up to 30 seconds to read. The three-second countdown starts as soon as every human confirms **Ready** or the reading timer runs out. Bots are ready automatically.
 
@@ -42,7 +44,7 @@ After board travel, an illustrated guide shows the goal, your first move and the
 
 Everyone starts by choosing a drop zone. **A · Palm Bay** puts Pip on your path and the first core four steps away. **B · Reef Cut** puts the core two steps away with a risk of sliding back. The crew uncovers the map as it travels.
 
-Use the controls shown on screen. In solo, practice and online play, the hints follow the input you use. Choose **Same device** for two players sharing a keyboard. In Glacier Run, Sentry Shift, Solar Saves, Keel Keepers, Burrow Ambush, Slipstream Sling, Spindle Sprint, Snore War, Halo Tailor, Sail Snails, Ember Ambulance, Copper Comets, Gondola Gap, Tiller Twins, Bell Buoys, Kelp Post, all four Pursuit games, Sun Sippers, Scar Line, Vein Splitter, Boiler Breach, Pumice Skipper, Fan Dance, Branch Line and Bark Echo, move only left or right. In Draft Dividend, the Operator moves sideways and Gatherers steer freely. Use A and D for Cat and the left and right arrows for Rabbit.
+Use the controls shown on screen. In solo, practice and online play, the hints follow the input you use. Choose **Same device** for two players sharing a keyboard. In Glacier Run, Sentry Shift, Solar Saves, Keel Keepers, Burrow Ambush, Slipstream Sling, Spindle Sprint, Snore War, Halo Tailor, Sail Snails, Ember Ambulance, Copper Comets, Gondola Gap, Tiller Twins, Bell Buoys, Kelp Post, all four Pursuit games, Sun Sippers, Scar Line, Vein Splitter, Boiler Breach, Pumice Skipper, Fan Dance, Branch Line, Bark Echo, Pin Rescue, Tassel Mill, Pocket Pleats and Ribbon Rise, move only left or right. In Draft Dividend, the Operator moves sideways and Gatherers steer freely. Use A and D for Cat and the left and right arrows for Rabbit.
 
 | Input | Drop, fork, stop or vote | Roll | Move or steer | Primary action | Alternate action |
 | --- | --- | --- | --- | --- | --- |
@@ -73,11 +75,11 @@ One pilot must pass the rocket and the crew must fill the tank by the last turn.
 
 | Human players | Orbit, Charted or Wingmates | Flash |
 | --- | --- | --- |
-| 1–4 | 235 fuel | 10 fuel |
-| 5 | 258 fuel | 10 fuel |
-| 6 | 281 fuel | 11 fuel |
-| 7 | 305 fuel | 12 fuel |
-| 8 | 328 fuel | 13 fuel |
+| 1–4 | 256 fuel | 10 fuel |
+| 5 | 282 fuel | 10 fuel |
+| 6 | 308 fuel | 11 fuel |
+| 7 | 333 fuel | 12 fuel |
+| 8 | 359 fuel | 13 fuel |
 
 ### Win Mission VIP
 
@@ -118,7 +120,7 @@ Follow the prompts to alternate actions in Balloon Blast and Moon Groove. In Ech
 
 ## Minigames
 
-The highest positive score wins each round. Tied leaders share the win. A round with all zero scores has no winner. Practice shows **No score**. In Snore War the wake meter decides the outcome for both sides. In Freight Falls, the fastest finishers earn the biggest bonus.
+The lineup includes 124 challenges and 17 other minigames. The highest positive score wins each round. Tied leaders share the win. A round with all zero scores has no winner. Practice shows **No score**. In Snore War the wake meter decides the outcome for both sides. In Freight Falls, the fastest finishers earn the biggest bonus.
 
 - **Star Scramble** awards one point per gold star. Dash into rivals to bump them away. The team target scales with the number of human players.
 - **Laser Leap** awards one point per successful jump over the sweeping beam. A hit briefly stuns you.
@@ -337,6 +339,29 @@ The first finishers in the same 0.4-second interval earn six points each. Later 
 - **Fan Dance**. The Operator steers to sweep the bridge. Reverse to close the seam and cancel queued hops. The Operator earns five points for dropping every Runner with at least one seam fall. Runners must leave the strip within 2.5 seconds. Tap Hop to cross, then steer away while Hop recharges. If one Runner lasts, every Runner who reached the bridge earns five points.
 - **Soft Stop**. Watch the stripes for an estimate of how far the pad will coast. Tap Brake once before the window closes at 12.4 seconds. Helmet contact scores zero. Safe gaps round up to whole millimeters. The closest stops earn five points each and other safe stops earn three.
 
+### Mooncloth Fair
+
+#### Loomhouse
+
+- **Pin Rescue**. Lift a bundle from a comb and Set it on another. Move the cap off a pin, then stack three matching pieces to free it. A full comb uses thread twice as fast. Free both pins for two points plus one per second left, rounded up.
+- **Tassel Mill**. Turn the crown and tap Feed to join four matching tassels vertically or around the rim. The mill feeds automatically after 1.1 seconds. Clear a fourth layer within 1.2 seconds to keep playing. Earn one point per tassel, up to twelve.
+- **Pocket Pleats**. Move or Flip before the first pair drops. Leave two spaces in the pocket and match three beads across or up. Every third drop removes a spacer. Earn five points by clearing 16 beads first or being the last pilot with room.
+- **Waxwing**. Tilt the sail to send wax downhill across eight dry patches. Steer back to slow it. The first finishers within 0.4 seconds earn six points each. Later finishers earn five.
+
+#### Fairground
+
+- **Ribbon Rise**. Pick a side and tap Leap to grab an open loop. Repeat the same side to climb straight up. A closed end drops you back. Your last secure height counts.
+- **Drum Kites**. Tap Strike just before a knot reaches the drum. Only your first strike on each of eight lines counts. Each kite earns one point.
+- **Postmark**. Aim against the wind. Steer up for a longer shot or down for a shorter one. Tap Send once in the first 12 seconds. The closest landings to the seal earn six points each. Other canopy landings earn three.
+- **Whale Crew**. Tap Pump whenever your bellows rise. Both pilots can pump at once. A bot fills an odd pair. Each pilot who helped a leading pair earns five points.
+
+#### Masque
+
+- **Sag Circus**. Move or hop before the first impact. Run uphill out of each shadow and hop over the ripple. A direct hit or crossing the rim knocks you out. Survive alone or until time runs out for five points.
+- **Turncoat**. Follow the bent arrow to see where steering up takes you. Watch the bunting for the next turn. Each rosette earns one point. Pilots arriving together share the catch.
+- **Cameo**. Tap Fan to push rivals away after the pleat opens. Only your final pose counts. Stand on the dais for one to four points, with four in the center. Face down toward the hoop for one more.
+- **Silk Run**. As Courier, use two bursts to carry the sash through the gate. As Guard, aim ahead and tap Snare to lunge. A catch beats a tied crossing. Guards also win at timeout. Move a body width or try a lunge to help defend. Each active winner earns five points.
+
 ## Try it out
 
 In **Runways**, choose the center siphon in Bark Echo and watch the bubbles reveal the route. In **Forage**, try both Draft Dividend roles and compare their movement. In **Squalls**, play Fan Dance as the Operator. Choose **Swap jobs** and check that the Runner can Hop.
@@ -353,7 +378,7 @@ Choose **Partners** in Practice and check that four games appear. In Fog Flutes,
 
 Choose **Practice** and select Echo Code. Leave the guide open for more than 30 seconds and check that it stays open. Select **Rules**, switch from mouse to keyboard and check that the controls change. Return to **Guide** and select **Play**. Compare your score with the number of symbols you entered correctly. Choose **Replay** and check that the scores reset.
 
-On a phone, choose **Brain** in Practice and check that the grid shows four games. Select Nova Count and check that the rules and Play button are reachable. Tap Lower on the left or Higher on the right. Check that each correct answer adds one point. Return to Practice and choose **All** to check that all 129 games are available.
+On a phone, choose **Brain** in Practice and check that the grid shows four games. Select Nova Count and check that the rules and Play button are reachable. Tap Lower on the left or Higher on the right. Check that each correct answer adds one point. Return to Practice and choose **All** to check that all 141 games are available.
 
 In Practice, check that **Survival**, **Sport** and **Puzzle** each show four games. In Pulse Tide, miss a jump and check that you return for the next heat. In Gale Disc, check that a shorter throw leaves your score unchanged. In Fusion Drop, choose the stack that starts a chain and count one point per merge. Replay each game and check that the score resets.
 
@@ -367,21 +392,21 @@ In an online room, have a guest tap **Ready** while the host keeps reading. Chec
 
 To test **Flash**, check the five-turn counter and starting core. Play all five games, then compare the final standings and choose **Rematch**.
 
-To test a full room, choose Orbit and invite seven guests. Wait for **8/8 players** before starting. Check eight independent rolls, play all 129 games and compare the final fuel and VIP standings across devices. Choose **Rematch** on all eight devices and confirm everyone returns to the drop zones together.
+To test a full room, choose Orbit and invite seven guests. Wait for **8/8 players** before starting. Check eight independent rolls, play all 141 games and compare the final fuel and VIP standings across devices. Choose **Rematch** on all eight devices and confirm everyone returns to the drop zones together.
 
 ## Development
 
 Run `python -m http.server 8000 --directory site` and open http://localhost:8000/. Use relative URLs so assets work under /Game02/.
 
-Run `node tests/lesson-data.mjs` to check the 129 illustrated guides, starting seats and solo jobs. Run `node tests/brief-input.mjs` to check Ready on keyboard, shared keyboard, mouse, touch and gamepad, including held inputs.
+Run `node tests/lesson-data.mjs` to check the 141 illustrated guides, starting seats and solo jobs. Run `node tests/brief-input.mjs` to check Ready on keyboard, shared keyboard, mouse, touch and gamepad, including held inputs.
 
 Run `node tests/readiness.mjs` to check the reading timer, individual confirmations, guest status and fresh Ready prompts after a rematch.
 
 Run `node tests/resume-pad.mjs` to check held inputs after focus and visibility changes. With Playwright and Chromium, run `node tests/resume.mjs http://localhost:8000/` to test a mock guest returning to play with game snapshots and an emulated gamepad.
 
-With Playwright and Chromium installed, run `node tests/tutorials.mjs http://localhost:8000/` to check the layout and role prompts for all 129 Practice guides and the solo, shared and online briefings.
+With Playwright and Chromium installed, run `node tests/tutorials.mjs http://localhost:8000/` to check the layout and role prompts for all 141 Practice guides and the solo, shared and online briefings.
 
-Run `node tests/games.mjs` to simulate all 129 games with one to eight people and a shared keyboard. Check bot fill, scoring, routes, timeouts and rematches.
+Run `node tests/games.mjs` to simulate all 141 games with one to eight people and a shared keyboard. Check bot fill, scoring, routes, timeouts and rematches.
 
 Run `node tests/circuit.mjs` for board decisions and tour variations. Run `node tests/board-view.mjs` for reach and framing from all 33 spaces.
 
@@ -409,9 +434,11 @@ Run `node tests/rimworks.mjs`, `node tests/prospectors.mjs` and `node tests/holl
 
 Run `node tests/runways.mjs`, `node tests/forage.mjs` and `node tests/squalls.mjs` to check the twelve Windglass Orchard games. Run `node tests/orchard.mjs` for job assignments, swaps and finish times, `node tests/timing19.mjs` for delayed inputs and `node tests/orchard-pointer.mjs` for mouse steering in Bark Echo.
 
+Run `node tests/fair.mjs`, `node tests/loomhouse.mjs`, `node tests/fairground.mjs` and `node tests/masque.mjs` to check the twelve Mooncloth Fair games. Run `node tests/timing20.mjs` to check delayed steering, Postmark privacy and shared actions. Run `node tests/packet-size.mjs --fair` to check eight-player Fair messages.
+
 Run `node tests/docks-controls.mjs` to check that fresh gamepad inputs register after a round transition.
 
-Run `node tests/packet-size.mjs` to check eight-player Halo Tailor and Soap Skates messages against the bundled PeerJS size limit. This offline check measures serialized JSON before it reaches the WebRTC data channel.
+Run `node tests/packet-size.mjs` to check eight-player messages including Halo Tailor and Soap Skates against the bundled PeerJS size limit. This offline check measures serialized JSON before it reaches the WebRTC data channel.
 
 With Playwright and Chromium installed, run `node tests/weather-network.mjs http://localhost:8000/` to check guest inputs, private results and delayed responses in the weather station games. The test skips board travel, records scene data in place of rendering and simulates PeerJS delays. Use the online room checks below for real connections.
 
@@ -435,7 +462,9 @@ Run `node tests/inputs.mjs http://localhost:8000/ crater` to check Above the Cra
 
 Run `node tests/inputs.mjs http://localhost:8000/ orchard` to check Windglass Orchard on desktop, phone and tablet. Run `node tests/inputs.mjs http://localhost:8000/ orchard-pad` for gamepad checks.
 
-Run `node tests/swap-jobs.mjs http://localhost:8000/` to check Swap jobs and Replay in solo Practice. Add `docks` after the URL to check the twelve Repair Docks games, `crater` for Above the Crater or `orchard` for Windglass Orchard.
+Run `node tests/inputs.mjs http://localhost:8000/ fair` to check Mooncloth Fair on desktop, phone and tablet. Run `node tests/inputs.mjs http://localhost:8000/ fair-pad` for gamepad checks.
+
+Run `node tests/swap-jobs.mjs http://localhost:8000/` to check Swap jobs and Replay in solo Practice. Add `docks` after the URL to check the twelve Repair Docks games, `crater` for Above the Crater, `orchard` for Windglass Orchard or `fair` for Mooncloth Fair.
 
 Run `node tests/scout.mjs http://localhost:8000/` to check the Map preview, control hints for both local pilots and the two Charted options before voting.
 

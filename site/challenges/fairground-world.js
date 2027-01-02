@@ -545,9 +545,12 @@ function drums(root,k){
     slots.forEach((draw,n)=>draw(n===slot,!!(p.kites&(1<<n)),p.tick>=e.lines[n].at))
   }
 }
-function canopy(root,k,e){
-  const {T,build,glow}=k
-  const center=e.seal, edge=list(96,j=>fair.canopyRim(e,tau*j/96))
+function canopy(floor,k){
+  const {T,build,glow,group}=k
+  // Replay moves the seal. Keep the cloth, hem and stitching in seal space.
+  const root=group(floor)
+  const origin={seal:{x:0,z:0}}
+  const edge=list(96,j=>fair.canopyRim(origin,tau*j/96))
   const cloth=new T.BoxGeometry()
   cloth.clearGroups()
   cloth.deleteAttribute('uv')
@@ -558,12 +561,12 @@ function canopy(root,k,e){
     const {x,z}=edge[j]
     for(let t=0;t<=12;t++){
       const f=t/12
-      coords.push(center.x+(x-center.x)*f,0,center.z+(z-center.z)*f)
+      coords.push(x*f,0,z*f)
       shade.set(t===12?gold:j%8<4?0xb33e76:0xc35183)
       colors.push(shade.r,shade.g,shade.b)
       if(t===12)continue
       const a=j*13+t,b=((j+1)%edge.length)*13+t
-      faces.push(a,a+1,b,a+1,b+1,b)
+      faces.push(a,b,a+1,a+1,b,b+1)
     }
   }
   cloth.setAttribute('position',new T.Float32BufferAttribute(coords,3))
@@ -585,25 +588,28 @@ function canopy(root,k,e){
       const a=j*tau/12
       for(let n=0;n<6;n++){
         const r=.42+n*.14
-        add(bar,0xffb8a0,center.x+r*Math.cos(a),.013,center.z+r*Math.sin(a),.069,.014,.021,0,-a)
+        add(bar,0xffb8a0,r*Math.cos(a),.013,r*Math.sin(a),.069,.014,.021,0,-a)
       }
     }
-    ball(ink,center.x,.029,center.z,.37,.061,.37)
-    ball(gold,center.x,.057,center.z,.31,.058,.31)
-    ball(rose,center.x,.066,center.z,.253,.065,.253)
-    for(const d of sides)add(bar,chalk,center.x,.129,center.z,.4,.022,.043,0,d*.78)
+    ball(ink,0,.029,0,.37,.061,.37)
+    ball(gold,0,.057,0,.31,.058,.31)
+    ball(rose,0,.066,0,.253,.065,.253)
+    for(const d of sides)add(bar,chalk,0,.129,0,.4,.022,.043,0,d*.78)
   },glow)
   const vertices=cloth.attributes.position
-  let last=''
-  return (p)=>{
+  let lastDent=0,lastX=0,lastZ=0
+  return (seal,p)=>{
+    root.position.set(seal.x,0,seal.z)
     const hit=p.landing&&p.cm!=null
     const dent=hit?pulse(p.tick,p.strike,23):0
-    const key=hit&&dent?p.landing.x+'|'+p.landing.z+'|'+dent:''
-    if(last===key)return
-    last=key
+    const x=dent?p.landing.x-seal.x:0,z=dent?p.landing.z-seal.z:0
+    if(lastDent===dent&&lastX===x&&lastZ===z)return
+    lastDent=dent
+    lastX=x
+    lastZ=z
     for(let i=0;i<vertices.count;i++){
-      const distance=hit?Math.hypot(vertices.getX(i)-p.landing.x,vertices.getZ(i)-p.landing.z):1
-      vertices.setY(i,-dent*.125*clamp(1-distance/.44))
+      const distance=dent?Math.hypot(vertices.getX(i)-x,vertices.getZ(i)-z):1
+      vertices.setY(i,dent?-dent*.125*clamp(1-distance/.44):0)
     }
     vertices.needsUpdate=true
     cloth.computeVertexNormals()
@@ -624,15 +630,18 @@ function post(root,k){
   const power=plate(root,k,3.47,-2.99,2.6,.62)
   const message=plate(root,k,0,3.3,6.3,.7)
   const stamp=plate(root,k,4.23,3.3,1.2,.64)
-  let cloth
+  const cloth=canopy(floor,k)
   floor.rotation.x=.82
   floor.scale.setScalar(.95)
   build(floor,({add,ball})=>{
-    add(bar,ink,0,-.16,-2.53,8.8,.12,7.2)
-    for(let j=-4;j<=4;j++)add(bar,navy,j,0,-2.53,.966,.041,7.2)
+    // Recess the grid beyond the deepest dent along the camera axis.
+    // Compensating in z keeps the projected grid and aim unchanged.
+    const y=-.18,z=-2.53+y/Math.tan(floor.rotation.x)
+    add(bar,ink,0,y-.16,z,8.8,.12,7.2)
+    for(let j=-4;j<=4;j++)add(bar,navy,j,y,z,.966,.041,7.2)
     for(let j=-3;j<=3;j++){
-      add(bar,0x353969,0,.024,j-2.53,8.68,.011,.035)
-      for(const d of sides)add(bar,sea,d*4.31,.04,j-2.53,.079,.052,.4)
+      add(bar,0x353969,0,y+.024,j+z,8.68,.011,.035)
+      for(const d of sides)add(bar,sea,d*4.31,y+.04,j+z,.079,.052,.4)
     }
     add(disc,plum,0,.046,0,1.25,.073,1.25)
     add(hoops,gold,0,.082,0,1.17,.27,1.17,Math.PI/2)
@@ -682,8 +691,7 @@ function post(root,k){
   const mark=build(floor,({add})=>add(hoops,mint,0,.103,0,.37,.44,.37,Math.PI/2),glow)
   return (s,i,pilot,f)=>{
     const p=s.players[i],e=s.event
-    if(!cloth)cloth=canopy(floor,k,e)
-    cloth(p)
+    cloth(e.seal,p)
     const pull=clamp((p.range-2.5)/3.2)
     const age=p.sent==null?0:p.tick-p.sent
     const recoil=p.sent==null?1:clamp(1-age/7)

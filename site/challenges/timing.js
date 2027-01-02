@@ -13,6 +13,7 @@ const privateMotion = new Set(['inlay', 'caliper', 'gondola', 'vapor', ...privat
 const windows = { whisker: 90, spritz: 96, vane: 144, chorus: pearl.live, ...pulses }
 // Reserve settling time for the lens, brake and 72-step letter flight.
 const single = id => id === 'chorus' || id === 'prismpress' || id === 'softstop' || !!pulses[id]
+const fairStation = id => familyFor(id) === 'loomhouse' || familyFor(id) === 'fairground'
 const buttons = new Set(['husk', 'softstop', 'drumskin', 'skywhale'])
 const tapOnly = id => id === 'whisker' || id === 'chorus' || id === 'prismpress' || buttons.has(id)
 const limit = id => id === 'postmark' ? 720 : id === 'softstop' ? 744 : id === 'prismpress' ? 774 : privateMotion.has(id) ? 792 : windows[id]
@@ -83,25 +84,37 @@ export function createTiming() {
     return true
   }
 
-  // Draws of the same cue (including replacement sync snapshots) never
-  // restart a clock. A first glimpse during transit cannot start one.
-  function present(s, i, input, now = performance.now()) {
+  // A first glimpse during transit cannot start a clock.
+  function present(s, i, input, now = performance.now(), receivedAt = now) {
     if (!usesTiming(s) || !s.event.roundId) {
       local[i] = undefined
       return
     }
     const { id, event: e } = s, a = attempt(s, i), old = local[i]
+    // A guest's first station frame may be expensive to draw. Its pose
+    // dates from receipt, but the initial stick goes out after the draw.
+    const station = fairStation(id)
+    const offset = privateMotion.has(id) ? tick(e.time) * 1000 / 60 : firstCueAge(id, e) * 1000
+    const at = (station ? receivedAt : now) - offset
     if (a.roundId === old?.roundId && a.turn === old.turn && a.token === old.token) {
       old.observedPhase = e.phase
       old.enabled = a.enabled
+      // A queued opening snapshot can also exhaust the six steps left
+      // after a 350 ms trip each way. Only catch up during startup, never
+      // rewind or skip the end of an already running course.
+      if (station && e.phase === 'live' && e.tick <= transit && old.at != null &&
+        old.at - at > (transit - 42) * 1000 / 60 + 1e-5) {
+        old.at = at
+        if (input.x || input.z) {
+          old.stick = null
+          return capture(i, input, undefined, now)
+        }
+      }
       return
     }
-    // Match the first displayed frame once. An interrupted presentation
-    // continues on the original clock, even across replacement snapshots.
-    const offset = privateMotion.has(id) ? tick(e.time) * 1000 / 60 : firstCueAge(id, e) * 1000
     local[i] = {
       ...a, id, cue: pulses[id] ? e : null, observedPhase: e.phase, seq: a.roundId === old?.roundId ? old.seq : 0,
-      at: e.phase === 'live' ? now - offset : null, history: [], stick: id === 'vane' ? axes(a.horizontal, input) : null
+      at: e.phase === 'live' ? at : null, history: [], stick: id === 'vane' ? axes(a.horizontal, input) : null
     }
     if (id !== 'vane' && id !== 'whisker' && id !== 'chorus') {
       return capture(i, input, undefined, now)
@@ -141,6 +154,9 @@ export function createTiming() {
     m.response = elapsed(i, now)
     const t = tick(m.response)
     if (!Number.isFinite(t) || t < 0 || t >= limit(id)) return
+    // A faster downlink can deliver a settling snapshot before the
+    // predicted tool closes. Report the phase of this on-screen step.
+    if (observedPhase === 'transit' && fairStation(id)) m.observedPhase = 'live'
     if (id === 'vane') {
       if (direction(stick) === direction(next)) return
       m.released = direction(next) === -1
@@ -207,7 +223,7 @@ export function createTiming() {
     } else if (limit(id)) {
       // Precision rounds reserve exactly 48 steps for transit.
       const slack = single(id) || privateRuns.has(id) ? 1e-8 : tolerance
-      if ((familyFor(id) === 'loomhouse' || familyFor(id) === 'fairground') && phase !== 'live') return false
+      if (fairStation(id) && phase !== 'live') return false
       if (!live(phase) || !live(e.phase) || !a.token || m.token !== a.token ||
         !Number.isFinite(response) || response < 0 || tick(response) >= limit(id) ||
         response > age + slack || age > response + transit / 60 + slack ||

@@ -309,6 +309,8 @@ function canopy(stage,k){
   return ({event:e,players})=>{
     const tick=e.end||e.tick
     fabric((x,z)=>canopyHeight(e,x,z))
+    // Replay can follow a finish that froze a weight in midair.
+    for(let i=e.weights.length;i<weights.length;i++)weights[i].root.visible=false
     e.weights.forEach((w,i)=>{
       if(!weights[i]){
         const root=group(stage), body=group(root)

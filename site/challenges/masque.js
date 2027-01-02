@@ -65,7 +65,7 @@ function contact(a, b, c, d, r) {
 export const games = [
   {
     id: 'canopy', title: 'Sag Circus', goal: 'Dodge the weights and stay on the canopy!',
-    rule: 'Move or hop by the first impact. Run uphill clear of each shadow. Hop to avoid the stumble. A direct hit or crossing the rim knocks you out even in midair. Earn 5 for surviving alone or until time runs out.',
+    rule: 'Move or hop by the first impact. Run uphill out of each shadow. Tap at “Hop now” to clear the ripple. Keep steering while “Hop set” shows. Direct hits and crossing the rim still knock you out. Survive alone or to the end for 5.',
     control: 'move', action: 'Hop', unit: 'points', lane: false,
     color: 0xa74a65, targets: [10, 10, 10, 10, 10, 15, 15, 15]
   },
@@ -251,7 +251,7 @@ export function snareEnd(e, p) {
 
 // Sag Circus. Evaluate the same pinned fabric under the feet, under the
 // weight and on every seam. The travelling ring follows the local dent.
-export const canopy = { apothem: 4.3, hit: .87, shock: 4.4, hop: 54, warning: 135 }
+export const canopy = { apothem: 4.3, hit: .87, shock: 4.4, hop: 54, warning: 135, cue: 78 }
 const extent = (x, z) => Math.max(Math.abs(x), Math.abs(z), (Math.abs(x) + Math.abs(z)) / Math.SQRT2)
 
 export function canopyHeight(e, x, z) {
@@ -295,10 +295,16 @@ function bounce({ players, event: e }, inputs, rng) {
   if (e.tick >= 30 && (e.tick - 30) % 150 === 0 && e.tick <= 630) targetWeight(e, players, rng)
   const next = e.weights.find(w => w.at >= e.tick)
   const impact = next?.at === e.tick
+  // A press on displayed tick u first acts at u + 1. From the cue onward,
+  // reserve the hop immediately but center its arc on the shock. Later
+  // arrivals launch immediately. Steering and rim checks never pause.
+  const takeoff = next && next.at - e.tick < canopy.cue
+    ? Math.max(e.tick, next.at - canopy.hop / 2) : e.tick
   players.forEach((p, i) => {
     if (p.out) return
     if (p.hop) p.hop--
-    if (!p.hop && !p.stun && spend(p, inputs[i], e.tick, 84)) p.hop = canopy.hop
+    if (!p.hop && !p.stun) spend(p, inputs[i], takeoff, 84 + takeoff - e.tick)
+    if (p.strike === e.tick) p.hop = canopy.hop
     const d = p.stun ? { x: 0, z: 0 } : walk(p, inputs[i])
     const g = slope(e, p)
     const pull = p.hop ? 0 : .024 / (1 + g.x * g.x + g.z * g.z)
@@ -514,26 +520,32 @@ function silkBot(e, players, p, i, roll) {
     if (p.stun || p.windup || p.lunge) return {}
     const dx = runner.x - p.x, dz = runner.z - p.z
     const lead = 25 + roll() * 38
-    const line = runner.x + runner.vx * lead + (roll() - .5) * .85
+    const line = runner.x + runner.vx * lead + (roll() - .5) * 2
     const reach = Math.hypot(line - p.x, runner.z + runner.vz * lead - p.z)
-    const commit = .2 * Math.sqrt(3 / (players.length - 1))
-    if (Math.hypot(dx, dz) < 2.65 && reach < 2.25 && roll() < commit) {
+    // Cover the approach, leaving a runner who slips past to the next
+    // guard. Keep the team's rate of lunges steady on a wider field.
+    const commit = .07 * 3 / (players.length - 1)
+    if (dz > 0 && Math.hypot(dx, dz) < 2.65 && reach < 2.25 && roll() < commit) {
       return { ...aim(p, line, runner.z + runner.vz * lead), action: true }
     }
-    // Leave the opposite arch to another defender unless the runner
-    // has already gone past this guard's station.
+    // Give the other defenders room to cover their own arch.
     const home = laneCenter(e, p.startZ) + p.lane * e.half * .58
     const track = p.lane * dx > -1.35 && dz < 2.1
     return aim(p, track ? line : home, track ? runner.z - 1.45 : p.startZ, .92)
   }
-  const side = e.side
   const wall = e.walls.find(w => w.z - w.depth - silk.body <= p.z)
-  const center = laneCenter(e, p.z - .5)
-  let x = center + side * 1.28
-  if (wall) {
-    const lane = p.x > wall.x + .45 ? 1 : p.x < wall.x - .45 ? -1 : side
-    x = wall.x + lane * (wall.half + silk.body + .4)
+  // Pick either entrance, then inspect the next passage just once after
+  // clearing the first wall. A recovering guard leaves an opening.
+  const plan = e.private.bots[i]
+  plan.lane ??= roll() < .5 ? -1 : 1
+  const gap = wall ? wall.half + silk.body + .4 : 1.28
+  if (wall === e.walls[1] && !plan.committed) {
+    plan.committed = true
+    const guarded = players.some(g => g !== p && !g.stun && g.z < p.z &&
+      Math.abs(g.x - wall.x - plan.lane * gap) < 1.4)
+    if (guarded && roll() < .72) plan.lane *= -1
   }
+  let x = (wall?.x ?? laneCenter(e, p.z - .5)) + plan.lane * gap
   let action = false
   for (const g of players) {
     if (g === p || g.stun || distance(p, g) > 1.65 || g.z > p.z + .35) continue
@@ -644,7 +656,14 @@ export function cue(s, seat, shared) {
     const p = s.players[i]
     if (s.id === 'canopy') {
       if (p.out) return p.cause === 'idle' ? 'Sat out' : p.cause === 'hit' ? 'Hit' : 'Over rim'
-      return e.end ? 'Survived' : p.stun ? 'Sliding' : p.hop ? 'Airborne' : p.awake ? 'Dodge shadows' : 'Move or hop'
+      if (e.end) return 'Survived'
+      if (p.strike > e.tick) return 'Hop set'
+      if (p.stun || p.hop) return p.stun ? 'Sliding' : 'Airborne'
+      // Stop prompting before the final 42 ticks of two-way travel plus
+      // a small frame margin. A locally received later hop still works.
+      const lead = e.weights?.find(w => w.at > e.tick)?.at - e.tick
+      if (!p.cooldown && lead <= canopy.cue && lead >= 45) return 'Hop now'
+      return p.awake ? 'Dodge shadows' : 'Move or hop'
     }
     if (s.id === 'turncoat') return (e.turn === 1 ? 'Up → right' : 'Up → left') + ' · ' + (p.catches ?? 0)
     if (s.id === 'cameo') return p.band ? 'Ring ' + p.band + (p.facing ? ' + 1' : ' · Face down') : 'Find center'

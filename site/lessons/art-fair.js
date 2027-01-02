@@ -11,19 +11,27 @@ const result = content => fx(content, 'pop', 1.2)
 const seam = d => path(d, 'none', c.white, 1.6)
 const rib = (x, y) => at(x, y, box(-9, -6, 18, 12, 4, c.cyan)
   + path('M-4-4V4M0-4V4M4-4V4', 'none', c.ink, 1.8))
-const pin = (x, y) => at(x, y, rib(0, 0) + dot(0, 0, 4, c.white))
+const bead = (x, y) => dot(x, y, 9, c.pink) + seam(`M${x-5} ${y-2}h10m-10 4h10`)
+const spotted = (x, y) => dot(x, y, 9, c.gold) + dot(x, y, 3, c.ink, 'none')
+const pin = (x, piece) => piece(x, 90) + dot(x, 90, 10, 'none', c.gold, 3)
+const cap = (x, y) => at(x, y, spotted(0, 0), .75)
 const rack = [14, 33, 52, 71, 90].map(x => box(x - 3, 46, 6, 58, 3, c.gray)).join('')
   + box(5, 99, 94, 8, 4, c.blue)
 const hook = x => at(x, 24, pilot(0, 0, 26) + path('M0 14V24Q0 30 6 26', 'none', c.gray, 4))
+// One possible rack. Both pins start covered. The left cap moves to the
+// spare dot, leaving the middle pair free to land on the ribbed pin.
+const spare = rack + bead(33, 90) + bead(33, 71) + cap(71, 91)
+  + pin(90, bead) + cap(90, 72)
 const clasp = strip(
-  ['Two pins', rack + hook(14) + rib(14, 78) + rib(14, 91)
-    + fx(pin(33, 91) + pin(90, 91)) + dot(71, 92, 7, c.gold)],
-  ['Lift', rack + pin(33, 91) + pin(90, 91)
-    + move(hook(33) + rib(33, 56) + rib(33, 69), -19, 0, .55)
-    + arrow(57, 58, 57, 87)],
-  ['Set', rack + pin(90, 91) + move(pin(33, 54), 0, 37, 1.1)
-    + result(check(65, 69, 12)) + box(9, 18, 86, 11, 5, c.ink)
-    + box(11, 20, 62, 7, 3, c.mint, 'none')]
+  ['Uncap', spare + pin(14, rib) + hook(14) + rib(52, 90) + rib(52, 76)
+    + move(cap(14, 54), 0, 18) + arrow(34, 53, 65, 53)],
+  ['Match', spare + pin(14, rib) + cap(71, 76)
+    + move(hook(14) + rib(14, 52) + rib(14, 66), 38, 0, .55)
+    + arrow(42, 48, 42, 74)],
+  ['Set', spare + cap(71, 76) + pin(14, rib)
+    + move(rib(14, 62) + rib(14, 76), 0, -23, 1.1)
+    + result(check(47, 48, 12)) + box(9, 13, 86, 11, 5, c.ink)
+    + box(11, 15, 62, 7, 3, c.mint, 'none')]
 )
 
 const fringe = (x, y) => at(x, y, box(-9, -7, 18, 14, 3, c.pink)
@@ -38,17 +46,16 @@ const tassel = strip(
   ['Feed', spindle + result(label(52, 38, '+4', 27, c.mint))
     + move(seam('M23 75q8-23 21-15t21-8M37 84q20-13 36-5'), 0, 13, 1.2)]
 )
-const pocket = box(21, 40, 62, 66, 8, c.blue) + seam('M27 53V97H77V53')
-const bead = (x, y) => dot(x, y, 9, c.pink) + seam(`M${x-5} ${y-2}h10m-10 4h10`)
-const spotted = (x, y) => dot(x, y, 9, c.gold) + dot(x, y, 3, c.ink, 'none')
+const pocket = [16, 40, 64, 88].map(x => box(x - 11, 56, 22, 50, 5, c.blue)).join('')
+  + box(80, 88, 16, 15, 3, c.gray) + spotted(88, 77)
+const row = bead(16, 93) + bead(40, 93)
 const pleat = strip(
-  ['Clear', path('M14 12H90L78 29 90 45H14Z', c.coral, c.ink)
-    + fx(label(49, 28, '16', 24, c.ink)) + bead(34, 90) + bead(52, 90) + bead(70, 90)],
-  ['Flip', pocket + bead(64, 91) + bead(64, 72)
-    + move(spotted(64, 16), 0, 19, .6) + move(bead(64, 35), 0, -19, .6)
-    + arrow(35, 18, 35, 38)],
-  ['Drop', pocket + move(spotted(64, 91), 0, -49, 1.2)
-    + result(label(47, 24, '+3', 27, c.mint))]
+  ['Enter', pocket + row + bead(64, 19) + spotted(64, 39)
+    + fx(label(26, 28, '1 s', 23, c.gold))],
+  ['Flip', pocket + row + move(spotted(64, 19), 0, 20, .6)
+    + move(bead(64, 39), 0, -20, .6) + arrow(35, 18, 35, 38)],
+  ['Clear', pocket + move(spotted(64, 93), 0, -61, 1.2)
+    + result(label(47, 28, '+3', 27, c.mint))]
 )
 
 const sail = path('M52 39Q12 3 8 31L15 77Q10 106 52 88Q85 106 96 67L93 29Q82 8 52 39Z', c.blue, c.ink)
@@ -128,10 +135,10 @@ const weight = (x, y) => at(x, y, path(`M0 ${9-y}V-10`, 'none', c.gray, 4)
   + path('M-9-11H9L17 8 10 15H-10L-17 8Z', c.gold, c.ink) + seam('M-10 5H10'))
 const shadow = dot(34, 71, 16, c.navy, c.white, 2)
 const canopy = strip(
-  ['Shadow', cloth + shadow + fx(weight(34, 32), 'bob') + pilot(76, 74, 31)],
+  ['Move', cloth + shadow + fx(weight(34, 32), 'bob') + move(pilot(76, 74, 31), -23, 0)],
   ['Run', cloth + shadow + weight(34, 38) + arrow(45, 87, 67, 87)
     + move(pilot(80, 59, 28), -31, 14, .6)],
-  ['Hop', cloth + weight(34, 59) + path('M54 72Q65 52 77 72T96 72', 'none', c.white, 4)
+  ['Hop now', cloth + weight(34, 59) + path('M54 72Q65 52 77 72T96 72', 'none', c.white, 4)
     + move(pilot(76, 35, 30), 0, 28, 1.2) + arrow(86, 84, 96, 92, c.coral, 3)
     + pilot(60, 88, 25, c.coral)]
 )
@@ -139,13 +146,14 @@ const canopy = strip(
 const rosette = (x, y) => at(x, y,
   path('M-5-10Q0-23 5-10Q20-15 12-2Q24 10 7 9Q0 24-7 9Q-24 10-12-2Q-20-15-5-10Z', c.pink, c.ink)
   + dot(0, 0, 6, c.gold))
-const sleeve = side => at(52, 51,
-  path('M-4 11V-7H-11L0-21 11-7H4V11Z', 'none', c.white, 2.5)
-  + path(`M0 11H${side*34}`, 'none', c.gold, 4) + arrow(11 * side, 11, 34 * side, 11))
+const sleeve = (side, x = 52, y = 51, scale = 1) => at(x, y,
+  path('M-4 23V5H-11L0-9 11 5H4V23Z', 'none', c.white, 2.5)
+  + path(`M0-9H${side*34}`, 'none', c.gold, 4) + arrow(11 * side, -9, 34 * side, -9), scale)
 const turncoat = strip(
-  ['Catch', pilot(21, 76, 30) + move(rosette(66, 55), 13, -24) + arrow(76, 20, 68, 35)],
-  ['Bend', sleeve(1) + move(pilot(78, 89, 26), -48, 0, .6) + rosette(80, 31)],
-  ['Reverse', sleeve(-1) + move(pilot(26, 89, 26), 48, 0, 1.2) + rosette(24, 31)]
+  ['Either', sleeve(-1, 31, 35, .6) + sleeve(1, 73, 35, .6)
+    + move(rosette(52, 84), 25, 0)],
+  ['Example', sleeve(1) + move(pilot(78, 89, 26), -48, 0, .6) + rosette(80, 20)],
+  ['Reversed', sleeve(-1) + move(pilot(26, 89, 26), 48, 0, 1.2) + rosette(24, 20)]
 )
 
 const dais = [43, 32, 21, 10].map((r, i) =>

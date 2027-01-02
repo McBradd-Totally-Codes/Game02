@@ -137,6 +137,7 @@ assert.deepEqual(feed(0, 1, true), [4, true, 4])
   const s = round('tassel'), [p] = s.players
   run(s, 120)
   assert.equal(p.feeds, 0)
+  p.stacks[5] = [] // Leave space for both feeds in this timing fixture.
   step(s, [{ x: -1 }])
   assert.equal(spindle(p), 6)
   run(s, 129)
@@ -161,23 +162,74 @@ assert.deepEqual(feed(0, 1, true), [4, true, 4])
   step(s)
   assert.ok(p.spill)
 }
-for (const seed of [1, 90051]) {
-  for (const x of [-1, 0, 1]) {
-    const s = round('tassel', 4, seed)
-    run(s, 840, t => [{ x }, { x, action: !t }, { x, action: true }, { x: t ? 0 : x }])
-    assert.ok(s.players.every(p => p.cleared < 12))
-  }
-  const s = round('tassel', 4, seed), [p] = s.players
-  const direction = p.stacks[5].length === 2 ? 1 : -1
-  const path = [0, 1, 3, 3, 3, 1]
-  run(s, 360, t => {
-    if (p.finish) return []
-    const target = (6 + direction * path[p.feeds]) % 6
-    const d = (9 + target - p.slot) % 6 - 3
-    return [{ x: Math.sign(d), action: !d && !p.turn && t % 36 === 0 }]
+// Observe every quarter second. Prefer the most matching contacts, then the
+// shortest stack and nearest detent. Never consult the course or simulate ahead.
+function readCrown(p, t) {
+  if (p.finish || p.spill || t % 15) return {}
+  let best = -Infinity, x = 0
+  p.stacks.forEach((stack, i) => {
+    if (stack.length === 4) return
+    const contacts = [stack.at(-1), p.stacks[(i + 1) % 6][stack.length], p.stacks[(i + 5) % 6][stack.length]]
+    const d = (9 + i - p.slot) % 6 - 3
+    const value = contacts.filter(v => v === p.queue[0]).length * 4 - stack.length - Math.abs(d) * .1
+    if (value > best) { best = value; x = Math.sign(d) }
   })
-  assert.equal(p.cleared, 12)
-  assert.equal(run(s)[0], 12)
+  return { x, action: !x && p.cooldown <= 1 }
+}
+
+{
+  const trials = 128, layouts = new Set(), orders = new Set()
+  const target = games.find(g => g.id === 'tassel').targets[0]
+  const perfect = Array(8).fill(0), points = Array(8).fill(0)
+  let bots = 0, sole = 0, tied = 0, fuel = 0, idleFuel = 0
+  for (let n = 0; n < trials; n++) {
+    // Include the original single-move chain across the first two bags.
+    const seed = n === trials - 1 ? 234923850 : 100003 * n + 1
+    const crew = round('tassel', 8, seed), solo = round('tassel', 1, seed)
+    const [p] = crew.players
+    const side = p.stacks[1][0] === p.queue[0] ? 1 : -1
+    layouts.add(p.stacks.map(c => c.length).join(''))
+    const order = crew.event.fringes
+    orders.add(order.slice(0, 12).map(m => order.indexOf(m)).join(','))
+    assert.deepEqual(crew.event.fringes, solo.event.fringes)
+    for (const q of crew.players.slice(1)) {
+      assert.deepEqual(q.stacks, p.stacks)
+      assert.ok(q.stacks.every((c, i) => c !== p.stacks[i]))
+    }
+    const inputs = t => [
+      readCrown(p, t), { x: t ? 0 : side, action: t === 38 },
+      ...[22, 42, 1].flatMap(period => [-1, 1].map(x => ({ x, action: t % period === 0 })))
+    ]
+    run(crew, 39, inputs)
+    assert.equal(crew.players[1].cleared, 4)
+    const scores = run(crew, 840, inputs)
+    const automatic = round('tassel', 8, seed)
+    const passive = run(automatic, 840, t => [-1, 1].flatMap(x => [
+      { x }, { x, action: !t }, { x: t ? 0 : x }, { x: 0, action: t % 18 === 0 }
+    ]))
+    assert.ok(passive.every(score => score < 12))
+    scores.forEach((score, i) => {
+      perfect[i] += Number(score === 12)
+      points[i] += score
+    })
+    const [human, ...rivals] = run(solo, 840, t => [readCrown(solo.players[0], t)])
+    assert.deepEqual(solo.players[0], p)
+    bots += rivals.filter(v => v === 12).length
+    sole += Number(human > Math.max(...rivals))
+    tied += Number(human === 12 && rivals.every(v => v === 12))
+    const others = rivals.reduce((a, b) => a + b, 0)
+    fuel += Number(human + others >= target)
+    idleFuel += Number(others >= target)
+  }
+  assert.ok(layouts.size >= 8 && orders.size >= 32)
+  assert.ok(perfect[0] >= trials * .95)
+  assert.equal(perfect[1], 0)
+  assert.ok(perfect.slice(2).every(n => n < trials * .4))
+  assert.ok(points.slice(1).every(n => n < points[0] * .7))
+  assert.ok(bots > trials * 3 * .2 && bots < trials * 3 * .55)
+  assert.ok(sole > trials / 5 && sole > 2 * tied)
+  assert.ok(fuel > trials * .6 && idleFuel < trials * .25)
+  console.log('Tassel Mill across', trials, 'seeds', { perfect, bots, sole, tied, fuel, idleFuel })
 }
 console.log('2002 · Seam scores 4 versus 0. Last grace step keeps 8, one late freezes at 4.')
 
@@ -307,11 +359,7 @@ function choose(s, t) {
     if (t % 60 === 45 && flip) return tap
     return t % 15 ? {} : { x: Math.sign(target - p.slot) }
   }
-  if (s.id === 'tassel') {
-    const target = (6 + s.spin * [0, 1, 3, 3, 3, 1][p.feeds]) % 6
-    const d = (9 + target - p.slot) % 6 - 3
-    return { x: Math.sign(d), action: !d && !p.turn && t % 36 === 0 }
-  }
+  if (s.id === 'tassel') return readCrown(p, t)
   const patch = s.event.patches.find((_, i) => !(p.mask & 1 << i))
   const dx = patch.x - p.x - 10 * p.vx, dz = patch.z - p.z - 10 * p.vz
   return Math.abs(dx) > Math.abs(dz) ? { x: Math.sign(dx) } : { z: Math.sign(dz) }
@@ -342,7 +390,6 @@ for (const { id } of games) {
       assert.deepEqual(s, final)
       rounds++
       const active = round(id, humans, 1, seats)
-      if (id === 'tassel') active.spin = active.players[0].stacks[5].length === 2 ? 1 : -1
       const scores2 = run(active, 840, t => Array(humans).fill(choose(active, t)))
       assert.ok(scores2.slice(0, humans).every(score => score > 0))
       assert.ok(active.players.slice(0, humans).every(p => p.finish && p.finish <= 792))

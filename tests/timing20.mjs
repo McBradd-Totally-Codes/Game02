@@ -99,6 +99,106 @@ for (const id of courses) {
   assert.equal(next.host.receive(next.s, 1, m, ms(0)), false)
 }
 
+// A guest sees frame zero after 21 steps. The downlink then speeds up:
+// host transit arrives while the pilot can still act at displayed step 779.
+for (const id of courses) {
+  const { s, snapshot, host, until } = room(id)
+  // Keep a qualified pleater's board open until the last Flip.
+  if (id === 'pleat') Object.assign(s.players[1], { qualified: true, drop: 790 })
+  const client = createTiming(), preview = createPrediction(client), clock = t => 51327 + ms(t)
+  const first = snapshot()
+  preview.view(first, [1], clock(21))
+  const initial = client.present(first, 1, idle, clock(21))
+  until(42)
+  if (initial) assert.ok(host.receive(s, 1, initial, ms(42)))
+  until(792)
+  const raw = snapshot()
+  assert.equal(raw.event.phase, 'transit')
+  until(800)
+  const view = preview.view(raw, [1], clock(800))
+  client.present(raw, 1, idle, clock(800))
+  assert.equal(view.event.tick, 779)
+  assert.equal(view.event.phase, 'live')
+  const prompt = pilotGame(game(id), view, 1)
+  if (id === 'postmark') {
+    assert.equal(prompt.control, 'watch')
+    assert.equal(client.capture(1, right, 'action', clock(800)), undefined)
+    continue
+  }
+  assert.equal(prompt.control, game(id).control, id)
+  assert.equal(prompt.action, game(id).action, id)
+  const m = client.capture(1, right, prompt.action ? 'action' : undefined, clock(800))
+  assert.equal(m.observedPhase, view.event.phase, id)
+  assert.equal(Math.round(m.response * 60), 779)
+  preview.record(1, m)
+  const next = preview.view(raw, [1], clock(801))
+  if (id === 'skywhale') assert.equal(next.players[1].pumps, 1)
+  if (id === 'drumskin') assert.equal(next.players[1].swung[7], 780)
+  const release = client.capture(1, idle, undefined, clock(801))
+  if (prompt.control !== 'tap') {
+    assert.equal(release.observedPhase, 'live')
+    preview.record(1, release)
+  }
+  const settled = preview.view(raw, [1], clock(813))
+  assert.equal(pilotGame(game(id), settled, 1).control, 'watch')
+  assert.equal(client.capture(1, right, prompt.action ? 'action' : undefined, clock(813)), undefined)
+  until(821)
+  assert.equal(host.receive(s, 1, { ...m, observedPhase: 'transit' }, ms(821)), false)
+  assert.ok(host.receive(s, 1, m, ms(821)), id)
+  until(822)
+  if (release) assert.ok(host.receive(s, 1, release, ms(822)), id)
+  until(839)
+  assert.deepEqual(s.players[1], settled.players[1], id)
+  until(840)
+  if (id === 'skywhale') assert.equal(s.players[1].score, 5)
+}
+
+// The first guest frame takes seven steps to paint. Keep the receipt
+// epoch, but stamp the opening held direction when it actually goes out.
+for (const id of courses) {
+  const { s, host, snapshot, until } = room(id)
+  const client = createTiming(), preview = createPrediction(client), clock = t => 17443 + ms(t)
+  const first = snapshot()
+  preview.view(first, [1], clock(21))
+  const initial = client.present(first, 1, up, clock(28), clock(21))
+  const key = game(id).action ? 'action' : undefined
+  const press = client.capture(1, right, key, clock(36))
+  const release = client.capture(1, idle, undefined, clock(40))
+  assert.ok(press)
+  assert.equal(!!initial, game(id).control !== 'tap')
+  for (const [t, m] of [[28, initial], [36, press], [40, release]]) {
+    if (!m) continue
+    assert.equal(Math.round(m.response * 60), t - 21, id)
+    preview.record(1, m)
+    until(t + 21)
+    assert.ok(host.receive(s, 1, m, ms(t + 21)), id)
+  }
+  until(120)
+  const shown = preview.view(snapshot(), [1], clock(141))
+  assert.deepEqual(shown.players[1], s.players[1], id)
+  if (id === 'postmark') assert.ok(shown.players[1].locked && s.players[1].landing)
+}
+
+// A queued first delivery can itself be stale. Recover on the next
+// fresh opening snapshot, without pulling the clock back on a late one.
+{
+  const { s, snapshot, host, until } = room('skywhale')
+  const client = createTiming(), preview = createPrediction(client)
+  const first = snapshot()
+  preview.view(first, [1], ms(28))
+  client.present(first, 1, idle, ms(28))
+  until(9)
+  client.present(snapshot(), 1, idle, ms(30))
+  until(12)
+  client.present(snapshot(), 1, idle, ms(42))
+  const m = client.capture(1, idle, 'action', ms(58))
+  assert.equal(Math.round(m.response * 60), 37)
+  until(79)
+  assert.ok(host.receive(s, 1, m, ms(79)))
+  until(80)
+  assert.equal(s.players[1].pumps, 1)
+}
+
 // A single Send is final, but earlier movement can correct the launch.
 // Five displayed ticks of tightening take the letter from 390 to 400 cm.
 {

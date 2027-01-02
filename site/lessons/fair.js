@@ -2,9 +2,9 @@ export const lessons = {
   clasp: {
     aim: 'Free both moth pins before the thread runs out',
     steps: [
-      'Lift a pair from a comb tip',
-      'Slide above a matching pin',
-      'Tap Set to clear three or more'
+      'Lift a pin’s cap. Set it aside',
+      'Lift pieces matching the pin',
+      'Set on the pin to join three'
     ]
   },
   tassel: {
@@ -18,9 +18,9 @@ export const lessons = {
   pleat: {
     aim: 'Clear 16 beads first or be last with room',
     steps: [
-      'Pick a pocket with two spaces',
-      'Flip to put a match first',
-      'Three touching beads clear'
+      'Move or Flip in the first second',
+      'Flip in place for three across',
+      'Leave room for each pair'
     ]
   },
   batik: {
@@ -66,17 +66,17 @@ export const lessons = {
   canopy: {
     aim: 'Stay on the canopy. A weight hit knocks you out',
     steps: [
+      'Move before the first impact',
       'Run uphill out of the shadow',
-      'Hop as the weight lands',
-      'Clear the ripple to stay up'
+      'Tap at “Hop now” to clear ripple'
     ]
   },
   turncoat: {
     aim: 'Catch the most rosettes with your twisted sleeves',
     steps: [
-      'Read the bent arrow',
-      'Up bends right on this turn',
-      'Next curl, up bends left'
+      'Up follows the bent arrow',
+      'Catch the moving rosette',
+      'The next curl flips the bend'
     ]
   },
   cameo: {

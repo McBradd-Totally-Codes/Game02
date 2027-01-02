@@ -39,7 +39,7 @@ const shared = () => !!party && !room && humans === 2
 const localSeats = () => shared() ? [0, 1] : [seat]
 const timing = createTiming()
 const prediction = createPrediction(timing)
-let displayed
+let displayed, receivedAt
 const pressedUntil = []
 
 function resetTiming() {
@@ -47,6 +47,7 @@ function resetTiming() {
   timing.reset()
   prediction.reset()
   displayed = null
+  receivedAt = undefined
 }
 
 function forward(index, packet) {
@@ -94,7 +95,7 @@ function challengeTurn(index) {
 function recordPresentation() {
   if (usesTiming(party) && !document.hidden) {
     const now = performance.now()
-    for (const i of localSeats()) forward(i, timing.present(party, i, inputs[i], now))
+    for (const i of localSeats()) forward(i, timing.present(party, i, inputs[i], now, receivedAt))
   }
   if (party.phase === 'play' && singlePress.has(party.id)) {
     for (const i of shared() ? [0, 1] : [seat]) {
@@ -152,6 +153,14 @@ const controls = createControls({
     // selected dish. Inlay and the two crossings follow the local preview.
     const player = displayed?.id === party.id ? displayed.players[seat] : party.players[seat]
     const dx = target.x - player.x, dz = pilotGame(games[party.round], party, seat).horizontal ? 0 : target.z - player.z
+    // Loomhouse projects the cursor relative to the current shuttle.
+    // Stay on the nearest slot, including a tie at the seam between slots.
+    if (party.id === 'clasp' || party.id === 'pleat') {
+      const pitch = party.id === 'clasp' ? 1.49 : 1.71
+      const next = player.slot + Math.sign(dx)
+      if (Math.abs(dx) <= pitch / 2 + 1e-8 || next < 0 || next >= player.stacks.length) return { x: 0, z: 0 }
+      return { x: Math.sign(dx), z: 0 }
+    }
     if (Math.hypot(dx, dz) < (squad.has(party.id) ? .8 : .12)) return { x: 0, z: 0 }
     return { x: dx * 2, z: dz * 2 }
   }
@@ -313,6 +322,7 @@ function connect(code = '') {
         if (message.state.voyageId !== party.voyageId) return
         const wave = resetWave()
         party = message.state
+        receivedAt = performance.now()
         resetSteering(wave)
         if (!active()) paint()
       } else if (!seat && party?.phase === 'brief') {
@@ -822,7 +832,8 @@ function timedGuide(view) {
     if (id === 'pumice') return players[i].ready
     if (id === 'tessera') return players[i].arm >= 0
     if (id === 'sipper') return cue.startsWith('Hide!')
-    if (fair) return /^(Lift|Set|Feed|Flip|Leap|Strike|Pump|Hop|Burst|Snare|Fan)!/.test(cue)
+    if (id === 'canopy') return cue === 'Hop now'
+    if (fair) return /^(Lift|Set|Feed|Flip|Leap|Strike|Pump|Burst|Snare|Fan)!/.test(cue)
     if (orchard) return /^(Gear up!|Fill\b)|· Ride$/.test(cue)
     if (docks) return /^(Cast!|Tune!|Chip!|Send!|Stamp!|Deflect!|Vent!|Fire!|Free P|Pass P)/.test(cue)
     return ['Plant', 'Jump!', 'Pump!', 'Prune!', 'Spray!'].includes(cue)

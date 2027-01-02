@@ -1047,7 +1047,7 @@ function toy(root,id,color=0xff6251) {
   })
 }
 
-function missionProps(root,id,seats){
+export function missionProps(root,id,seats){
   if(id==='fishing'){
     const fish=Array.from({length:8},()=>{
       const body=toy(root,id)

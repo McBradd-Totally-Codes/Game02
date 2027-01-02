@@ -345,19 +345,19 @@ The first finishers in the same 0.4-second interval earn six points each. Later 
 
 - **Pin Rescue**. Lift a bundle from a comb and Set it on another. Move the cap off a pin, then stack three matching pieces to free it. A full comb uses thread twice as fast. Free both pins for two points plus one per second left, rounded up.
 - **Tassel Mill**. Turn the crown and tap Feed to join four matching tassels vertically or around the rim. The mill feeds automatically after 1.1 seconds. Clear a fourth layer within 1.2 seconds to keep playing. Earn one point per tassel, up to twelve.
-- **Pocket Pleats**. Move or Flip before the first pair drops. Leave two spaces in the pocket and match three beads across or up. Every third drop removes a spacer. Earn five points by clearing 16 beads first or being the last pilot with room.
-- **Waxwing**. Tilt the sail to send wax downhill across eight dry patches. Steer back to slow it. The first finishers within 0.4 seconds earn six points each. Later finishers earn five.
+- **Pocket Pleats**. Move or Flip by the first drop to enter. Leave two spaces in the pocket and match three beads across or up. Every third drop removes a spacer. Earn five points by clearing 16 beads first or being the last pilot with room after a rival blocks.
+- **Waxwing**. Tilt the sail to send wax downhill across eight dry patches. Steer back to slow it. The round uses fixed 0.4-second intervals from the start. Everyone in the first interval with a finish earns six points. Later finishers earn five. An unfinished sail earns zero.
 
 #### Fairground
 
 - **Ribbon Rise**. Pick a side and tap Leap to grab an open loop. Repeat the same side to climb straight up. A closed end drops you back. Your last secure height counts.
 - **Drum Kites**. Tap Strike just before a knot reaches the drum. Only your first strike on each of eight lines counts. Each kite earns one point.
-- **Postmark**. Aim against the wind. Steer up for a longer shot or down for a shorter one. Tap Send once in the first 12 seconds. The closest landings to the seal earn six points each. Other canopy landings earn three.
+- **Postmark**. Aim against the wind. Steer up for a longer shot or down for a shorter one. Tap Send once in the first 12 seconds. The closest landings to the seal in whole centimeters earn six points each. Other canopy landings earn three.
 - **Whale Crew**. Tap Pump whenever your bellows rise. Both pilots can pump at once. A bot fills an odd pair. Each pilot who helped a leading pair earns five points.
 
 #### Masque
 
-- **Sag Circus**. Move or hop before the first impact. Run uphill out of each shadow and hop over the ripple. A direct hit or crossing the rim knocks you out. Survive alone or until time runs out for five points.
+- **Sag Circus**. Move or hop by the first impact. Run uphill out of each shadow. Tap when you see **Hop now** to clear the ripple. Keep steering while **Hop set** shows. A direct hit or crossing the rim knocks you out. Survive alone or until time runs out for five points.
 - **Turncoat**. Follow the bent arrow to see where steering up takes you. Watch the bunting for the next turn. Each rosette earns one point. Pilots arriving together share the catch.
 - **Cameo**. Tap Fan to push rivals away after the pleat opens. Only your final pose counts. Stand on the dais for one to four points, with four in the center. Face down toward the hoop for one more.
 - **Silk Run**. As Courier, use two bursts to carry the sash through the gate. As Guard, aim ahead and tap Snare to lunge. A catch beats a tied crossing. Guards also win at timeout. Move a body width or try a lunge to help defend. Each active winner earns five points.
@@ -435,6 +435,8 @@ Run `node tests/rimworks.mjs`, `node tests/prospectors.mjs` and `node tests/holl
 Run `node tests/runways.mjs`, `node tests/forage.mjs` and `node tests/squalls.mjs` to check the twelve Windglass Orchard games. Run `node tests/orchard.mjs` for job assignments, swaps and finish times, `node tests/timing19.mjs` for delayed inputs and `node tests/orchard-pointer.mjs` for mouse steering in Bark Echo.
 
 Run `node tests/fair.mjs`, `node tests/loomhouse.mjs`, `node tests/fairground.mjs` and `node tests/masque.mjs` to check the twelve Mooncloth Fair games. Run `node tests/timing20.mjs` to check delayed steering, Postmark privacy and shared actions. Run `node tests/packet-size.mjs --fair` to check eight-player Fair messages.
+
+Run `node tests/replay-geometry.mjs` to check that the Postmark canopy follows the seal and old Sag Circus weights disappear on Replay.
 
 Run `node tests/docks-controls.mjs` to check that fresh gamepad inputs register after a round transition.
 

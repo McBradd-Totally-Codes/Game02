@@ -34,19 +34,45 @@ export async function drive({ game, miss, read, until, move, act }) {
       trace.push({ from, to, bundle, observed: p.tick, strike: p.strike, pins: p.cleared })
     }
   } else if (game === 'tassel') {
-    // The arm starts at the seam. The opposite flute strands the first
-    // tassel. Leave that flute under the arm to see the overhang expire.
-    assert.deepEqual(start.stacks, [[0], [1, 1], [1], [0], [2], [2]])
-    assert.deepEqual(start.queue, [1, 2, 0])
-    const slots = miss ? [3] : [0, 0, 0, 1, 2, 1]
-    for (const [i, slot] of slots.entries()) {
-      await select(slot)
+    // Join the opening pair beside the arm. Prefer a connected run
+    // that can clear now, then the shorter and nearer matching flute.
+    const turn = (from, to) => (to - from + 9) % 6 - 3
+    for (let i = 0; i < 4; i++) {
+      const { players: [p] } = await read()
+      const motif = p.queue[0]
+      const run = stack => stack.length - stack.findLastIndex(m => m !== motif) - 1
+      const matches = p.stacks.map((stack, slot) => {
+        const neighbors = [1, 5].map(offset => p.stacks[(slot + offset) % 6])
+        const linked = neighbors.filter(other => other[stack.length - 1] === motif)
+        const count = run(stack) + linked.reduce((n, other) => n + run(other), 0)
+        return { stack, count, delta: turn(p.slot, slot) }
+      }).filter(({ stack }) => stack.length < 4 && stack.at(-1) === motif)
+        .sort((a, b) => b.count - a.count || a.stack.length - b.stack.length ||
+          Math.abs(a.delta) - Math.abs(b.delta))
+      const target = i === 0 ? matches.find(m => Math.abs(m.delta) === 1) : matches[0]
+      assert.ok(target, 'No visible matching flute for ' + motif)
+      // Turn the opposite way on the missed opening. Leave that flute
+      // beneath the arm as the automatic feeds fill the overhang.
+      const delta = miss ? -target.delta : target.delta
+      const slot = (p.slot + delta + 6) % 6
+      if (delta) {
+        await move(Math.sign(delta), 0)
+        await wait(q => q.slot === slot)
+        await move(0, 0)
+        await wait(q => !q.turn && !q.held)
+      }
       const { players: [ready] } = await wait(p => !p.cooldown)
       assert.equal(ready.feeds, i)
+      assert.equal(ready.slot, slot)
+      assert.equal(ready.queue[0], motif)
+      assert.equal(ready.stacks[slot].at(-1) === motif, !miss)
       await act()
-      const { players: [p] } = await wait(p => p.feeds > i)
-      assert.equal(p.slot, slot)
-      trace.push({ slot, motif: ready.queue[0], tick: p.feed, cleared: p.cleared })
+      const { players: [fed] } = await wait(p => p.feeds > i)
+      assert.equal(fed.slot, slot)
+      assert.equal(fed.feeds, i + 1)
+      assert.ok(fed.feed > ready.tick && fed.feed < ready.tick + ready.drop)
+      trace.push({ slot, motif, tick: fed.feed, cleared: fed.cleared })
+      if (miss || fed.finish) break
     }
   } else if (game === 'pleat') {
     // Flip the opening pair to extend the row at the bottom. The wrong
@@ -107,9 +133,11 @@ export async function drive({ game, miss, read, until, move, act }) {
       assert.equal(p.score, miss ? 0 : 2 + Math.ceil(p.thread / 60), evidence)
       assert.ok(miss ? !p.thread && !p.finish : p.finish === trace.at(-1).strike, evidence)
     } else if (game === 'tassel') {
-      assert.deepEqual(trace.map(t => t.cleared), miss ? [0] : [4, 4, 4, 4, 8, 12], evidence)
+      assert.deepEqual(trace.map(t => t.cleared), miss ? [0] : [4, 4, 8, 12], evidence)
       assert.equal(p.spill, miss, evidence)
       assert.equal(p.score, miss ? 0 : 12, evidence)
+      assert.equal(p.finish, miss ? null : trace.at(-1).tick, evidence)
+      if (miss) assert.ok(p.feeds > trace.length && p.stacks[trace[0].slot].length === 4, evidence)
     } else if (game === 'pleat') {
       assert.deepEqual(trace.map(t => t.cleared), miss ? [0] : [3, 3, 6, 6, 9, 9, 16], evidence)
       assert.equal(miss ? p.block : p.finish, miss ? 120 : 420, evidence)

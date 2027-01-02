@@ -213,16 +213,34 @@ async function clasp(s, { everyone, press }) {
 
 async function tassel(s, { everyone, press }) {
   await everyone(async (page, i) => {
-    const { queue, stacks } = s.players[i]
-    const side = stacks[1][0] === queue[0] ? 1 : -1
-    await page.keyboard.press(horizontal(side), { delay: 45 })
-    const start = await at(page, 37, i)
-    assert.equal(start.players[i].slot, side > 0 ? 1 : 5)
+    // Read this pilot's comb. The opening pair can be on either side
+    // of the arm and either flute can hold the double tassel.
+    const { queue, stacks, slot } = (await at(page, 0, i)).players[i]
+    assert.equal(slot, 0)
+    assert.equal(queue.length, 3)
+    const openings = [1, 5].filter(j => stacks[j][0] === queue[0])
+    assert.equal(openings.length, 1)
+    const [near] = openings, far = near === 1 ? 2 : 4
+    assert.deepEqual([...stacks[near], ...stacks[far]], Array(3).fill(queue[0]))
+    await page.keyboard.press(near === 1 ? right : left, { delay: 45 })
+    const start = (await at(page, 37, i)).players[i]
+    assert.equal(start.slot, near)
+    assert.ok(start.started && !start.turn && !start.feeds && !start.cleared)
     await press(page, i)
     const clear = (await at(page, 55, i)).players[i]
     assert.equal(clear.feeds, 1)
     assert.equal(clear.cleared, 4)
     assert.equal(clear.strike, clear.feed)
+    assert.ok(clear.feed > 0 && clear.feed < 66 && !clear.spill && !clear.grace)
+    assert.deepEqual(clear.queue.slice(0, 2), queue.slice(1))
+    assert.deepEqual(clear.stacks, stacks.map((stack, j) => j === near || j === far ? [] : stack))
+    // Let the arm run once on its own. It should consume exactly the
+    // next previewed tassel after the full 1.1 seconds, even on a guest.
+    const auto = (await at(page, clear.feed + 72, i)).players[i]
+    assert.equal(auto.feeds, 2)
+    assert.equal(auto.feed, clear.feed + 66)
+    assert.equal(auto.slot, near)
+    assert.deepEqual(auto.queue.slice(0, 2), clear.queue.slice(1))
   })
 }
 
@@ -365,11 +383,33 @@ async function canopy(s, { everyone, press }) {
       assert.equal(weight.at, 165)
       assert.ok(weight.at - warning.event.tick >= 120)
       const p = warning.players[i]
-      // The first weight locks near a starting point. Move inward and
-      // hop late enough to clear the rebound, including both link delays.
-      await hold(page, keys(-p.x, -p.z), () => at(page, 72, i))
-      await at(page, i ? 93 : 132, i)
+      // Leave the shadow before the shock. Use the closest of the eight
+      // keyboard headings toward the middle, including on odd rosters.
+      const inward = keys(-p.x, -p.z, Math.max(Math.abs(p.x), Math.abs(p.z)) * Math.tan(Math.PI / 8))
+      await hold(page, inward, () => at(page, 78, i))
+      // Every pilot sees the same cue from step 87 and reacts about
+      // 220 ms later on their own display, without a guest head start.
+      await at(page, 90, i)
+      assert.ok(await page.locator('#cue').isVisible())
+      assert.equal(await page.textContent('#cue'), 'Hop now')
+      const ready = await at(page, 100, i)
+      assert.equal(ready.players[i].attempt, 0)
+      assert.equal(await page.textContent('#cue'), 'Hop now')
       await press(page, i)
+      if (!i) {
+        const queued = await at(page, 120, i)
+        assert.equal(await page.textContent('#cue'), 'Hop set')
+        assert.equal(queued.players[0].strike, weight.at - 27)
+        assert.equal(queued.players[0].hop, 0)
+        // Guest taps are still in transit. Host reservation cannot
+        // count as a hop for a guest or start the host arc early.
+        assert.ok(queued.players.slice(1, s.humans).every(q => !q.attempt))
+      }
+      const impact = await at(page, weight.at, i)
+      const jumping = impact.players[i]
+      assert.ok(jumping.awake && !jumping.out && !jumping.stun && jumping.hop > 0)
+      assert.ok(Math.hypot(jumping.x - weight.x, jumping.z - weight.z) > .87)
+      assert.equal(jumping.hop, 54 - (impact.event.tick - jumping.strike))
       const after = await at(page, 185, i)
       assert.deepEqual(after.event.weights[0], weight)
       const pilot = after.players[i]

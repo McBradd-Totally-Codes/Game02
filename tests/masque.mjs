@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createTiming } from '../site/challenges/timing.js'
 import {
   games, setup, step, swapJobs, controlsFor, actionWave, role, cue,
   canopy, canopyHeight, weightHeight, rotate, cameo, cameoScore,
@@ -99,6 +100,64 @@ for (const n of [4, 8]) for (const side of [-1, 1]) {
 }
 console.log('2012 · guard catches on 43, burst escapes on 84, leading snare catches on 32')
 
+// Compare paired deals from normal solo starts. Active pilots wait a
+// reaction interval before moving, and only read visible positions,
+// velocity and snare poses. Reuse the same legal stick between decisions.
+function soloSilk(seed, job, style, side = 1) {
+  const s = start('silkrun', 1, seed)
+  if (job === 'Guard') swapJobs(s)
+  s.phase = 'play'
+  const p = s.players[0], courier = s.players[s.event.solo]
+  let held = {}
+  finish(s, t => {
+    const tick = t - 1
+    let action = false
+    if (job === 'Guard') {
+      if (style === 'once') action = tick === 1
+      if (style === 'lead' && tick && tick % 18 === 0) {
+        const x = courier.x + 24 * courier.vx - p.x
+        const z = courier.z + 24 * courier.vz - p.z
+        const d = Math.hypot(x, z)
+        held = d ? { x: .74 * x / d, z: .74 * z / d } : {}
+        action = !p.cooldown && d < 1.8 && Math.hypot(courier.x - p.x, courier.z - p.z) < 2.45
+      }
+    } else if (tick && tick % 12 === 0) {
+      const direction = s.event.side * side
+      const turning = p.x * direction < 1.9 && p.z > 1.9
+      held = turning ? { x: direction * Math.SQRT1_2, z: -Math.SQRT1_2 } : { z: -1 }
+      action = !p.cooldown && p.bursts > 0 && s.players.slice(1).some(g =>
+        (g.windup || g.lunge) && Math.hypot(g.x - p.x, g.z - p.z) < 2.6)
+    }
+    return [{ ...held, action }]
+  })
+  if (job === 'Courier') {
+    assert.ok(p.attempt <= 2)
+    if (p.score) {
+      assert.equal(s.event.outcome, 'gate')
+      near(p.z, silk.gate)
+    }
+  }
+  return { won: p.score === 5, tag: s.event.outcome === 'tag', acted: p.attempt > 0 }
+}
+{
+  const deals = (...args) => Array.from({ length: 32 }, (_, i) => soloSilk(100003 * i + 1, ...args))
+  const idle = deals('Guard', 'idle')
+  const once = deals('Guard', 'once').filter(r => r.won).length
+  const lead = deals('Guard', 'lead').filter(r => r.won && r.acted).length
+  assert.ok(idle.every(r => !r.won && !r.acted))
+  const helpers = idle.filter(r => r.tag).length
+  assert.ok(helpers < 16, 'Bot teammates stopped most Couriers by themselves')
+  assert.ok(lead >= 20 && lead >= once + 6, 'Leading a Snare should beat a single blind tap')
+  const routes = [-1, 1].map(side => {
+    const runs = deals('Courier', 'react', side)
+    assert.ok(runs.some(r => r.won && r.acted), 'A visible Snare should allow a Burst escape')
+    return runs.filter(r => r.won).length
+  })
+  assert.ok(routes.every(wins => wins >= 5 && wins < 32), 'Both paths should allow escapes and catches')
+  console.log('Silk Run · 32 paired seeds · bot-only tags', helpers, 'one Snare wins', once,
+    'active Guard wins', lead, 'Courier wins on mirrored approaches', ...routes)
+}
+
 // 2009. An airborne pilot is still a column under the weight. Moving
 // beforehand saves the same hop. Near the rim the stumble itself can kill.
 function weightRun(run) {
@@ -134,13 +193,115 @@ for (const sign of [-1, 1]) {
   assert.equal(s.event.end, 1)
   assert.deepEqual(scores(finish(s)), [0, 0, 0, 0])
 }
+// A jump outside the warning still uses the original arc. An early tap
+// during the cue spends its attempt, but doesn't lift either foot yet.
+{
+  const s = start('canopy')
+  const p = s.players[1]
+  step(s, [{}, { action: true }])
+  assert.equal(p.hop, canopy.hop)
+  until(s, 54)
+  assert.equal(p.hop, 1)
+  step(s)
+  assert.equal(p.hop, 0)
+  until(s, 87)
+  assert.equal(cue(s, 1), 'Hop now')
+  step(s, [{}, { action: true, wave: 1 }])
+  assert.equal(p.hop, 0)
+  assert.equal(cue(s, 1), 'Hop set')
+  assert.equal(actionWave(s, 1), 2)
+  assert.deepEqual(controlsFor(s, 1), { control: 'steer', action: '' })
+  const x = p.x
+  step(s, [{}, { x: -1, action: true, wave: 1 }])
+  assert.ok(p.x < x)
+  assert.equal(p.attempt, 2)
+  until(s, 137)
+  assert.equal(p.hop, 0)
+  step(s)
+  assert.equal(p.hop, 54)
+  assert.equal(p.strike, 138)
+  assert.equal(cue(s, 1), 'Airborne')
+}
+// Taps on either side of the old 54-tick cutoff now deliberately share
+// one takeoff. Waiting without moving or pressing still disqualifies P2.
 for (const age of [canopy.hop - 1, canopy.hop]) {
   const s = start('canopy')
   Object.assign(s.event, { tick: 765 - age - 1, weights: [{ x: 0, z: 0, at: 765 }] })
   s.players.forEach(p => { p.awake = true })
   until(s, 765, t => [{ action: t === 765 - age }])
-  assert.equal(s.players[0].stun, age < canopy.hop ? 0 : 24)
+  assert.equal(s.players[0].strike, 738)
+  assert.equal(s.players[0].stun, 0)
 }
+{
+  const s = start('canopy', 4, 2009)
+  const p = s.players[1]
+  until(s, 120)
+  assert.equal(cue(s, 1), 'Hop now')
+  step(s)
+  assert.notEqual(cue(s, 1), 'Hop now')
+  until(s, 165)
+  assert.equal(p.cause, 'idle')
+  assert.equal(p.out, 165)
+  assert.equal(p.attempt, 0)
+  assert.equal(finish(s, () => [{}, { action: true }]).players[1].score, 0)
+}
+
+// Start from the same four-human deal for local and remote P2. Use the
+// real shared timing path. Other pilots run out of the target shadow.
+// P2 only reacts to the public cue and has no earlier qualifying input.
+function fiveShocks(link, reaction) {
+  const s = start('canopy', 4, 2009)
+  Object.assign(s, { phase: 'play', leg: 1 })
+  const host = createTiming(), client = createTiming()
+  const ms = ticks => ticks * 1000 / 60
+  const idle = { x: 0, z: 0 }, p = s.players[1]
+  assert.ok(host.sync(s, 0))
+  function advance(tick) {
+    until(s, tick, t => {
+      const frame = host.drain(s), w = s.event.weights.at(-1)
+      return s.players.map((q, i) => {
+        if (i === 1) return frame[i]
+        const dodge = w && w.at > t && Math.hypot(q.x - w.x, q.z - w.z) < 1.45
+        return { x: dodge ? w.x > 0 ? -1 : 1 : 0, action: (t - 88 - reaction) % 150 === 0 }
+      })
+    })
+  }
+  for (let index = 0; index < 5; index++) {
+    const at = 165 + index * 150
+    const show = at - 78
+    advance(show - 1)
+    assert.notEqual(cue(s, 1), 'Hop now')
+    advance(show)
+    assert.equal(s.event.weights[index].at, at)
+    assert.equal(cue(s, 1), 'Hop now')
+    assert.match(cue(s, 0, true), /P2 Hop now$/)
+    if (!index) assert.equal(p.awake, false)
+    const view = JSON.parse(JSON.stringify(s, (key, value) =>
+      key === 'private' || key === 'seed' ? undefined : value))
+    assert.equal(cue(view, 1), 'Hop now')
+    const first = client.present(view, 1, idle, ms(show + link))
+    const press = client.capture(1, idle, 'action', ms(show + link + reaction))
+    assert.equal(press.wave, index)
+    advance(show + 2 * link)
+    assert.ok(host.receive(s, 1, first, ms(s.event.tick)))
+    const arrival = show + 2 * link + reaction
+    advance(arrival)
+    assert.ok(host.receive(s, 1, press, ms(arrival)))
+    advance(arrival + 1)
+    assert.equal(p.attempt, index + 1)
+    assert.equal(p.strike, Math.max(at - 27, arrival + 1))
+    assert.equal(cue(s, 1), link ? 'Airborne' : 'Hop set')
+    assert.equal(host.receive(s, 1, press, ms(arrival + 1)), false)
+    advance(at)
+    assert.equal(p.out, 0)
+    assert.equal(p.stun, 0)
+    assert.ok(p.hop > 0 && p.y > canopyHeight(s.event, p.x, p.z))
+  }
+  advance(840)
+  assert.equal(p.score, 5)
+}
+for (const reaction of [12, 15, 18]) for (const link of [0, 21]) fiveShocks(link, reaction)
+console.log('Sag Circus · 30/30 cue reactions at 200–300 ms with 0 or 350 ms each way cleared the shock')
 {
   const s = start('canopy')
   until(s, 30, () => s.players.map(() => ({ z: -.1 })))

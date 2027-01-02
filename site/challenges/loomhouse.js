@@ -11,7 +11,7 @@ export const games = [
     id: 'tassel', title: 'Tassel Mill', goal: 'Clear 12 tassels before the mill spills!',
     rule: 'Turn the crown and Feed under the arm. It feeds itself after 1.1 s. Join four matching tassels up, down or around the rim. Clear any fourth layer within 1.2 s or the mill stops. Earn 1 each, up to 12.',
     control: 'move', horizontal: true, action: 'Feed', unit: 'points', lane: false,
-    color: 0x127a81, targets: [42, 32, 24, 20, 25, 30, 35, 40]
+    color: 0x127a81, targets: [32, 28, 24, 20, 25, 30, 35, 40]
   },
   {
     id: 'pleat', title: 'Pocket Pleats', goal: 'Clear 16 beads first or be the last with room!',
@@ -267,6 +267,32 @@ function settle(stacks, mill) {
 // Index under the arm. The selected destination changes at the start of a turn.
 export const spindle = p => p.slot - p.turn / 8
 
+// A ready three by the arm, a pair or a three opposite, and two staggered
+// fringes at the seam. Feeding the lower seam flute first bridges the step.
+function loadMill(e, a, b, c, seed) {
+  const course = { seed }
+  const draw = () => random(course)
+  const opening = shuffle([[a, a], [a]], draw)
+  const far = [[c, b], [a, b]]
+  const tall = Math.floor(draw() * 3)
+  if (tall < 2) far[tall].push(b)
+  const stacks = [[b, c], ...opening, ...far, [draw() < .5 ? b : c, a, c]]
+  // Count out balanced bags up front so every station replays the same
+  // course. The comb previews three, and bots only see that visible queue.
+  e.fringes = [a, ...shuffle([b, c, b, c], draw)]
+  while (e.fringes.length < 47) {
+    const bag = shuffle([a, b, c, a, b, c], draw)
+    // Keep runs of three from building themselves across a bag boundary.
+    const last = e.fringes.at(-1)
+    if (last === bag[0] && (last === bag[1] || last === e.fringes.at(-2))) {
+      const i = bag.findIndex(v => v !== last)
+      ;[bag[0], bag[i]] = [bag[i], last]
+    }
+    e.fringes.push(...bag)
+  }
+  return draw() < .5 ? [stacks[0], ...stacks.slice(1).reverse()] : stacks
+}
+
 function tassel(e, p, action) {
   if (!p.started) return
   if (p.cooldown) p.cooldown--
@@ -351,14 +377,7 @@ export function setup(s, rng = random) {
   const [a, b, c] = shuffle([0, 1, 2], draw)
   let stacks
   if (s.id === 'clasp') stacks = cutRack(a, b, c, draw)
-  if (s.id === 'tassel') {
-    stacks = [[b], [c], [c], [b], [a], [a, a]]
-    if (draw() < .5) stacks = [stacks[0], ...stacks.slice(1).reverse()]
-    // Fixed public course for replay. The physical comb shows three at once.
-    // Neither a steady spin nor feeding in a single flute can fill the order.
-    e.fringes = [a, c, b, b, b, c]
-    while (e.fringes.length < 47) e.fringes.push(c, a, b)
-  }
+  if (s.id === 'tassel') stacks = loadMill(e, a, b, c, Math.floor(draw() * 4294967296))
   if (s.id === 'pleat') {
     stacks = [[a], [a], [], [-1, b]]
     e.pairs = [[b, a], [b, c], [b, c], [c, a], [a, a], [c, b], [b, c], [b, a],
@@ -434,19 +453,28 @@ function pickRun(p, bot, draw, mistake) {
   return { x: Math.sign(d), action: d === 0 }
 }
 
-function pickFlute(p, draw, mistake) {
-  let best = -Infinity, turn = 0
-  p.stacks.forEach((c, i) => {
-    if (c.length === 4) return
-    const next = copy(p.stacks)
-    next[i].push(p.queue[0])
-    const joins = [c.at(-1), p.stacks[wrap(i - 1)][c.length], p.stacks[wrap(i + 1)][c.length]]
-      .filter(m => m === p.queue[0]).length
-    const d = wrap(i - p.slot + 3) - 3
-    const value = settle(next, true) * 3 + joins * 2 - c.length - Math.abs(d) * .15 +
-      draw() * .5 - (mistake && (i === 0 || i === 5) ? 16 : 0)
-    if (value > best) { best = value; turn = d }
-  })
+function pickFlute(p, bot, draw, mistake) {
+  // Look for exposed tips. A hurried pilot can read the second fringe or
+  // overlook a connection around the back. Commit to one flute per piece.
+  if (bot.feed !== p.feeds) {
+    bot.feed = p.feeds
+    const motif = p.queue[mistake ? 1 : 0]
+    let best = -Infinity
+    p.stacks.forEach((c, i) => {
+      if (c.length === 4) return
+      const joins = [i - 1, i + 1].filter(j => p.stacks[j]?.[c.length] === motif).length
+      const d = wrap(i - p.slot + 3) - 3
+      const value = (c.at(-1) === motif ? 4 : 0) + joins - c.length * .5 - Math.abs(d) * .4 + draw()
+      if (value > best) { best = value; bot.target = i }
+    })
+    // The stationary opening gives them time to line up. Under the running
+    // escapement, a rushed turn can stop one detent short or run one past.
+    if (p.feeds && draw() < .55) {
+      const drift = wrap(bot.target + (draw() < .5 ? -1 : 1))
+      if (p.stacks[drift].length < 4) bot.target = drift
+    }
+  }
+  const turn = wrap(bot.target - p.slot + 3) - 3
   return { x: Math.sign(turn), action: Math.abs(turn) <= 1 && p.cooldown <= 3 }
 }
 
@@ -486,9 +514,9 @@ function auto(id, e, p, bot) {
   if (stopped(id, p)) return {}
   if (p.tick === bot.observe) {
     const draw = () => random(bot)
-    const mistake = draw() < .18
+    const mistake = draw() < (id === 'tassel' ? (p.feeds ? .4 : .26) : .18)
     bot.next = id === 'clasp' ? pickRun(p, bot, draw, mistake) :
-      id === 'tassel' ? pickFlute(p, draw, mistake) :
+      id === 'tassel' ? pickFlute(p, bot, draw, mistake) :
       id === 'pleat' ? pickPocket(p, draw, mistake) : aimWax(e, p, bot, draw, mistake)
     bot.apply = p.tick + 3 + Math.floor(draw() * 5)
     bot.observe += 12 + Math.floor(draw() * 9)

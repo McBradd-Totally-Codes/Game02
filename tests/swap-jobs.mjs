@@ -7,6 +7,7 @@ const { chromium } = createRequire(import.meta.url)('playwright')
 const url = process.argv[2] || 'http://localhost:8000/'
 const docksOnly = process.argv[3] === 'docks'
 const craterOnly = process.argv[3] === 'crater'
+const fairOnly = process.argv[3] === 'fair'
 const orchardOnly = process.argv[3] === 'orchard'
 const args = process.platform === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : []
 const browser = await chromium.launch({ args })
@@ -46,6 +47,12 @@ async function preview(id, first, second) {
       assert.equal(labels.length, 2)
       const other = second + (id === 'chorus' ? ' pump' : '')
       assert.ok(labels[0].startsWith(initial + ' · ') && labels[1].startsWith(other + ' · '), hint)
+      if (id === 'silkrun') {
+        assert.deepEqual(labels, ['Courier first · Burst', 'Guard · Snare'])
+        assert.equal(await page.textContent('#practiceLesson .lessonRole'), 'Courier')
+        assert.equal(await page.locator('#practiceLesson .lessonSteps li').count(), 3)
+        assert.equal(await page.locator('#practiceLesson .lessonArt svg').count(), 1)
+      }
       if (id === 'bellows') assert.deepEqual(labels, ['Operator first · Push right', 'Crew · Push left'])
       if (id === 'draft') assert.deepEqual(labels, ['Operator first · Sideways', 'Gatherer · Free'])
       if (id === 'fanfold') assert.deepEqual(labels, ['Operator first · Steer', 'Runner · Hop'])
@@ -111,7 +118,38 @@ async function fresh(id, other, job) {
   } else assert.deepEqual(s.event.teams[0].seats, other ? [1, 0] : [0, 1])
   assert.ok(!s.event.teams || s.event.teams.every(t => !t.wave && !t.score))
   const orchard = id === 'draft' || id === 'fanfold'
-  assert.ok(s.players.every(p => !p.score && (orchard ? !p.helped : p.helped === false)))
+  assert.ok(s.players.every(p => !p.score && (orchard || id === 'silkrun' ? !p.helped : p.helped === false)))
+  if (id === 'silkrun') {
+    assert.equal(s.event.solo, Number(other))
+    assert.equal(s.event.outcome, '')
+    assert.equal(s.event.end, 0)
+    assert.ok(s.players.every((p, i) => !p.awake && !p.attempt && !p.cooldown && !p.windup &&
+      !p.lunge && !p.burst && p.x === p.startX && p.z === p.startZ && p.bursts === (i === s.event.solo ? 2 : 0)))
+    assert.equal(await page.textContent('#goal'), other ? 'Aim ahead and snare the Courier!' :
+      'Burst past the Guards to the gate!')
+    const hint = await page.textContent('#introHint')
+    assert.match(hint, other ? /to snare$/ : /to burst$/)
+    assert.equal(await page.textContent('#action span'), other ? 'Snare' : 'Burst')
+    for (const i of [0, 1]) {
+      const expected = i === s.event.solo ? 'Courier' : 'Guard'
+      const lesson = await page.evaluate(async ({ state, seat }) => {
+        const { lessonFor, lessonPrompt } = await import('./tutorials.js')
+        const game = (await import('./catalog.js')).games[state.round]
+        const options = { party: state, seat }
+        const view = lessonFor(game, options)
+        const prompts = ['keyboard', 'mouse', 'touch', 'gamepad'].map(device => lessonPrompt(game, device, options))
+        return { role: view.role, steps: view.steps, prompts }
+      }, { state: s, seat: i })
+      assert.equal(lesson.role, expected)
+      assert.equal(lesson.steps.length, 3)
+      const action = expected === 'Courier' ? 'Burst' : 'Snare'
+      assert.match(lesson.steps.join(' '), new RegExp(action, 'i'))
+      const bindings = ['Space', 'Left click', 'Tap', 'A']
+      lesson.prompts.forEach((prompt, index) => {
+        assert.ok(prompt.includes(bindings[index]) && prompt.toLowerCase().endsWith(action.toLowerCase()), prompt)
+      })
+    }
+  }
   if (orchard) {
     assert.equal(s.event.solo, Number(other))
     assert.equal(s.players[s.event.solo].z, id === 'draft' ? -4 : -3.3)
@@ -211,7 +249,13 @@ try {
   const jobs = orchard.filter(game => hasJobs(game.id))
   assert.deepEqual(jobs.map(game => game.id), ['draft', 'fanfold'])
   assert.deepEqual(jobs.map(game => game.jobs), [['Operator', 'Gatherer'], ['Operator', 'Runner']])
-  const docks = games.filter(game => game.jobs && game.id !== 'bellows' && !orchard.includes(game))
+  assert.equal(games.length, 141)
+  const fair = games.filter(game => ['loomhouse', 'fairground', 'masque'].includes(familyFor(game.id)))
+  assert.equal(fair.length, 12)
+  const silk = fair.find(game => game.id === 'silkrun')
+  assert.deepEqual(fair.filter(game => hasJobs(game.id)).map(game => game.id), ['silkrun'])
+  assert.deepEqual(silk.jobs, ['Courier', 'Guard'])
+  const docks = games.filter(game => game.jobs && game.id !== 'bellows' && !orchard.includes(game) && !fair.includes(game))
   const bellows = crater.find(game => game.id === 'bellows')
   assert.deepEqual(crater.filter(game => hasJobs(game.id)).map(g => g.id), ['bellows'])
   assert.deepEqual(bellows.jobs, ['Operator', 'Crew'])
@@ -224,8 +268,10 @@ try {
     ...docks.map((game, i) => [game.id, ...game.jobs, ...layouts[i % layouts.length]]),
     ['bellows', ...bellows.jobs, 'gamepad', 320, 568],
     ['draft', ...jobs[0].jobs, 'keyboard', 568, 320],
-    ['fanfold', ...jobs[1].jobs, 'touch', 320, 568]
+    ['fanfold', ...jobs[1].jobs, 'touch', 320, 568],
+    ['silkrun', ...silk.jobs, 'gamepad', 320, 568]
   ].filter(([id]) => {
+    if (fairOnly) return id === silk.id
     if (orchardOnly) return jobs.some(game => game.id === id)
     if (craterOnly) return id === 'bellows'
     return !docksOnly || docks.some(game => game.id === id)
@@ -243,6 +289,33 @@ try {
     await swap(device)
     await fresh(id, true, second)
     const dock = games.find(game => game.id === id).jobs
+    if (id === 'silkrun') {
+      await advance(3200)
+      for (const device of ['mouse', 'touch', 'gamepad', 'keyboard']) {
+        if (device === 'mouse') await page.mouse.move(170, 285)
+        if (device === 'touch') await page.touchscreen.tap(80, 285)
+        if (device === 'gamepad') await page.evaluate(() => { testPad.axes[0] = .86 })
+        if (device === 'keyboard') await page.keyboard.press('ArrowRight')
+        await advance(40)
+        if (device === 'gamepad') {
+          await page.evaluate(() => { testPad.axes[0] = 0 })
+          await advance(32)
+        }
+        assert.equal(await page.getAttribute('body', 'data-input'), device)
+        assert.equal(await page.textContent('#action span'), 'Snare')
+        assert.equal(await page.textContent('#action small'), {
+          mouse: 'Left click', touch: 'Tap', gamepad: 'A', keyboard: 'Space'
+        }[device])
+        assert.equal((await read()).players[0].attempt, 0)
+      }
+      await page.keyboard.press('Space')
+      await advance(40)
+      const guard = (await read()).players[0]
+      assert.equal(guard.attempt, 1)
+      assert.ok(guard.windup > 0 && guard.awake)
+      assert.equal(await page.isVisible('#action'), false)
+      assert.equal(await page.isVisible('#moveHint'), false)
+    }
     if (!dock) await contribute(id)
     await finish()
     if (!dock) assert.ok((await read()).players[0].score > 0)
@@ -263,7 +336,11 @@ try {
   }
   if (!docksOnly) {
     await page.setViewportSize({ width: 320, height: 568 })
-    const singleJobs = [...(orchardOnly ? [] : crater), ...(craterOnly ? [] : orchard)]
+    const singleJobs = [
+      ...(orchardOnly || fairOnly ? [] : crater),
+      ...(craterOnly || fairOnly ? [] : orchard),
+      ...(craterOnly || orchardOnly ? [] : fair)
+    ]
     for (const game of singleJobs.filter(g => !g.jobs)) {
       await preview(game.id)
       assert.doesNotMatch(await page.textContent('#practiceControls'), /Swap jobs/)
@@ -274,7 +351,7 @@ try {
       assert.equal(await page.textContent('#practiceTitle'), game.title)
     }
   }
-  if (!docksOnly && !craterOnly && !orchardOnly) {
+  if (!docksOnly && !craterOnly && !orchardOnly && !fairOnly) {
     await preview('flutes')
     await page.locator('#practiceStart').evaluate(el => el.click())
     await finish(false)

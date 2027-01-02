@@ -176,7 +176,7 @@ export async function orchard(page, device, helpers, families, only) {
     const selector = '[data-practice-round="' + games.indexOf(game) + '"]'
     await pick(selector)
     assert.equal(await page.textContent('#practiceTitle'), game.title)
-    const lesson = lessonFor(game)
+    const lesson = lessonFor(game, { job: 0 })
     const art = '#practiceLesson [data-lesson="' + id + '"] .lessonArt svg'
     assert.ok(await page.isVisible(art))
     assert.equal(await page.getAttribute(art, 'viewBox'), '0 0 320 144')

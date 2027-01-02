@@ -27,7 +27,8 @@ const pointerHints = {
   vane: 'Point from center',
   inlay: 'Point along the river',
   caliper: 'Point to slide',
-  spritz: 'Point to aim'
+  spritz: 'Point to aim',
+  postmark: 'Point from sling to adjust'
 }
 
 export function motionHint(game, device) {
@@ -39,7 +40,8 @@ export function motionHint(game, device) {
 export const newFork = p => p.fork >= 0 && !p.fans.some(f => f.fork === p.fork)
 export const craterGame = id => ['rimworks', 'prospectors', 'hollows'].includes(familyFor(id))
 export const orchardGame = id => ['runways', 'forage', 'squalls'].includes(familyFor(id))
-export const requiresNeutral = game => !!game.jobs || craterGame(game.id) || orchardGame(game.id)
+export const fairGame = id => ['loomhouse', 'fairground', 'masque'].includes(familyFor(id))
+export const requiresNeutral = game => !!game.jobs || craterGame(game.id) || orchardGame(game.id) || fairGame(game.id)
 
 // The wire still accepts valid earlier responses during transit. Apply
 // these local limits only to the view actually displayed to this pilot.
@@ -72,7 +74,7 @@ export function craterTap(s, i) {
 // pilot sees only the controls for their current job or tool.
 export function pilotGame(game, s, seat) {
   if (!s.event) return game
-  if (craterGame(s.id) && watching(s, s.players[seat]) || s.id === 'softstop' && s.players[seat].locked) {
+  if (craterGame(s.id) && watching(s, s.players[seat]) || (s.id === 'softstop' || s.id === 'postmark') && s.players[seat].locked) {
     return { ...game, control: 'watch', action: '', job: role(s, seat) }
   }
   if (s.id === 'choir') {
@@ -88,6 +90,7 @@ export function pilotGame(game, s, seat) {
 // change tools mid-round, so these describe only the two starting jobs.
 export function jobActions(game) {
   return ({
+    silkrun: ['Burst', 'Snare'],
     draft: ['Steer', 'Steer'], fanfold: ['Steer', 'Hop'],
     bellows: ['Push right', 'Push left'],
     chime: ['Cast', 'Tune'], parcelwing: ['Send', 'Stamp'],
@@ -110,6 +113,7 @@ function preview(game, move, primary) {
 
 // The map previews both jobs. Once roles are assigned, show each pilot's job.
 export function actionLabel(game, event, index) {
+  if (game.id === 'clasp' && !event) return 'Lift / Set'
   if (game.id === 'snore' && event) return event.sleeper === index ? 'Throw' : 'Wind'
   if (game.control === 'echo') return 'Sun'
   return game.primary ?? (game.id === 'relay' ? 'Load' : game.action)

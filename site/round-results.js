@@ -1,3 +1,4 @@
+import { whaleCrew } from './challenges/fairground.js'
 import { familyFor, role } from './challenges/index.js'
 
 const survival = new Set(['lodestone', 'molt', 'faultline', 'knuckle', 'gimbal', 'vane'])
@@ -13,6 +14,7 @@ function dimpleTied(s, p) {
 export function teamLabel(s, seat) {
   const team = s.players[seat].crew
   if (s.event?.teams?.[team]) return 'Team ' + (team + 1)
+  if (s.id === 'skywhale') return 'Pair ' + (1 + (seat >> 1))
   if (s.id === 'snore') return s.event.sleeper === seat ? 'Sleeper' : 'Mice'
   return ''
 }
@@ -25,11 +27,26 @@ export function jobLabel(s, seat) {
 // Describe the objective even when no eligible pilot earned points.
 export function roundDetail(s) {
   const e = s.event
-  if (familyFor(s.id) === 'runways') {
+  if (familyFor(s.id) === 'runways' || s.id === 'batik') {
     const count = s.players.filter(p => p.finish).length
     return count ? count + '/' + s.players.length + ' finished' : 'No finish'
   }
   switch (s.id) {
+    case 'clasp': return s.players.filter(p => p.finish).length + '/' + s.players.length + ' freed both'
+    case 'tassel': return 'Most cleared · ' + best(s) + '/12'
+    case 'pleat': return e.noWinner ? 'No winner' :
+      s.players.some(p => p.score && p.finish === e.decided) ? 'First to 16' : 'Last with room'
+    case 'guyline': return 'Highest · ' + best(s) + ' notches'
+    case 'drumskin': return 'Most launched · ' + best(s) + '/8'
+    case 'postmark': {
+      const gap = Math.min(...s.players.map(p => p.cm ?? Infinity))
+      return Number.isFinite(gap) ? 'Closest · ' + gap + ' cm' : 'No landing'
+    }
+    case 'skywhale': return 'Best pair · ' + Math.max(...s.players.map((_, i) => whaleCrew(s, i).total)) + ' pumps'
+    case 'canopy': return s.players.filter(p => p.score).length + '/' + s.players.length + ' survived'
+    case 'turncoat': return 'Most rosettes · ' + best(s)
+    case 'cameo': return 'Best pose · ' + best(s) + '/5'
+    case 'silkrun': return e.outcome === 'gate' ? 'Through the gate' : e.outcome === 'tag' ? 'Sash caught' : 'Time ran out'
     case 'hatrack': return 'Most collars · ' + best(s)
     case 'sunspool': return 'Most turns · ' + best(s)
     case 'nectar': return 'Most delivered · ' + best(s)
@@ -76,11 +93,25 @@ export function roundDetail(s) {
 // Describe the pilot's own result independently of the round or VIP winner.
 export function pilotResult(s, seat) {
   const p = s.players[seat]
-  if (familyFor(s.id) === 'runways') return p.finish ?
+  if (familyFor(s.id) === 'runways' || s.id === 'batik') return p.finish ?
     (p.score === 6 ? 'First · ' : '') + (p.finish / 60).toFixed(2) + ' s' : 'No finish'
   const help = p.helped ? 'Helped' : 'No help'
   if (survival.has(s.id)) return p.out ? (p.score ? 'Last fall' : 'Out') : p.score ? 'Survived' : 'No win'
   switch (s.id) {
+    case 'clasp': return p.cleared + '/2 pins · ' + Math.ceil(p.thread / 60) + ' s left'
+    case 'tassel': return p.cleared + '/12 tassels'
+    case 'pleat': return p.qualified ? p.cleared + ' beads' + (p.score ? ' · Won' : p.block ? ' · Blocked' : '') : 'Missed entry'
+    case 'guyline': return p.height + (p.height === 1 ? ' notch' : ' notches')
+    case 'drumskin': return p.count + '/8 kites'
+    case 'postmark': return p.cm != null ? p.cm + ' cm' : p.sent == null ? 'No send' : 'Off canopy'
+    case 'skywhale': {
+      const { own, partner, total } = whaleCrew(s, seat)
+      return own + ' + ' + (p.partner < 0 ? 'bot ' : '') + partner + ' = ' + total
+    }
+    case 'canopy': return p.score ? 'Survived' : p.awake ? 'Out' : 'Missed entry'
+    case 'turncoat': return p.catches + (p.catches === 1 ? ' rosette' : ' rosettes')
+    case 'cameo': return p.band && p.awake ? 'Zone ' + p.band + (p.facing ? ' + 1 facing' : '') : p.awake ? 'Off dais' : 'No pose'
+    case 'silkrun': return jobLabel(s, seat) + ' · ' + (p.score ? 'Won' : p.awake ? 'No win' : 'Idle')
     case 'hatrack': return p.stack + (p.stack === 1 ? ' collar' : ' collars')
     case 'sunspool': return p.score + (p.score === 1 ? ' turn' : ' turns')
     case 'nectar': return p.score + ' delivered'
@@ -165,11 +196,13 @@ export function roundTitle(s, pilots, seat, shared) {
     if (tied) return 'Shared VIP!'
     return mine ? 'You’re VIP!' : pilots[first] + ' is VIP!'
   }
-  if (familyFor(s.id) === 'runways') {
+  if (familyFor(s.id) === 'runways' || s.id === 'batik') {
     if (!winners.length) return 'No finish'
     return tied ? 'First place tie!' : mine ? 'You’re first!' : pilots[first] + ' is first!'
   }
   if (!winners.length) return s.id === 'softstop' ? 'No safe stop' : 'No score'
+  if (s.id === 'silkrun') return first === s.event.solo ? 'Courier wins!' : 'Guards win!'
+  if (s.id === 'skywhale') return winners.some(i => (i >> 1) !== (first >> 1)) ? 'Pairs tied!' : teamLabel(s, first) + ' wins!'
   if (s.id === 'fanfold') return first === s.event.solo ? 'Operator wins!' : 'Runners win!'
   if (s.id === 'bellows') return s.event.winner === 'held' ? 'Both sides held!' :
     s.event.winner === 'solo' ? 'Operator wins!' : 'Crew wins!'
@@ -178,7 +211,7 @@ export function roundTitle(s, pilots, seat, shared) {
     if (tied) return winners.length + ' pilots scored!'
     return (mine ? 'You' : pilots[first]) + ' won a duel!'
   }
-  if (['scarline', 'geode', 'drumfoot', 'porters', 'irisrain'].includes(s.id)) {
+  if (['scarline', 'geode', 'drumfoot', 'porters', 'irisrain', 'canopy'].includes(s.id)) {
     return tied ? winners.length + ' pilots survived!' : (mine ? 'You' : pilots[first]) + ' survived!'
   }
   if (s.id === 'tessera' && s.event.first == null) return tied ? 'Most fitted tied!' : 'Most fitted · ' + (mine ? 'You' : pilots[first])

@@ -7,14 +7,16 @@ import { privateRuns, pulses } from './motion.js'
 import { replayProspect } from './prospectors.js'
 
 const timed = new Set(['trials', 'tremors', 'outposts', 'shipyard', 'pursuit', 'lifelines', 'rimworks', 'prospectors', 'hollows',
-  'runways', 'forage', 'squalls'])
+  'runways', 'forage', 'squalls', 'loomhouse', 'fairground', 'masque'])
 const games = new Map(challengeGames.filter(g => timed.has(familyFor(g.id))).map(g => [g.id, g]))
 const privateMotion = new Set(['inlay', 'caliper', 'gondola', 'vapor', ...privateRuns])
 const windows = { whisker: 90, spritz: 96, vane: 144, chorus: pearl.live, ...pulses }
-// Preserve 18 settling steps for the lens and 48 for the brake before transit.
+// Reserve settling time for the lens, brake and 72-step letter flight.
 const single = id => id === 'chorus' || id === 'prismpress' || id === 'softstop' || !!pulses[id]
-const tapOnly = id => id === 'whisker' || id === 'chorus' || id === 'prismpress' || id === 'husk' || id === 'softstop'
-const limit = id => id === 'softstop' ? 744 : id === 'prismpress' ? 774 : privateMotion.has(id) ? 792 : windows[id]
+const fairStation = id => familyFor(id) === 'loomhouse' || familyFor(id) === 'fairground'
+const buttons = new Set(['husk', 'softstop', 'drumskin', 'skywhale'])
+const tapOnly = id => id === 'whisker' || id === 'chorus' || id === 'prismpress' || buttons.has(id)
+const limit = id => id === 'postmark' ? 720 : id === 'softstop' ? 744 : id === 'prismpress' ? 774 : privateMotion.has(id) ? 792 : windows[id]
 const tick = seconds => Math.floor(seconds * 60 + 1e-8)
 const transit = 48, tolerance = 1 / 60 + 1e-8
 const live = phase => phase === 'live' || phase === 'transit'
@@ -82,25 +84,37 @@ export function createTiming() {
     return true
   }
 
-  // Draws of the same cue (including replacement sync snapshots) never
-  // restart a clock. A first glimpse during transit cannot start one.
-  function present(s, i, input, now = performance.now()) {
+  // A first glimpse during transit cannot start a clock.
+  function present(s, i, input, now = performance.now(), receivedAt = now) {
     if (!usesTiming(s) || !s.event.roundId) {
       local[i] = undefined
       return
     }
     const { id, event: e } = s, a = attempt(s, i), old = local[i]
+    // A guest's first station frame may be expensive to draw. Its pose
+    // dates from receipt, but the initial stick goes out after the draw.
+    const station = fairStation(id)
+    const offset = privateMotion.has(id) ? tick(e.time) * 1000 / 60 : firstCueAge(id, e) * 1000
+    const at = (station ? receivedAt : now) - offset
     if (a.roundId === old?.roundId && a.turn === old.turn && a.token === old.token) {
       old.observedPhase = e.phase
       old.enabled = a.enabled
+      // A queued opening snapshot can also exhaust the six steps left
+      // after a 350 ms trip each way. Only catch up during startup, never
+      // rewind or skip the end of an already running course.
+      if (station && e.phase === 'live' && e.tick <= transit && old.at != null &&
+        old.at - at > (transit - 42) * 1000 / 60 + 1e-5) {
+        old.at = at
+        if (input.x || input.z) {
+          old.stick = null
+          return capture(i, input, undefined, now)
+        }
+      }
       return
     }
-    // Match the first displayed frame once. An interrupted presentation
-    // continues on the original clock, even across replacement snapshots.
-    const offset = privateMotion.has(id) ? tick(e.time) * 1000 / 60 : firstCueAge(id, e) * 1000
     local[i] = {
       ...a, id, cue: pulses[id] ? e : null, observedPhase: e.phase, seq: a.roundId === old?.roundId ? old.seq : 0,
-      at: e.phase === 'live' ? now - offset : null, history: [], stick: id === 'vane' ? axes(a.horizontal, input) : null
+      at: e.phase === 'live' ? at : null, history: [], stick: id === 'vane' ? axes(a.horizontal, input) : null
     }
     if (id !== 'vane' && id !== 'whisker' && id !== 'chorus') {
       return capture(i, input, undefined, now)
@@ -121,7 +135,7 @@ export function createTiming() {
     if (observedPhase === 'reveal' || observedPhase === 'warmup' ||
       alt && id !== 'whisker' || tap && !v.enabled ||
       tapOnly(id) && !tap) return
-    const next = id === 'husk' || id === 'softstop' ? { x: 0, z: 0 } : axes(v.horizontal, input)
+    const next = buttons.has(id) ? { x: 0, z: 0 } : axes(v.horizontal, input)
     if (!tap && stick && next.x === stick.x && next.z === stick.z) return
     v.stick = next
     const m = { type: 'input', roundId, decision, turn, wave, token, observedPhase,
@@ -140,6 +154,9 @@ export function createTiming() {
     m.response = elapsed(i, now)
     const t = tick(m.response)
     if (!Number.isFinite(t) || t < 0 || t >= limit(id)) return
+    // A faster downlink can deliver a settling snapshot before the
+    // predicted tool closes. Report the phase of this on-screen step.
+    if (observedPhase === 'transit' && fairStation(id)) m.observedPhase = 'live'
     if (id === 'vane') {
       if (direction(stick) === direction(next)) return
       m.released = direction(next) === -1
@@ -153,7 +170,7 @@ export function createTiming() {
     // Conceal the preview until a valid commitment. The tap carries
     // the complete steering history, so packet arrival cannot steer the tool.
     if (pulses[id] && (!tap || replayProspect(id, v.cue, v.history, t) == null)) return
-    if (tap && (contest(id) || single(id))) v.locked = now
+    if (tap && (contest(id) || single(id) || id === 'postmark')) v.locked = now
     return m
   }
 
@@ -192,17 +209,21 @@ export function createTiming() {
       a.horizontal && z !== 0 || typeof action !== 'boolean' ||
       typeof alt !== 'boolean' || alt && (action || id !== 'whisker') ||
       action && !a.enabled || tapOnly(id) && !action && !alt ||
-      (id === 'husk' || id === 'softstop') && (x !== 0 || z !== 0) ||
+      buttons.has(id) && (x !== 0 || z !== 0) ||
       id === 'knuckle' && action && m.hop !== a.wave) return false
     const age = (now - sent) / 1000
     if (!Number.isFinite(age) || age < 0) return false
     if (single(id) && (!action || lane.lockToken === a.token)) return false
+    // The letter can only be sent once. A steering update from before
+    // Send may still be in flight and must replay before the launch.
+    if (id === 'postmark' && lane.sendSeq != null && (action || seq >= lane.sendSeq)) return false
     if (phase === 'cold') {
       if (!contest(id) || a.wave !== 0 || !(action || alt) || m.token !== null || response != null ||
         e.phase !== 'cold' && (!live(e.phase) || age > transit / 60 + tolerance)) return false
     } else if (limit(id)) {
       // Precision rounds reserve exactly 48 steps for transit.
       const slack = single(id) || privateRuns.has(id) ? 1e-8 : tolerance
+      if (fairStation(id) && phase !== 'live') return false
       if (!live(phase) || !live(e.phase) || !a.token || m.token !== a.token ||
         !Number.isFinite(response) || response < 0 || tick(response) >= limit(id) ||
         response > age + slack || age > response + transit / 60 + slack ||
@@ -236,6 +257,7 @@ export function createTiming() {
     if (id === 'vane') Object.assign(sample, { fresh: m.fresh, released: m.released })
     if ((id === 'spritz' || pulses[id]) && action && live(phase)) sample.history = m.history.map(row => row.slice())
     if (single(id)) lane.lockToken = a.token
+    if (id === 'postmark' && action) lane.sendSeq = seq
     lane.queue.push(sample)
     return true
   }
@@ -249,6 +271,7 @@ export function createTiming() {
       let tap, revision, flick
       for (const m of queue.sort((l, r) => l.seq - r.seq)) {
         // Another pilot may have taken the tool since this tap was queued.
+        if (familyFor(id) === 'masque' && m.observedPhase !== e.phase) continue
         if (m.action && !a.enabled || m.wave !== null && a.turn !== m.turn || e.phase === 'reveal' ||
           a.token !== m.token && m.observedPhase !== 'cold') continue
         if (privateMotion.has(id)) {
@@ -280,6 +303,11 @@ export function createTiming() {
       // An empty object activates Vane's direct simulation fallback. An
       // explicit null token keeps a pre-held direction from committing.
       if (id === 'vane') return revision ?? { token: null }
+      if (tap && familyFor(id) === 'masque') {
+        // A quick release can arrive in the same frame as a directional
+        // Fan or Snare. Keep the attack heading independent of movement.
+        return { ...tap, ...lane.held, tapX: tap.x, tapZ: tap.z }
+      }
       // Ride, Fill and Hop use the axes at the press. A later release or
       // reversal is already in lane.held for the next simulation step.
       const sample = tap ?? lane.held

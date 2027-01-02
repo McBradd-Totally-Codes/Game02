@@ -143,14 +143,14 @@ async function inspect({ cases, device, reduced }) {
 
   function lesson(container, game, options) {
     const expected = lessonFor(game, options)
-    const title = $(options ? 'briefTitle' : 'practiceTitle')
+    const title = $(options?.party ? 'briefTitle' : 'practiceTitle')
     check(title.offsetWidth && title.textContent === game.title, 'title')
     const aim = container.querySelector('.lessonAim')
     check(aim.offsetWidth && aim.textContent === expected.aim, 'objective')
     const runs = container.querySelectorAll('.lessonRun')
     check(runs.length === expected.runs.length, 'pilot count')
     expected.runs.forEach(({ role, steps }, i) => {
-      const job = [runs[i].querySelector('.lessonRole'), !options && practiceRole].find(el => el?.offsetWidth)
+      const job = [runs[i].querySelector('.lessonRole'), !options?.party && practiceRole].find(el => el?.offsetWidth)
       if (role) check(job?.offsetWidth && job.textContent.includes(role), 'missing ' + role)
       const lines = [...runs[i].querySelectorAll('.lessonSteps li')]
       check(lines.length === 3 && lines.every((line, j) => line.offsetHeight && line.textContent === steps[j]), 'steps')
@@ -176,7 +176,7 @@ async function inspect({ cases, device, reduced }) {
     const game = games[party.round]
     label = game.id + ' Practice'
     guide.querySelector('[data-practice-round="' + party.round + '"]').click()
-    lesson($('practiceLesson'), game)
+    lesson($('practiceLesson'), game, { job: 0 })
     const prompt = $('practicePrompt')
     check(prompt.offsetHeight && prompt.textContent === lessonPrompt(game, device), 'device controls')
     check(!start.disabled && /Play/.test(start.textContent), 'Play')

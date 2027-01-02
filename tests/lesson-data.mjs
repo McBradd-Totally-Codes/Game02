@@ -60,8 +60,16 @@ function expectedRole(party, seat) {
 let seats = 0, jobs = 0
 for (const game of games) {
   const { id } = game
-  const { aim, steps, roles = {} } = lessons[id]
+  const { aim, steps, roles = {}, roleAims } = lessons[id]
   copy(aim, 60, id)
+  assert.equal(lessonFor(game).aim, aim, id + ' unassigned preview')
+  if (roleAims) {
+    assert.deepEqual(Object.keys(roleAims).sort(), Object.keys(roles).sort(), id)
+    for (const [job, headline] of Object.entries(roleAims)) {
+      copy(headline, 60, id + ' ' + job)
+      assert.notEqual(headline, aim, id + ' ' + job)
+    }
+  }
   instructions(steps, id)
   for (const [role, lines] of Object.entries(roles)) {
     assert.ok(role.trim(), id)
@@ -81,7 +89,7 @@ for (const game of games) {
       const lesson = lessonFor(game, options)
       const role = expectedRole(party, seat)
       assert.equal(lesson.role, role, id)
-      assert.equal(lesson.aim, aim)
+      assert.equal(lesson.aim, roleAims?.[role] ?? aim, id)
       assert.deepEqual(lesson.steps, role ? roles[role] : steps, id + ' ' + role)
       for (const device of Object.keys(bindings)) {
         const hint = lessonPrompt(game, device, options)
@@ -104,7 +112,10 @@ for (const game of games) {
     }
     if (n === 2) {
       const pair = { party, shared: true }
-      const { runs } = lessonFor(game, pair)
+      const { runs, aim: sharedAim } = lessonFor(game, pair)
+      const sharedRole = expectedRole(party, 0)
+      const sameRole = sharedRole === expectedRole(party, 1)
+      assert.equal(sharedAim, sameRole ? roleAims?.[sharedRole] ?? aim : aim, id)
       if (id === 'chorus') {
         assert.equal(runs.length, 1)
         assert.match(runs[0].role, /P1.*First.*P2.*Second/)
@@ -130,6 +141,7 @@ for (const game of games) {
     const preview = lessonFor(game, { job })
     const expected = practiceJobs[id][job]
     assert.equal(preview.role, expected, id)
+    assert.equal(preview.aim, roleAims?.[expected] ?? aim, id)
     assert.deepEqual(preview.steps, roles[expected], id)
     assert.deepEqual(lessonFor(game, { party }), preview, id)
     assert.deepEqual(lessonFor(game, { party: replayPractice(party) }), preview, id)

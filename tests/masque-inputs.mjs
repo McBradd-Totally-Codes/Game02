@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { cameoScore, rotate, role, silk } from '../site/challenges/masque.js'
+import { canopy, cameoScore, cue, rotate, role, silk } from '../site/challenges/masque.js'
 
 // Repeat each Practice course across devices, Replay and Swap jobs.
-export const seeds = { canopy: 120 / 1024, turncoat: 22 / 1024, cameo: 19 / 1024, silkrun: 253 / 1024 }
+export const seeds = { canopy: 62 / 1024, turncoat: 22 / 1024, cameo: 19 / 1024, silkrun: 253 / 1024 }
 
 export async function drive({ game, miss, swapped, read, until, move, act, device }) {
   const wait = test => until(({ players: [p], event: e }) => test(p, e))
@@ -19,24 +19,42 @@ export async function drive({ game, miss, swapped, read, until, move, act, devic
       await wait(p => p.z <= 1.2)
       await move(0, 0)
       for (let n = 1; n <= 5; n++) {
-        const shadow = await wait((p, e) => e.end || p.out ||
-          e.weights.some(w => w.at > e.tick && w.at - e.tick <= 32))
+        const shadow = await until(s => s.event.end || s.players[0].out || cue(s, 0, false) === 'Hop now')
         const { event: e, players: [p] } = shadow
         if (e.end) break
         assert.ok(!p.out && !p.cooldown)
         const weight = e.weights.find(w => w.at > e.tick)
         await act()
-        const airborne = await wait(p => p.hop && p.attempt === n)
-        assert.ok(airborne.event.tick < weight.at)
-        const impact = await wait((p, e) => e.tick >= weight.at)
+        const accepted = await wait((p, e) => e.end || p.attempt === n)
+        const pilot = accepted.players[0]
+        assert.equal(pilot.attempt, n)
+        assert.equal(pilot.strike, weight.at - canopy.hop / 2)
+        assert.equal(cue(accepted, 0, false), 'Hop set')
+        const impact = await wait((p, e) => e.end || e.tick >= weight.at)
+        if (impact.event.end && impact.event.end < weight.at) break
         assert.ok(impact.players[0].hop && !impact.players[0].out && !impact.players[0].stun)
       }
     }
-    return ({ players: [p], event: e }) => {
+    return ({ players: [p, ...bots], event: e }) => {
       assert.ok(p.awake)
       assert.equal(p.score, miss ? 0 : 5)
-      if (miss) assert.equal(p.cause, 'rim')
-      else assert.ok(!p.out && p.attempt === e.weights.filter(w => w.at <= e.end).length && p.attempt > 0)
+      if (miss) {
+        assert.equal(p.cause, 'rim')
+        assert.equal(p.attempt, 0)
+        return
+      }
+      assert.ok(!p.out && p.attempt > 0)
+      const impacts = e.weights.filter(w => w.at <= e.end).length
+      if (p.attempt === impacts + 1) {
+        // A last rival can be hit by the falling weight before the ripple.
+        const pending = e.weights[impacts]
+        assert.ok(pending && e.end < pending.at && bots.every(q => q.out && q.out <= e.end))
+        assert.ok(bots.some(q => q.out === e.end && q.cause === 'hit'))
+        assert.equal(p.strike, pending.at - canopy.hop / 2)
+        const airborne = e.end >= p.strike
+        assert.equal(p.hop, airborne ? canopy.hop - (e.end - p.strike) : 0)
+      } else assert.equal(p.attempt, impacts)
+      if (e.end === 840) assert.equal(impacts, 5)
     }
   }
 
